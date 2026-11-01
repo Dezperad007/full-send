@@ -1,0 +1,113 @@
+import type { ChainKey } from "@/features/app/lib/chains";
+
+export type Address = `0x${string}`;
+export type Hex = `0x${string}`;
+
+export type TokenAsset = {
+  /** `${chain}:${contract|native}` */
+  id: string;
+  chain: ChainKey;
+  chainId: number;
+  name: string;
+  symbol: string;
+  decimals: number;
+  /** raw on-chain balance (base units) as decimal string */
+  rawBalance: string;
+  /** human readable full-precision balance */
+  balance: string;
+  balanceNum: number;
+  priceUsd: number;
+  valueUsd: number;
+  contractAddress: Address | null;
+  logoUrl: string | null;
+  isNative: boolean;
+  /** No reliable USD price found — still shown, value counts as $0. */
+  unpriced?: boolean;
+  /** Looks like an airdropped scam/spam token — hidden unless "Show hidden" is on. */
+  spam?: boolean;
+  /** Trust badge: on a trusted list / canonical contract, not checked, or a red flag (look-alike, impostor, blocked). */
+  trust?: "verified" | "unverified" | "warning";
+  /** Why it got that badge (shown on hover / long-press). */
+  trustNote?: string;
+  /** Zora creator or content coin. */
+  zora?: "creator" | "content";
+  /** Wallet that holds it. Differs from the connected wallet for linked (view-only) Farcaster addresses. */
+  owner?: Address;
+  /** Held by a linked wallet you aren't signed in with — visible, not spendable here. */
+  viewOnly?: boolean;
+};
+
+export type ResolvedRecipient = {
+  /** raw input the user typed: 0x…, name.eth, @handle */
+  input: string;
+  address: Address;
+  label: string;
+  source: "address" | "ens" | "basename" | "farcaster" | "addressBook";
+  pfpUrl?: string | null;
+  fid?: number;
+};
+
+/** One concrete transfer: asset → recipient, human amount. */
+export type TargetToken = {
+  address: Address;
+  symbol: string;
+  decimals: number;
+  logoURI?: string | null;
+  priceUSD?: number;
+};
+
+export type TransferLine = {
+  id: string;
+  asset: TokenAsset;
+  recipient: ResolvedRecipient;
+  amount: string;
+  /** Cross-chain: recipient receives on this chain. Undefined/same = direct transfer. */
+  toChain?: ChainKey;
+  /** Recipient receives this token (defaults to same asset / its bridged equivalent). */
+  toToken?: TargetToken;
+};
+
+export type BridgeTrack = {
+  fromChainId: number;
+  toChainId: number;
+  bridge: string | null;
+};
+
+export type LineStatus = "queued" | "signing" | "pending" | "success" | "error";
+
+export type ExecLine = {
+  id: string;
+  label: string;
+  chain: ChainKey;
+  status: LineStatus;
+  /** Final recipient (transfers + cross-chain sends) — used for new/lookalike checks. */
+  to?: Address;
+  hash?: Hex;
+  error?: string;
+  valueUsd: number;
+  bridge?: BridgeTrack;
+  bridgeStatus?: import("@/features/app/lib/bridge-status").BridgeStatus;
+  receivingTx?: string;
+};
+
+export type HistoryEntry = {
+  id: string;
+  timestamp: number;
+  mode: "send" | "swap";
+  account: Address;
+  lines: ExecLine[];
+  totalUsd: number;
+  summary: string;
+  batched: boolean;
+  demo?: boolean;
+};
+
+export type AddressBookEntry = {
+  id: string;
+  label: string;
+  address: Address;
+  createdAt: number;
+  /** ENS / Basename / @fname it was looked up from (re-checked on save only). */
+  name?: string;
+  source?: "address" | "ens" | "basename" | "farcaster";
+};

@@ -1,0 +1,88 @@
+/** Hand-written share copy per card kind. Pure, deterministic by variant seed. No hype, no shilling. */
+import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
+
+export type ShareKind = "send" | "swap" | "trade" | "bridge" | "plan" | "milestone";
+
+type CopyInput = {
+  k: ShareKind;
+  count: number;
+  chains: ChainKey[];
+  target: string | null;
+  usd: number | null;
+  from?: string[];
+  dest?: ChainKey | null;
+  cad?: string | null;
+};
+
+const name = (c: ChainKey) => CHAINS[c].name;
+const list = (xs: string[]) => (xs.length <= 1 ? xs[0] ?? "" : `${xs.slice(0, -1).join(", ")} & ${xs[xs.length - 1]}`);
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const fmtUsd = (u: number) => `$${u >= 1000 ? u.toLocaleString("en-US", { maximumFractionDigits: 0 }) : u.toFixed(2)}`;
+const CAD: Record<string, string> = { daily: "every day", weekly: "every week", biweekly: "every two weeks", monthly: "every month", once: "on a set date" };
+
+/** Template table. Each entry receives resolved fragments. */
+export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
+  send: [
+    (f) => f.n === 1 ? `Sent${f.amtSp} ${f.where}. Reviewed once, signed once, landed. Full Send.` : `${plural(f.n, "transfer")}, ${f.whereShort}, one signature${f.amtDash}. That's a Full Send.`,
+    (f) => f.n === 1 ? `One payment out the door${f.amtDash} ${f.where}. No tab juggling.` : `Paid ${plural(f.n, "wallet")} in a single tap${f.amtDash}. No copy-paste marathon.`,
+    (f) => `Batched ${plural(f.n, "payment")} ${f.where}${f.amtDash}. Every fee shown before I signed.`,
+    (f) => `One tap. ${plural(f.n, "transfer")}${f.amtDash}. Full Send handled the rest.`,
+  ],
+  swap: [
+    (f) => `Swept ${f.fromList} into ${f.to}${f.amtDash}. One review, one signature.`,
+    (f) => `Consolidated ${plural(f.n, "token")} into ${f.to} ${f.where}${f.amtDash}. Clean wallet, one tap.`,
+    (f) => `${f.fromArrow} → ${f.to}${f.amtDash}. Batched, routed, settled with Full Send.`,
+  ],
+  trade: [
+    (f) => `Picked up ${f.to} ${f.where}${f.amtDash}. Found it, reviewed it, sent it.`,
+    (f) => `New position: ${f.to}${f.amtDash}. Every fee on screen before signing — as it should be.`,
+    (f) => `Bought ${f.to} ${f.where}${f.amtDash}. Browse, tap, done.`,
+  ],
+  bridge: [
+    (f) => `Moved ${f.what} from ${f.a} to ${f.b}${f.amtDash} in one tap. No bridge-hopping.`,
+    (f) => `${f.a} → ${f.b}${f.amtDash}. Cross-chain, single signature.`,
+    (f) => `Crossed chains without the usual ceremony: ${f.a} → ${f.b}${f.amtDash}.`,
+  ],
+  plan: [
+    (f) => `Payments on a schedule: ${plural(f.n, "recipient")}, ${f.cad}${f.whereComma}. Full Send keeps time.`,
+    (f) => `Payday, but planned. ${plural(f.n, "recipient")} ${f.cad}${f.amtDash}.`,
+    (f) => `Set up a recurring send — ${f.cad}, ${plural(f.n, "recipient")}${f.whereComma}. One less thing to remember.`,
+  ],
+  milestone: [
+    (f) => `${f.n} sends and counting with Full Send. Still one tap each.`,
+    (f) => `Milestone: ${plural(f.n, "transaction")} ${f.where}. Full Send.`,
+  ],
+};
+
+type Frags = {
+  n: number; to: string; fromList: string; fromArrow: string; what: string; a: string; b: string; cad: string;
+  where: string; whereShort: string; whereComma: string; amtDash: string; amtSp: string;
+};
+
+export function frags(c: CopyInput, showAmount: boolean): Frags {
+  const chains = c.chains.map(name);
+  const amt = showAmount && c.usd ? fmtUsd(c.usd) : "";
+  const where = chains.length > 1 ? `across ${chains.length} chains` : chains[0] ? `on ${chains[0]}` : "onchain";
+  const from = c.from ?? [];
+  const to = c.target ?? "one token";
+  const a = chains[0] ?? "one chain";
+  const b = c.dest ? name(c.dest) : chains[1] ?? "another";
+  return {
+    n: c.count, to, a, b,
+    fromList: from.length ? list(from.slice(0, 3)) + (from.length > 3 ? " & more" : "") : plural(c.count, "token"),
+    fromArrow: from.length ? from.slice(0, 3).join(" + ") : plural(c.count, "token"),
+    what: from.length ? list(from.slice(0, 2)) : c.target ?? "funds",
+    cad: CAD[c.cad ?? ""] ?? "on repeat",
+    where, whereShort: chains.length > 1 ? `${chains.length} chains` : chains[0] ?? "one chain",
+    whereComma: chains.length ? `, ${where}` : "",
+    amtDash: amt ? ` — ${amt}` : "",
+    amtSp: amt ? ` ${amt}` : "",
+  };
+}
+
+export function pickCopy(c: CopyInput, showAmount: boolean, v: number): string {
+  const t = TEMPLATES[c.k];
+  return t[Math.abs(v) % t.length](frags(c, showAmount)).replace(/\s+/g, " ").trim();
+}
+
+export const copyCount = (k: ShareKind) => TEMPLATES[k].length;

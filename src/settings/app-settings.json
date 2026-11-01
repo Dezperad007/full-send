@@ -1,0 +1,13 @@
+{
+  "name": "Full Send",
+  "shortName": "Full Send",
+  "subtitle": "Multi-chain batch transactions",
+  "description": "Detect assets across Ethereum, Base, Optimism and Zora. Multi-select tokens, set amounts, then batch send or swap into a single asset.",
+  "shortDescription": "Batch send and swap across 4 chains",
+  "primaryCategory": "utility",
+  "tags": ["defi", "crypto", "wallet", "multichain", "swap"],
+  "splashBackgroundColor": "#000000",
+  "tagline": "One tap. Every chain. Full Send.",
+  "requiredChains": ["eip155:1", "eip155:8453", "eip155:10", "eip155:7777777"],
+  "shareButtonTitle": "Open Full Send"
+}

@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useMemo, type ReactNode } from "react";
+import { useSetAtom } from "jotai";
+import { PrivyProvider, useFundWallet, usePrivy, useWallets } from "@privy-io/react-auth";
+import { usePrivyMethods } from "@/features/app/privy/use-privy-methods";
+import { SmartWalletsProvider, useSmartWallets } from "@privy-io/react-auth/smart-wallets";
+import { WagmiProvider, createConfig } from "@privy-io/wagmi";
+import { toSolanaWalletConnectors } from "@privy-io/react-auth/solana";
+import { type Address, type Transport } from "viem";
+import { base } from "viem/chains";
+import { clientEnv } from "@/config/client-env";
+import { clientTransport } from "@/features/app/lib/rpc";
+import { ALL_CHAINS, VIEM_CHAINS } from "@/features/app/lib/chains";
+import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
+import { fundWalletAtom, privyAuthAtom, smartWalletAtom, type PrivyAuth } from "@/features/app/state/atoms";
+import type { SmartExec } from "@/features/app/lib/smart-exec";
+
+function privyWagmiConfig(): AppWagmiConfig {
+  const transports = Object.fromEntries(
+    ALL_CHAINS.map((c) => [c.id, clientTransport(c.key)]),
+  ) as Record<number, Transport>;
+  return createConfig({ chains: VIEM_CHAINS, transports, ssr: true }) as unknown as AppWagmiConfig;
+}
+
+/** Publishes Privy auth + the user's smart wallet into app state (jotai). */
+function PrivyBridge() {
+  const { ready, authenticated, login, logout, user } = usePrivy();
+  const { wallets } = useWallets();
+  const { client, getClientForChain } = useSmartWallets();
+  const setAuth = useSetAtom(privyAuthAtom);
+  const setSmart = useSetAtom(smartWalletAtom);
+
+  const identity = user
+    ? user.email?.address
+      ? `email · ${user.email.address}`
+      : user.google?.email
+        ? `google · ${user.google.email}`
+        : user.apple?.email
+          ? `apple · ${user.apple.email}`
+          : user.farcaster?.username
+            ? `farcaster · @${user.farcaster.username}`
+            : user.wallet
+              ? "wallet"
+              : null
+    : null;
+
+  useEffect(() => {
+    const auth: PrivyAuth = {
+      ready,
+      authenticated,
+      identity,
+      hasWallet: wallets.length > 0 || Boolean(user?.wallet),
+      login: (methods) => login(methods ? { loginMethods: methods } : undefined),
+      logout,
+    };
+    setAuth(auth);
+  }, [ready, authenticated, identity, wallets.length, user?.wallet, login, logout, setAuth]);
+
+  const smartAddress = user?.smartWallet?.address as Address | undefined;
+  const smartKind = user?.smartWallet?.smartWalletType ?? "smart";
+  useEffect(() => {
+    // Only embedded-wallet users get a smart account; external wallets keep their own batching (EIP-5792).
+    if (!authenticated || !client || !smartAddress) {
+      setSmart(null);
+      return;
+    }
+    const exec: SmartExec = {
+      address: smartAddress,
+      kind: String(smartKind),
+      sendCalls: async (chainId, calls) => {
+        const c = await getClientForChain({ id: chainId });
+        if (!c) throw new Error(`Smart wallet not enabled on chain ${chainId} — add it in the Privy dashboard`);
+        // One UserOperation = one signature. Privy shows its own confirmation UI too.
+        return c.sendTransaction({
+          calls: calls.map((x) => ({ to: x.to, data: x.data ?? "0x", value: x.value ?? 0n })),
+        });
+      },
+    };
+    setSmart(exec);
+  }, [authenticated, client, smartAddress, smartKind, getClientForChain, setSmart]);
+
+  // Card / Apple Pay on-ramp via Privy. Defaults to Base; the user picks the amount in Privy's own UI.
+  const { fundWallet } = useFundWallet();
+  const { fiat } = usePrivyMethods();
+  const setFund = useSetAtom(fundWalletAtom);
+  useEffect(() => {
+    setFund(() => (fiat
+      ? async (address: string, asset: "USDC" | "native-currency") => {
+          await fundWallet({ address, options: { chain: base, asset, amount: asset === "USDC" ? "25" : "0.01" } });
+        }
+      : null));
+  }, [fiat, fundWallet, setFund]);
+
+  useEffect(() => () => {
+    setAuth(null);
+    setSmart(null);
+    setFund(null);
+  }, [setAuth, setSmart, setFund]);
+
+  return null;
+}
+
+const solanaConnectors = clientEnv.solanaEnabled ? toSolanaWalletConnectors({ shouldAutoConnect: false }) : undefined;
+
+export function PrivyStack({ children, queryProvider }: { children: ReactNode; queryProvider: (c: ReactNode) => ReactNode }) {
+  const wagmiConfig = useMemo(privyWagmiConfig, []);
+  return (
+    <PrivyProvider
+      appId={clientEnv.privyAppId}
+      clientId={clientEnv.privyClientId || undefined}
+      config={{
+        loginMethods: ["email", "sms", "google", "twitter", "apple", "farcaster", "passkey", "wallet"],
+        appearance: {
+          theme: "dark",
+          accentColor: "#7FDCFF",
+          logo: "/icons/icon-192.png",
+          landingHeader: "Full Send",
+          loginMessage: "One tap. Every chain. Full Send.",
+          showWalletLoginFirst: false,
+          walletList: [
+            "detected_ethereum_wallets", "coinbase_wallet", "base_account", "metamask", "rainbow",
+            ...(clientEnv.solanaEnabled ? (["phantom", "detected_solana_wallets"] as const) : []),
+            "wallet_connect",
+          ],
+          walletChainType: clientEnv.solanaEnabled ? "ethereum-and-solana" : "ethereum-only",
+        },
+        embeddedWallets: {
+          ethereum: { createOnLogin: "users-without-wallets" },
+          ...(clientEnv.solanaEnabled ? { solana: { createOnLogin: "users-without-wallets" as const } } : {}),
+          // Keep Privy's confirm modal: the user always sees and approves what they sign.
+          showWalletUIs: true,
+        },
+        externalWallets: {
+          coinbaseWallet: { config: { preference: { options: "all" } } },
+          ...(solanaConnectors ? { solana: { connectors: solanaConnectors } } : {}),
+        },
+        walletConnectCloudProjectId: clientEnv.walletConnectProjectId || undefined,
+        defaultChain: base,
+        supportedChains: [...VIEM_CHAINS],
+      }}
+    >
+      <SmartWalletsProvider>
+        {queryProvider(
+          <WagmiProvider config={wagmiConfig as never}>
+            <PrivyBridge />
+            {children}
+          </WagmiProvider>,
+        )}
+      </SmartWalletsProvider>
+    </PrivyProvider>
+  );
+}

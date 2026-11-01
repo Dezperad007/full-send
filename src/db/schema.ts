@@ -1,0 +1,93 @@
+import { pgTable, text , bigint, index, integer, jsonb, timestamp } from "drizzle-orm/pg-core";
+
+/**
+ * Key-Value Store Table
+ *
+ * Built-in table for simple key-value storage.
+ * Available immediately without schema changes.
+ *
+ * ⚠️ CRITICAL: DO NOT DELETE OR EDIT THIS TABLE DEFINITION ⚠️
+ * This table is required for the app to function properly.
+ * DO NOT delete, modify, rename, or change any part of this table.
+ * Removing or editing it will cause database schema conflicts and prevent
+ * the app from starting.
+ *
+ * Use for:
+ * - User preferences/settings
+ * - App configuration
+ * - Simple counters
+ * - Temporary data
+ */
+export const kv = pgTable("kv", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+/**
+ * Add your custom tables below this line
+ *
+ * Example:
+ *
+ * export const gameScores = pgTable("game_scores", {
+ *   id: uuid("id").primaryKey().defaultRandom(),
+ *   fid: integer("fid").notNull(),
+ *   score: integer("score").notNull(),
+ *   username: text("username").notNull(),
+ *   createdAt: timestamp("created_at").defaultNow().notNull()
+ * });
+ */
+
+
+/**
+ * Scheduled / recurring sends. Never holds keys. `permission` is the user's
+ * signed, capped, expiring Coinbase SpendPermission (smart wallets only).
+ */
+export const schedules = pgTable(
+  "si_schedules",
+  {
+    id: text("id").primaryKey(),
+    owner: text("owner").notNull(),
+    mode: text("mode").notNull(), // reminder | permission
+    label: text("label").notNull().default(""),
+    chainId: integer("chain_id").notNull(),
+    token: text("token").notNull(),
+    tokenSymbol: text("token_symbol").notNull(),
+    decimals: integer("decimals").notNull(),
+    amount: text("amount").notNull(),
+    recipient: text("recipient").notNull(),
+    recipientLabel: text("recipient_label").notNull().default(""),
+    /** Multi-recipient schedules: legs share group_id + cadence (migration 0003). */
+    groupId: text("group_id"),
+    groupLabel: text("group_label"),
+    cadence: jsonb("cadence").notNull(),
+    permission: jsonb("permission"),
+    status: text("status").notNull().default("active"), // active | paused | revoked | done
+    runs: integer("runs").notNull().default(0),
+    maxRuns: integer("max_runs"),
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+    nextRunAt: bigint("next_run_at", { mode: "number" }).notNull(),
+    dueSince: bigint("due_since", { mode: "number" }),
+    lastTx: text("last_tx"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("si_schedules_owner").on(t.owner), index("si_schedules_next").on(t.nextRunAt), index("si_schedules_group").on(t.groupId)],
+);
+
+/** Web Push subscriptions (due-schedule reminders). Endpoint is the provider URL; keys are public subscription keys. */
+export const pushSubs = pgTable("si_push_subs", {
+  endpoint: text("endpoint").primaryKey(),
+  owner: text("owner").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("si_push_subs_owner").on(t.owner)]);
+
+/** Referral codes → referrer address; click counter only. */
+export const referrals = pgTable("si_referrals", {
+  code: text("code").primaryKey(),
+  owner: text("owner").notNull().unique(),
+  clicks: integer("clicks").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

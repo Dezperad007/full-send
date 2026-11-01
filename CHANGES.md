@@ -1,0 +1,404 @@
+# Full Send v2 — Changes (formerly SEND IT)
+
+Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
+
+## v3.25 — function/mechanics pass + security audit
+- Earn: vault address, chain and asset are now pinned server-side (DEFAULT_VAULT_PIN = Steakhouse Prime USDC on Base, optional EARN_VAULT_PIN override). If the Privy API returns anything else, Earn is hidden instead of building deposit txs to it.
+- Logo proxy: in-memory lookup cache is now bounded (was unbounded for positive hits).
+- Verify: hash-based leak scan (scripts/leak-hash.py). `.fullsend-secrets/*.sha256` stores only sha256+length, so the Privy app secret and Earn vault id are now checked in live JS without storing them.
+- tests/v325.test.ts: vault pin, exact-amount Earn approvals, no NEXT_PUBLIC Privy secrets, bounded logo memo.
+- Audited (no change needed): session/IDOR on schedules, push and referrals (401/404), cron 401/401/200 + QStash signature, same-origin 403, per-route rate limits, zod validation incl. amount overflow and slippage caps, logo SSRF (input validated, host allowlist), CSP/HSTS/nosniff/frame-ancestors, Supabase RLS on all 3 tables with no anon/auth grants (0 advisor lints).
+
+## v3.24 — sign-in hotfix
+- Root cause of dead sign-in/connect in v3.23: a global `[role="dialog"][aria-modal="true"] { backdrop-filter }` rule matched Privy's own `#privy-dialog`; backdrop-filter makes a containing block for fixed children, so the Privy modal rendered ~1000px below the viewport. Buttons played sounds but nothing visible opened. Rule removed; v3.23 polish otherwise kept.
+- Added tests/v324.test.ts (no global dialog/Privy selectors in CSS) and scripts/smoke-signin.mjs (Get started → email/Google/Connect wallet must open the Privy modal); verify-live.sh now runs it; run before every alias switch.
+
+## v3.23 — polish, code splitting, Zora coins chip
+- Consistent black-glass panels with metallic-blue rim + focus glow, mini black-orb title markers, rim/ghost button styles, tabular numbers, styled inputs/notices/dialog backdrops; reduced-motion respected.
+- Lazy-loaded ShareSheet, AddAppPrompt and WeeklyQuote via dynamic imports.
+- Chain filter chips: Zora coins split from Base (`zora-coins` filter, `matchesFilter`) matching the radar; radar blip clicks set the same filter.
+- Rotated DB role password (verified live: db ok); removed .prev.
+
+## v3.3
+
+- **Quote of the week:** a subtle line under the header with a space/science quote and its attribution, from a curated list of 56 checked quotes. Sagan, Einstein, Galileo, Kepler, Newton, Tsiolkovsky, Hawking, Feynman, Copernicus, Hubble, Curie, Goddard and others are included; well-known misattributions are left out. The quote is picked by ISO week number (UTC), so everyone sees the same one and it changes Monday 00:00 UTC. It's a metallic-blue italic line that fades in, stays on one line with an ellipsis, and expands on tap to show the full quote and its source. Its height is reserved, so nothing shifts, and there is no network request.
+- **Trade card:** the planet icon was absolutely positioned and floated over "TRADE" and the subtitle. It now sits inline with its own space (`.si-planet-icon`). Checked at 390, 768, 1024 and 1440 px wide. The only other planet (the landing hero) is intentionally centered.
+- Tests: ISO-week math, weekly stability and the Monday rollover, at least 52 unique attributed quotes.
+
+## v3.2
+
+- **Official contracts first:** name search now asks CoinGecko for the top matching coins and adds their official contract on every supported chain (verified, with logo, decimals and rank). These rank above copies; e.g. "bonk" → Solana DezXAZ8z…B263 first, "dogwifhat" → the real $WIF.
+- **Address search:** CoinGecko's own record for a contract is also checked, so famous Solana mints (BONK by DezX… address) resolve with logo and decimals even when DEX/Jupiter lookups hiccup.
+- **Logo fallback (/api/logo):** CoinGecko → LI.FI token API → DexScreener → TrustWallet → 404 monogram. Redirects only to allow-listed image hosts (added static.debank.com, s2.coinmarketcap.com, 1inch token CDN).
+- **Caching:** empty/failed upstream lookups are no longer cached for 10 minutes.
+- **Mobile/a11y:** search boxes are `type="search"` with spellcheck, autocorrect and autocapitalize off (no red squiggles under addresses, search key on mobile keyboards).
+- **Verified:** swap with TABOSHI on MAX and toby at 0 shows "toby has no amount and will be skipped", See price enabled ($7.28) and reaches the quote ("Confirm in wallet · 3 taps"). Nothing was signed.
+
+## v3.1
+
+### Added
+- **Search any token** by name, symbol or contract/mint in every picker and on Trade: LI.FI lists (all chains + Solana), DexScreener (long-tail & meme coins), Jupiter (Solana), CoinGecko /search (rank), and on-chain ERC-20 name/symbol/decimals on every supported chain for unlisted contracts. Ranked by match, then liquidity / market cap; results show liquidity and flag **unverified**, **low-liquidity** and **look-alike** tokens. Everything cached 10 min server-side + CDN.
+- Wallet (wagmi) reads now use the same free public RPC fallback list as the server.
+
+### Changed
+- Dependencies: safe in-range patch/minor updates (`pnpm update`); prod advisories down from 17 to 10 (remaining are transitive and need major upgrades upstream).
+
+## v3.0
+
+### Fixed
+- **Swap "See price" stuck**: coins with an empty or 0 amount are now skipped (with a "Remove" link) instead of blocking the swap; the button enables when ≥1 coin has a valid amount. Full-precision MAX values parse exactly (bigint via parseUnits).
+- **No silently disabled buttons**: See price, Review, Confirm, Solana Review/Send/Quote/Sign and Schedule Save always say why they're blocked; tapping shows the reason (toast / shake + focus).
+- "Moved across" label is correct for multi-coin selections (empty / "some coins moved across" / "moved across").
+- **Balances**: every chain now reads through a fallback list of free public RPCs (publicnode, drpc, llamarpc, official) so one busy node no longer drops a chain's coins; clearer "Some chains didn't load — Retry" notice with a Retry button.
+
+### Changed
+- How it works is chain-neutral ("All your coins across many chains, in one place").
+- Balance HUD is a sleek radar: chain-logo blips sized by value, sweep lights them up, tap for chain · $ · %; reduced-motion respected.
+
+## v2.9 — Trade page, every token with its logo, wallet switching
+
+- **Trade page** (`?go=trade`, "Trade" card on home): categories All · Majors · Stocks · Stablecoins · DeFi · Memes · AI · Gaming/NFT · L2/infra · Real-world; chain filter for all 16 EVM chains + Solana; trending strip; rank, price, 24h change; "Show more" paging. Search by name, symbol or contract address / Solana mint (live LI.FI / Jupiter lookup). Tapping a coin opens Swap with it preselected (on the chain you filter by, else where you hold most, else Base) — you still enter the amount and review before your wallet asks.
+- **Free data, cached**: CoinGecko (10 min server cache, stale-on-error, 60 s back-off on 429, CDN s-maxage) with an automatic LI.FI price fallback; Jupiter for Solana. New routes `/api/market`, `/api/tokens/search`, `/api/logo`.
+- **Token picker** in Swap: popular chips with logos + search across one or every chain, contract paste, chain badge, short address, price, look-alike warning. "You get [logo] SYM · address" line. The chosen contract is pinned into routing.
+- **Logos everywhere** (portfolio, Solana rows, send/swap rows, picker, Trade, review "You get"): LI.FI → CoinGecko → TrustWallet → monogram.
+- **Wallet switching**: account menu "Switch wallet" section — "Switch account in your browser wallet" (opens the extension's account picker via `wallet_requestPermissions`), "Use a different wallet", hint, Disconnect. When the account changes, half-built plans/quotes and selections for the old address are cleared, balances/history refetch, and a "Switched to 0x…" toast shows (fixes stale quotes surviving a switch).
+- **How it works** is chain-neutral; step 2 points to Trade.
+- Destination chain list no longer says "moved across" for the chain your coins are already on.
+
+## v2.8 — Plain language, clearer flows, faster first load
+
+**Send**
+- Step strip (Who & how much → Review → Confirm in wallet); panels "1 · Who are you sending to?" and "2 · What and how much?".
+- Inline validation above a disabled Review button: no recipient, no token, missing amount, over balance. Friendlier name-lookup and duplicate-recipient errors.
+- "Recipient receives on" picker with a plain explainer for networks and bridging.
+
+**Review screen (send & swap)**
+- "Review before you send": one-sentence "What will happen", amount, estimated fees, total, networks, number of approvals, and "Who gets it · check the address".
+- Every step is in a collapsible "Show every step" section. "?" explainers cover gas, slippage, approvals, chains, bridges, view-only and signatures.
+- The button now says "Confirm in wallet · N taps", and the back button says "Edit".
+
+**Progress & success**
+- Plain statuses: Waiting, Approve in your wallet, Processing on the network, Done, Didn't go through. The header switches to "Finished" when everything is done.
+- "What's next" on success: do another one, share, or go back to the wallet. Failures and partial failures explain what happened.
+
+**Swap**
+- Flow is now From first, then To. The default target is ETH when you're swapping USDC, and the button stays blocked if you would swap a coin into itself.
+- Slippage ("price protection") and Permit2 ("fewer pop-ups") moved into Advanced settings with explainers. The button reads "See price · $X".
+
+**Stocks**
+- Plain wording for issuer, custody, liquidity and price impact (asks above 2%, refuses above 10%).
+
+**Schedules**
+- "How often", "When it's due…": Remind me (recommended) vs Auto-pay, both explained in plain words. "Next payments" preview and a clearer empty state.
+
+**Request / split**
+- Renamed "Ask to be paid", with an intro line, visible labels, and inline validation. "Create link (free, 1 wallet tap)".
+- After the link is created: a "Link ready" message, Copy / Share / Post on X, and "Make another link".
+
+**Speed**
+- Farcaster mini-app SDK and connector load lazily, and only inside a Farcaster frame. Zod and Solana web3 are out of first load.
+- First-load JS: 28 → 22 chunks, ~1621 → ~1128 KB minified (~484 → ~330 KB gzip).
+- Lighthouse mobile TBT ~0.37s → ~0.14s, TTI ~4.8s → ~4.4s. TTI is still above the 2s target: the remaining cost is wagmi/viem in the root provider.
+
+## v2.7 — See every coin, clearer, faster
+
+**Assets (root cause fixed).** The scan only checked an allowlist of priced tokens (capped at 400) for one address, Blockscout was blocked/missing on 5 chains, and Ethereum timed out (504 after 30s). Now:
+- One `/api/balances` call per wallet scans all 16 chains in parallel: LI.FI wallet index (keyless, every indexed token + prices) + native RPC per chain + Alchemy (if keyed) or Blockscout; multicall only if LI.FI is down. Short per-source timeouts, 30s server cache with in-flight dedupe; Refresh forces a fresh scan.
+- Every Farcaster-verified wallet (EVM + Solana) is merged in (from mini-app context FID, `?fid=`, or Neynar by address if keyed). Linked wallets are view-only (you can only sign with the connected one). "Include linked" toggle.
+- Solana: names, logos and prices via Jupiter.
+- Unpriced tokens show as "No price" instead of being hidden; suspected spam is hidden behind a "Spam (n)" toggle; "Hide <$1" toggle.
+- Read-only watch mode: `?watch=0x…` or `?fid=N`.
+
+**UX.** Plain-language labels ("Total balance", "Your coins", "Spendable here"), tooltips, empty states, friendly errors, a dismissible 4-step "How it works" guide, clearer boot lines.
+
+**Speed.** CSS inlined into HTML (one less render-blocking request), mono font no longer preloaded, boot overlay is shorter and tap-to-skip, the backdrop canvas starts after idle, `/api/tokens` is CDN-cached (1h + 1 day SWR).
+
+## v2.6 — Stable address
+
+- Public: Vercel Authentication is off for the project (no per-alias exemption exists for *.vercel.app), so all preview URLs are public. The cron endpoint still requires CRON_SECRET.
+- `/api/stocks` and `/api/tokens` are now behind `guard()` (same-origin plus rate limit). The rate limit is in memory, per serverless instance, so it isn't enforced reliably; configure Upstash (free tier) for real limits.
+
+- Stable free alias **https://full-send.vercel.app**, pointing at the latest preview deployment (no production deploy). `NEXT_PUBLIC_BASE_URL` (Preview) is set to it and now takes priority over Vercel's auto production URL for the manifest, OG and homeUrl.
+- The pg_cron trigger now calls the alias, so it no longer changes on every deploy.
+- The Farcaster `accountAssociation` is still signed for the old neynar.app domain, so it must be re-signed for the new domain (steps in SETUP.md).
+
+## v2.5 — Full Send + Supabase
+
+- **Renamed to Full Send** everywhere users see it: wordmark (chrome FULL + slanted metallic-blue SEND with a light streak), metadata, PWA manifest, Farcaster manifest name (`accountAssociation` untouched; a name change doesn't need re-signing, only a domain change would), share/OG images, regenerated icons/hero/splash (`scripts/brand/gen-brand.py`), service worker, copy and docs. Kept on purpose: `sendit:*` localStorage keys (so saved data survives), the `SEND IT payment` signed-link message (so existing links still verify), the default LI.FI integrator id `sendit`, the audio file name, and the Vercel project/repo name `send-it-v2`.
+- **Supabase provisioned:** project `full-send` (us-east-1, Free plan). Migrations 0001–0006 are applied. A least-privilege `fullsend_app` role is used instead of the postgres superuser. RLS is on with policies scoped only to that role. pg_cron + pg_net run a 5-minute trigger whose secrets are kept in Vault. Security advisor: 0 findings. Performance advisor: only "unused index" notices on the new, empty DB (a redundant index was dropped).
+- `GET /api/health` (DB round-trip). The postgres client uses `prepare: false` for the transaction-mode pooler.
+- Preview env vars set: DATABASE_URL, SESSION_SECRET, LINK_SECRET, CRON_SECRET, VAPID keys/subject.
+
+
+## v2.4 — Oct 28, 2026 (tokenized stocks + schedules v2)
+
+### Tokenized stocks
+- A curated, extensible registry in `src/features/app/lib/stocks.ts` (36 entries) holds xStocks (Backed) on Ethereum, BNB Chain and Solana, and Ondo Global Markets on Ethereum. Every address is checksummed and comes from the issuer, and it is only listed if a live route exists. `scripts/check-stock-routes.ts` re-checks the routes with read-only LI.FI token/quote calls.
+- The Swap panel has a **Stocks** segment with search, an issuer filter, ticker, issuer badge, ETF tag, chain badges and price (`/api/stocks`). EVM swaps go through LI.FI and Solana swaps go through Jupiter.
+- Notices on review cover the issuer, geo/KYC limits ("detect and warn, do not bypass"; US persons and other restricted regions are warned), US market hours, thin liquidity and price impact.
+
+### Schedules v2
+- Multi-recipient groups and crews, each with its own token and amount per leg, plus a group name.
+- Frequencies: once, daily, weekly, every 2 weeks, monthly (day 1–31, clamped to the month's last day) and custom (every N days or weeks). Any IANA time zone with minute precision, DST-safe.
+- Ends on a date or after N runs. The next 5 runs are previewed live.
+- Pause, resume, edit (cadence, amounts, label, end), skip next and cancel. Cancelling also revokes each auto-pay permission onchain, and each revoke is confirmed in the wallet.
+- Push reminders for synced schedules. EOAs get a reminder and a prefilled one-tap batch, and the user always reviews and signs. Auto-runs happen only under Coinbase Smart Wallet spend permissions on Base. An edit that would exceed a permission is refused with "revoke and re-create".
+- Schedulers: QStash (signature-verified POST), pg_cron + pg_net, or the Vercel daily cron fallback (`0 15 * * *`). An atomic claim (compare-and-set on `next_run_at`) stops overlapping triggers from double-running.
+- Fix: the permission period is now the shortest gap minus 1 hour, so DST shifts can't block a run.
+- Migration `drizzle/0003_si_schedules_v2.sql`.
+- Still not supported: cross-chain legs and Solana schedules.
+
+## v2.3 — Oct 28, 2026 (space-age ASMR sounds)
+
+- **New sound engine** (`src/features/app/audio/`): `asmr-synth.ts` synthesizes 12 short (40–260 ms), soft, airy sounds with plain Web Audio. There are no audio files and no Tone.js. Pitch varies by ±10–35 cents per play, and everything passes through a gentle lowpass.
+- **One central bus** (`sound-engine.ts` → `sfx(id)`) with per-sound and global throttling. Haptics are paired for toggles, success and error, on top of the existing tap haptics.
+- `SoundLayer` covers every control with one delegated click listener:
+  - buttons and links → tap; Cancel/Close/Back → soft tap; Review/Confirm/Send it/Launch → lock-in
+  - tabs → whoosh; switches and checkboxes → chimes; token rows → select/deselect chimes
+  - native `<dialog>` open/close and added or removed dialogs → rising/falling tones; sonner toasts → success/error
+  - any element can override with `data-sfx="<id>|off"`
+- **Settings**: the HUD speaker opens a panel with sounds on/off, a volume slider and an optional ambient hum (off by default). Saved in localStorage (`sendit:sound`). Defaults to on at 35%, but off under prefers-reduced-motion.
+- **Load and playback rules**: nothing loads or plays before the first user gesture. The synth module and the AudioContext are created on the first pointerdown or keydown, so first load is unaffected (Lighthouse mobile is still 94). If the AudioContext can't run (blocked in a Farcaster or Coinbase webview), the app stays silent.
+- The legacy Tone.js launch sequence now follows the same settings and plays softer.
+- Demo: `screens/sound-demo.wav`, rendered from the same synth graph with OfflineAudioContext in headless Chromium.
+- Tests: `tests/sound.test.ts` covers defaults, reduced motion, persistence and validation, throttle and pitch variation.
+
+## v2.2 — Oct 28, 2026 (go-live pass)
+
+- **Go-live readiness**: Upstash Redis rate limiting on API routes with an in-memory fallback; Supabase/Postgres migrations (`0002` adds push, referrals and RLS); E2E plan plus Anvil-fork signing tests (batched transfers, Permit2); a full env var table in SETUP.md.
+- **Permit2**: approve Permit2 once, then signature-based swaps. Replayed permits revert (fork-tested).
+- **Solana**: LI.FI SOL→EVM routes, the Farcaster in-host Solana wallet, Token-2022 balances and sends.
+- **Address book**: contacts resolve ENS, Basenames and Farcaster `@fname`s; **crews** (saved groups) are sendable in one batch.
+- **Grok drafting copilot + risk flags**: Grok drafts only. Review shows risk flags for impostor, look-alike and lure tokens, unpriced tokens, bad prices or high price impact, and recipient-safety checks.
+- **History**: timeline of launches with status, plus CSV export.
+- **Mobile**: Lighthouse mobile **92–95** (was 74–83). The UI-kit barrel is gone, Tone.js loads on first sound, wagmi reconnects only the last connector, the space background starts after load, and modals mount on first use. Fixed a horizontal overflow on phones (grid column min-width). Adds PWA install and manifest screenshots, push reminders for due schedules, and Capacitor notes.
+- **Growth**: referral links (`?ref=` with a deterministic HMAC code and click counting; attribution only, never moves funds); Farcaster pay embeds on request links; a **fee switch that is off by default** (`FEE_ENABLED=1` plus `LIFI_FEE` ≤ 1%, disclosed on review).
+- Still never auto-signs: every transaction needs review and explicit confirmation in the wallet.
+
+## v2.1 — Oct 28, 2026
+
+- **Simulate before signing**: every review runs a preflight (`eth_simulateV1`/`eth_call` per call, balance-delta summary). Confirm is disabled while simulating or on any block-level flag; warnings need an extra "I read the simulation warnings" tick; and the user must always tick "I checked every recipient…". Never auto-signs.
+- **Scheduled & recurring sends** (`/api/schedules`, Plans tab): one-off or daily/weekly/monthly; SIWE-style session; Postgres (`drizzle/0001_si_schedules.sql`); daily Vercel Cron. The default is reminder-only, so the user confirms each run in-app. Optional executor via user-granted spend permissions only.
+- **Signed split/request links** (`/r/[token]`): HMAC-signed (constant-time verify), expiring ≤30 days, memo sanitized and never put in the embed image; Farcaster `fc:miniapp` embed + OG image; payer still reviews and signs.
+- **Pay gas in any token**: server-side ERC-7677 paymaster proxy (`/api/paymaster`, method + chain allowlist, no key in browser); sponsor or ERC-20 mode on EIP-5792 wallets.
+- **Solana**: Privy Solana wallets, balances (SOL/SPL), batch SOL/SPL sends (≤8 lines, idempotent ATA creation) built client-side, user-signed and relayed by `/api/solana/send` (server never signs). EVM→Solana bridging via LI.FI with recipient pubkey verified inside the calldata.
+- **Launch cards** (`/launch`): shareable result card to Farcaster/X. Amounts are hidden unless the user opts in.
+- **UI**: opaque sticky action dock (`.si-dock`) on review screens, padded Request/Split and Solana panels.
+- See SECURITY.md for the review.
+
+## Security fixes
+- **Removed the unlimited (MAX_UINT256) approval to Multicall3** in the original sweep flow — anyone could drain approved tokens via the public Multicall3. Approvals are now exact-amount to the LI.FI router only, inside the same bundle as the swap.
+- CoinGecko key moved server-side (`/api/coingecko` proxy); no keys in client code. All secrets are env vars (`src/config/private-config.ts`); `process.env` is lint-restricted to `src/config/*`.
+- **Never auto-sign**: every transaction (user or Grok-generated) goes through Review → explicit confirm checkbox → Send. Grok only produces a *draft*. Demo mode cannot sign. Privy wallet UIs stay on (extra confirm).
+- Hidden fees removed; the only fee is the optional, disclosed `LIFI_FEE`.
+
+## Features
+- **Grok** (`XAI_API_KEY`): command bar → structured, zod-validated plan → reviewed batch; portfolio insights; plain-English transaction explanations on review. Without a key: local parser + "Grok unavailable" state.
+- **Batching**: one signature per chain via `wallet_sendCalls` (EIP-5792, `atomicRequired`), approve + swap in one bundle, optional ERC-7677 paymaster, "N signatures needed" on review, EOA fallback with a step-by-step stepper, per-step error/retry.
+- **Privy onboarding**: email / Google / Apple / wallet (+ Farcaster) login, embedded wallets for users without one, **ERC-4337 smart wallets → 1 signature per chain + optional sponsored gas**, external wallets from Privy's list (Coinbase, Base Account, MetaMask, Rainbow, WalletConnect). First-run flow: Welcome → Sign in → Wallet ready → Fund/Receive (QR + copy). Account sheet (receive / sign out). Falls back to the plain connect modal when no app id.
+- **Host-aware connectors**: Farcaster/Base App → mini app connector; Coinbase in-app browser → injected; browsers → Privy or Coinbase Smart Wallet / injected / WalletConnect.
+- **16 EVM chains** (Ethereum, Base, Optimism, Arbitrum, Polygon, BNB, Avalanche, Zora, Linea, Scroll, zkSync, Blast, Gnosis, Mantle, Celo, Unichain) with RPC overrides.
+- **LI.FI**: same-chain swaps, cross-chain send & swap; review shows route, tool, fees, gas, ETA, min received, signatures per source chain; **bridge status tracking** (`/api/swap/status`).
+- **Asset detection**: Multicall balance scan over LI.FI token lists on all chains (Alchemy when keyed), priced via CoinGecko/LI.FI.
+- Recipient resolution: 0x, ENS (fallback RPC transport), Farcaster @fname (Neynar).
+- **Standalone app**: desktop multi-column layout (≥1024px), mobile 424px, **PWA** (manifest, maskable icons, offline page, safe SW).
+- **Manifest**: `farcaster.json` accountAssociation untouched; optional `baseBuilder` for Base.
+- Offline parser now understands "consolidate everything into X on Y" (the suggestion chip previously failed without Grok).
+- Strong types (zod at every API boundary), loading skeletons, empty and error states everywhere, toasts.
+
+## Not finished / future work
+- Privy path is type-checked and builds, but was **not exercised against a live Privy app** (no app id in this environment); screenshots show the no-Privy fallback.
+- Non-EVM chains (Solana, Bitcoin, Sui) — LI.FI supports them; needs separate wallet stacks.
+- Permit2 / EIP-2612 signatures to drop the approve call for EOAs.
+- Relay / Across fallback when LI.FI has no route.
+- Privy Farcaster login inside mini app frames (currently the native connector is used there).
+- Neynar Studio back-button / navigation note from the original template not revisited.
+- `NEXT_PUBLIC_USER_FID` unset emits a non-fatal config warning during build.
+- No transactions were sent during testing; on-chain execution is untested end-to-end.
+
+## UI redesign — "Chrome Orbit"
+- Centralized design tokens in `src/app/globals.css` (`--si-*`): navy-black surfaces (#03060f/#060c1c), text #e8f1ff / muted #8fa3c2, ice accent #7fdcff, cyan #38bdf8, steel #9db7d9, violet #a78bfa, ok-teal #5eead4, red #ff6b8a, amber #fbbf24; chrome/holo gradients. AA contrast on all text tokens.
+- Fonts: Orbitron (display/labels, via next/font) + Geist Sans (body) + Geist Mono (numbers).
+- Metallic chrome text with sheen (`.si-metal`), glass HUD panels with corner brackets (`.si-panel`), holographic chain badges, chrome buttons, micro-interactions (`.si-lift`).
+- New canvas backdrop (`animated-bg.tsx`): 3 parallax star layers (pointer/scroll), shooting stars, nebula haze, ringed planet with orbiting moon. No grid, no green. DPR capped at 1.5.
+- Rocket launch: chrome/ice rockets, planet-horizon glow, metallic countdown, warp-speed radial streak canvas.
+- Landing hero gains orbiting planet decoration. Sketch styles removed.
+- `prefers-reduced-motion`: static starfield frame, no warp, CSS animations disabled.
+
+## Visual polish / HUD (phase 3)
+- **Crisp rendering:** canvases render at device pixel ratio (DPR capped at 2 on touch devices, 2.5 otherwise). Borders are 0.5px hairlines on hi-dpi screens (`--si-hair`). Icons are lucide SVGs, with SVG `TokenGlyph` fallbacks for tokens. Emoji and text glyphs (✓ ✕ ›) have been removed.
+- **Background (`animated-bg.tsx`):**
+  - A banded planet that rotates, with storm ovals, a fresnel rim light, a multi-band ring and the ring's shadow.
+  - Three depth layers of stars with colour temperature, twinkle and diffraction spikes. They move with pointer and scroll parallax.
+  - A drifting nebula, satellites with blinking nav lights, meteors, grain and a vignette.
+  - Animation pauses while the tab is hidden. Reduced motion shows a single static frame.
+- **HUD (`hud.tsx`):**
+  - `OrbitMap`: a radar map where assets orbit as nodes sized by value. Tapping a node filters by chain.
+  - `TelemetryStrip`: live block height and gas for each chain, read-only, using `use-chain-telemetry.ts`.
+  - `BootSequence`: plays once per session.
+  - `RouteArcs`: animated arcs on cross-chain review.
+  - `MissionChecks`: go/no-go checks for each chain during the launch countdown.
+- **Motion:**
+  - Count-ups, staggered lists, a magnetic glow on buttons and a spring segmented indicator.
+  - Sheet and view transitions, scanlines when an input has focus, and targeting-reticle selection.
+  - An animated allocation bar and shimmer skeletons.
+  - Haptics (`lib/haptics.ts`): Farcaster haptics inside a mini app, `navigator.vibrate` elsewhere, off under reduced motion.
+- **Declutter:** the asset list collapses to 8 rows with a "Show all" toggle. Command chips sit in a faded horizontal scroller. Spacing is more consistent.
+- **Fixes:**
+  - The landing CTA buttons were squashed on mobile.
+  - The onboarding close button overlapped the progress bar.
+  - Repeated "Skipped" route errors are now shown once.
+  - The duplicate period in "Grok drafted" notices is gone.
+- **Share images:** re-themed to ice blue and violet.
+- **Screen recording:** `screens/alive.webm` and `screens/alive.mp4`.
+
+## v3.22 — secret rotation hardening
+
+- Rotated CRON_SECRET, LINK_SECRET, SESSION_SECRET and the VAPID keypair (Preview env + Supabase Vault `cron_secret`). No values in the repo.
+- Push: subscriptions made with an old VAPID key are detected (`keyMismatch`), dropped and silently re-subscribed when permission is already granted; otherwise the toggle shows off so the user can re-enable. The server now also prunes 403 responses (stale VAPID).
+- Sessions: an old token gets a 401, which clears it client-side; the user signs in again (a signed message, never a transaction).
+- `scripts/verify-live.sh`: live checks (health, cron auth 401/200, leak scan) that never source the secrets folder or print values.
+
+## v3.21 — Orb redesign
+
+- The Zora blips (Zora chain and ZORA COINS) are now faithful Zora brand orbs. They are glossy spheres lit from the upper right (white to pink, purple, blue, deep-blue edge) with a warm lower-left bounce and edge shading. They fill the blip edge to edge, with no metallic disk or generic gloss on top.
+- All decorative orbs (the radar center, the Trade card icon, the add-app prompt icon and the large `.si-planet`) are now a deep glossy black sphere. Each has a crisp white specular spot upper right with a soft bloom, a soft secondary reflection lower left, a faint inner gradient, a metallic-blue rim light and edge glow, a slow glint drift, and an occasional sheen sweep. They no longer look like Zora.
+- The orbs are pure CSS/SVG with no images. prefers-reduced-motion turns off the drift and sheen.
+- Screenshots: screens/v3/v321-*.
+
+## v3.20 — Zora on the radar + HUD polish
+
+- Zora chain holdings of $2 or more get their own blip with the real Zora orb logo (local SVG: /chains/zora.svg).
+- Zora creator and content coins on Base whose combined value is $2 or more get a separate "ZORA COINS" blip. Their value is subtracted from the Base slice, so blip and legend percentages still add up. Spam is excluded.
+- Hovering, tapping or focusing a blip shows its value, share and coin count in the readout.
+- The Base logo is now a crisp local SVG instead of the flat blue disc.
+- Blips are glowing tokens: chain-colored halo, metallic rim, glass highlight, an entrance animation, and a gentle pulse sized by value. A collision-free layout keeps blips from overlapping and inside the ring.
+- The radar has a refined sweep (soft beam plus a bright edge), a slowly drifting outer ring, crisper tick marks and bearing labels, and a glossy metallic-blue core.
+- There is a new legend grid (chain, value, share) for multiple holdings, and the readout pill now sits inside the radar.
+- The allocation bar is beveled, with gradient segments matching the radar slices. The balance figures use tabular numbers with a soft glow.
+- prefers-reduced-motion turns off the blip entrance, pulse and drift (the sweep was already off). No new runtime libraries were added.
+- Tests: tests/v320.test.ts (Zora split, $2 threshold, no overlap). Screenshots: screens/v3/v320-*.
+
+## v3.19 — Farcaster detection + Farcaster wallet
+
+- Farcaster mini-app detection now uses the SDK handshake (`sdk.isInMiniApp()` + `sdk.context`) with a 1.5 s quick check and an 8 s background probe, so it works in the slow farcaster.xyz desktop iframe and the mobile apps. If the handshake answers late, the app switches into Farcaster mode then. The user agent is no longer relied on.
+- Fixed: the bootstrap effect could be cancelled by re-renders before detection finished.
+- In Farcaster, the Farcaster wallet (`sdk.wallet.getEthereumProvider`) is listed first and marked "Recommended in Farcaster", with your @username and avatar. It auto-connects when no wallet is connected. Other wallets are listed below it. Outside Farcaster the row is hidden.
+- The account sheet now shows "Switch wallet" inside Farcaster too, and it opens the same ordered picker.
+- The Farcaster Solana wallet (`sdk.experimental.getSolanaProvider`) is used when the client provides one.
+- Privy is still not loaded inside Farcaster.
+- Tests: tests/v319.test.ts. Simulated the Farcaster host locally (an iframe plus a comlink host, including a 2.5–3 s delayed handshake). Screenshots: screens/v3/v319-*.
+
+## v3.18 — login fix
+- Root cause: v3.17's deferred Privy boot opened the welcome sheet before a saved Privy session restored. "Sign in" then called `login()` on an already-authenticated Privy, which does nothing: no modal, no Google account chooser, and a fake "Creating your wallet…" spinner.
+- Fix: the deferred Privy boot is rolled back (Privy mounts right away in normal browsers). The welcome sheet waits for `privy.ready` and never auto-opens for a signed-in user. On the choose step, a restored session shows "You're signed in as …" with Continue / Use a different account. Every sign-in button logs out any stale session first, so Privy's modal always opens.
+- Clear states: "Loading secure sign-in…" until Privy is ready, then "Loading your wallet…" (existing wallet) or "Creating your wallet…" (new). The spinner clears if the Privy modal is closed, and after a 25 s timeout a retry message shows instead of an endless spinner.
+- In-app browsers (Instagram, X, Telegram, generic WebView) get a note to use email or open the page in Safari/Chrome, because Google blocks OAuth in embedded webviews. Farcaster and Coinbase Wallet still use the native wallet stack (no Privy).
+- Verified: Privy's Google redirect already sends `prompt=select_account`, so Google's chooser shows once the modal really opens.
+- Kept from v3.17: the (app) route group (light legal pages), lazy Earn panel, legal links prefetch off, small Privy logo, preconnect, status caching.
+
+## v3.17 — speed refactor
+- Providers moved into an `(app)` route group: /terms, /privacy, /launch, /r no longer ship wallet/Privy JS (/terms JS 856 KB → 145 KB).
+- Privy loads eagerly only for first-time visitors / OAuth returns (`privyEager`); returning users get the light wagmi stack first and Privy on idle or first tap. Onboarding step state moved to jotai so it survives the provider swap; "Loading secure sign-in…" spinner instead of a blank state.
+- EarnPanel code-split; legal links `prefetch={false}`; Privy modal logo uses 17 KB icon instead of 156 KB PNG; preconnect/dns-prefetch for auth.privy.io; /api/ai/status CDN cached.
+- wagmi 3 upgrade deferred.
+
+## v3.16 — Match new Privy login settings (Oct 31, 2026)
+- Sign-in screen reads `sms_auth`, `twitter_oauth`, `farcaster_auth`, `passkey_auth` from the public Privy config and shows matching buttons (email-or-phone, X, Farcaster, Passkey) only when enabled; Privy `loginMethods` extended accordingly.
+- No change needed for funding: the app already requests USDC on Base explicitly.
+
+## v3.15 — Terms & Privacy (Oct 31, 2026)
+- New `/terms` and `/privacy` pages (plain English, Chrome Orbit styling, mobile-friendly, "Last updated: October 31, 2026", contact bushid0toadz777@gmail.com). Shared layout in `src/features/legal/legal-page.tsx`.
+- Content checked against the code: non-custodial signing, Privy login, MoonPay/Coinbase on-ramp, LI.FI/Jupiter routes, Morpho Earn vault (performance fee, risk of loss), Supabase schedules/push/referrals, xAI commands, localStorage-only data, Vercel logs + IP rate limiting, no analytics, no data selling.
+- Linked from the sign-in screen ("By continuing you agree to…"), account sheet, landing footer and Home footer.
+- tests/v315.test.ts (render + required disclosures).
+
+## v3.14 — Earn turned on
+
+- `PRIVY_EARN_VAULT_ID` set for Preview and Development (Vercel CLI, read from the environment). The development value matches. The preview value is Sensitive, so the CLI only returns a placeholder.
+- Vault checked against the Privy Earn API: Steakhouse Prime USDC (Morpho), USDC on Base (8453), 5.68% user APY, 0.70% app share, about $139M in the vault.
+- The Earn panel now shows on live.
+- `/api/earn/vault` no longer returns the vault ID, and "not configured" replies are no longer cached (`no-store`).
+
+## v3.13 — Earn (Privy vaults) + funding gate
+
+- **Earn panel** (`earn-panel.tsx`, under "Your coins"): shows the vault APY and TVL, your balance in the vault and what you've earned. Deposit is approve then `deposit`, and Withdraw is `withdraw`/`redeem` on the vault's ERC-4626 contract. Every step opens a Chrome Orbit review dialog first and is then signed by you in your wallet. Nothing is sent automatically. You must accept a risk disclosure before the buttons appear.
+- `/api/earn/vault`: a read-only server route that gets the vault details from Privy with server-side credentials. It returns only public fields (no admin wallet or fees). Set `PRIVY_EARN_VAULT_ID` to turn Earn on; without it the panel is hidden.
+- `privateConfig.privyEarnVaultId` added.
+- The fiat gate now also counts `funding_config.methods` (for example MoonPay), not only `fiat_on_ramp_enabled`.
+- tests/v313.test.ts (4 tests).
+
+## v3.12 — Privy live on preview + Fund wallet
+
+- **Privy env**: `NEXT_PUBLIC_PRIVY_APP_ID` + `PRIVY_APP_SECRET` added to Vercel (Preview + Development only, encrypted, never production). Works without a client ID.
+- **Login methods follow the dashboard**: the app reads the public Privy app config, so Google/Apple buttons only show when they are enabled there.
+- **Privy modal fix**: onboarding steps out of the top layer while Privy's login modal is open, then comes back when it closes. Before this, the email modal sat hidden underneath.
+- **Fund wallet**: the button sits in the empty-wallet state, the onboarding "Wallet connected" step, the account menu and the coins (Assets) header. It uses Privy `useFundWallet` (card / Apple Pay), defaulting to USDC or ETH on Base. It only appears when `fiat_on_ramp_enabled` is on in the dashboard. Otherwise the sheet shows a friendly note.
+- **Receive (free)**: the fund sheet always shows a QR code and copy-address as the free fallback.
+- Tests: `tests/v312.test.ts`.
+
+## v3.11 — leftover polish
+
+- Plans header: when plans are paused it now reads "Scheduled · 2 paused" or "1 active · 2 paused" instead of "0" (`scheduledCount`).
+- New Chrome Orbit `ConfirmDialog` (`useConfirm` + `ConfirmHost`) replaces every `window.confirm` in the app: schedule delete/revoke, clearing history, saving a duplicate contact address, and leaving a send/swap via the logo. It is an alertdialog with focus starting on the safe button, a Tab focus trap, Esc/backdrop to cancel, a danger-styled destructive button, and focus returned afterwards.
+- Wallet list: the Coinbase SDK connector no longer claims the `com.coinbase.wallet` rdns, so a detected Coinbase extension (or any EIP-6963 wallet) gets its own row and icon instead of being folded into "Coinbase / Smart Wallet".
+- Privy: verified the live deploy has no Privy env vars (`/api/ai/status` → privy:false), so email sign-in stays off until it is configured. See SETUP.md.
+- Tests: tests/v311.test.ts. Screens are in screens/v3/v311-*.
+
+## v3.10 — untested screens pass
+
+- Request links: "Ask to be paid" lists only native or priced, warning-free coins (new `isRequestable`), so spam and look-alike tokens no longer show.
+- Connect modal: removed the developer env-var text. The generic "Browser wallet" row is hidden when an extension announces itself, and an empty state was added.
+- Schedules: recurring labels use the generic zone name ("Every Friday at 09:00 ET"), so they no longer show EDT after DST ends.
+- Share sheet: a toast appears when copying is blocked, and a failed card image no longer pulses forever.
+- Contacts: added editing (the contact id is kept, so crews stay intact), and deleting a contact clears the stale "Name already used" error.
+- Plural fixes for "recipient(s)" and "token(s)".
+- Tests: tests/v310.test.ts and an Eastern-time check. Screens are in screens/v3/v310-*.
+
+## v3.9 — Full audit (flows, security, polish)
+
+**Flows (live LI.FI quotes + eth_simulateV1 / Solana simulateTransaction, no keys):** same-chain swaps (ETH↔USDC, USDC→DEGEN, DAI→ETH on Base), cross-chain swaps (Base→Arbitrum, Arbitrum→Optimism), bridge sends (Base→Arbitrum, Polygon→Base, Ethereum→Base), batch multi-recipient send (5 calls, 1 batch), Solana (SOL→USDC, SOL→Base USDC) — all PASS with exact-amount approvals to the LI.FI diamond and minimum received = 99.5% at 0.5% slippage. Scripts: `scripts/audit/live-routes.mjs`, `scripts/audit/batch-send.mts`.
+- Bridge status: new `bridge-status.ts` — REFUNDED / PARTIAL surfaced, a DONE reported on the wrong chain → "still settling", legs past the 30-min poll → UNKNOWN; BridgeTag copy updated.
+- Unsupported chains (e.g. Blast, Zora) now get a friendly 422 before hitting LI.FI; upstream route errors are mapped/sanitized (`route-errors.ts`) for swap and Solana quotes.
+- Stocks: removed NFLXx Solana deployment (~90% price impact route); 70/71 routes OK.
+- Permit2 copy now says exactly what "Fewer pop-ups" does (default remains exact per-swap).
+
+**Security:** logo host allow-list tightened (no more "any host containing ipfs"); share-card logo fetch re-checks the final URL after redirects; rate limits on /api/logo misses and the OG image renderer. Verified: RLS on all Supabase tables (0 advisor lints), no server secrets in client bundle, timing-safe signed links, cron Bearer/QStash auth, CSP/HSTS/nosniff headers, no open redirects or raw HTML sinks. Remaining `pnpm audit` items are transitive (Farcaster SDK zod 3, WalletConnect decode-uri-component, Solana jayson, Neynar CLI) without non-breaking patches.
+
+**Tests:** `tests/audit-v39.test.ts` (bridge status, route errors, logo allow-list).
+
+## v3.8.1 — Share-card fixes: real chain logos, one font, faster renders
+
+- **Chain logos now render.** The root cause was that the chain-icon CDN serves WebP, even for `.jpg` URLs, and Satori can't decode WebP. 16 chain logos and 8 token logos are now bundled as 128px PNGs in `src/assets/logos/` and inlined as data URIs. The orb is still the fallback.
+- **Consistent font.** The body font is now Inter Tight Medium/Bold (OFL) instead of Space Grotesk, whose glyphs looked slab or serif-like in chips. The family was renamed `Body`, so every text node uses it. Fonts are subset to Latin, which brings them to about 38/38/15KB.
+- **Faster first render.** Card backdrops (gradients, starfield, planet) are pre-rendered as JPGs in `src/assets/bg/` and drawn as a single image, with the live backdrop as the fallback. Fonts, common logos and backdrops are loaded when the module starts. Local render time fell from about 2.5–3s to 0.14–0.8s per card.
+
+## v3.8 — Composed share cards
+
+- **New share cards**: one designed 1200×800 (3:2) card for each kind of share: Batch send (recipients orbiting the chain), Swap (tokens flowing into the target), Trade (token orb with rings and a chain badge), Cross-chain (two chain planets joined by an arc and a comet), Scheduled plan (clock dial with a cadence arc), Milestone (number in a ring), plus a Request card and the brand card. They use the Chrome Orbit look: metallic planet with a ring, starfield, chrome frame, Orbitron wordmark and Space Grotesk text. The fonts ship with the app (static OFL fonts in `src/assets/fonts`). Chain and token logos are drawn from embedded data URIs with a short timeout; if a logo fails, a chrome monogram orb is drawn instead. The same card works as OG/Twitter at 1200×630 (`ar=og`).
+- **Caching**: cards are deterministic, cached in the browser for 1 h and at the CDN for 30 days. Request cards are not cached.
+- **Privacy**: cards never show a full address (request payees appear as `0x1234…abcd`). Dollar amounts are opt-in.
+- **Copy rewrite**: rotating, plain-spoken templates for each kind (`src/features/app/lib/share-copy.ts`), with "Try another line". No hype, and not centred on any one chain or app.
+- **Share sheet**: one Share button opens a sheet with a live card preview, the copy text, an amount toggle, and Cast / Post on X / Copy. Plans in Schedules can be shared too.
+- **Embeds**: each kind has its own Farcaster button title ("Swap on Full Send", …), the fc:miniapp image is 3:2, and OG uses the 1.91:1 version.
+- Removed the leftover SEND_IT strings and the old spaceship backgrounds from the share images.
+
+## v3.7 — "Save Full Send" prompt in Farcaster
+
+- Inside a Farcaster / Base App mini app host, if `sdk.context.client.added` is false, a metallic-blue glass card appears 4 s after load: "Save Full Send — Add it to your Farcaster apps" with **Add app** / **Not now**.
+- Add app calls `sdk.actions.addMiniApp()`; success shows "Added ✓" + success sound; RejectedByUser just closes; InvalidDomainManifest / other errors show a friendly message.
+- Never shown outside Farcaster or when already added; "Not now" snoozes 7 days (localStorage `sendit:addAppDismissed`); hidden while coins are selected so it never overlaps the Send/Swap bar.
+- No notifications requested (no webhook configured). QA: `?demo=1&fcsim=1` simulates the host.
+- Tests: tests/add-app-prompt.test.ts.
+
+## v3.6 — Pinned selection bar
+
+- When 1+ coins are selected, a fixed bottom bar shows "N coins selected · $total", Send, Swap and Clear selection, so you never scroll through hundreds of coins to act.
+- Bar is portaled to <body> (the Home view's transform animation made `position: fixed` stick to the list in Farcaster/Coinbase webviews, cutting it off).
+- Chrome Orbit metallic-blue glass, slide-up (off with reduced motion), safe-area inset padding, z-index above content; centered, matching the content column on desktop.
+- Page gets extra bottom padding while the bar is visible so the last coin and Insights stay reachable. Send/Swap flows unchanged.
+
+## v3.5 — Farcaster manifest re-signed
+
+- accountAssociation re-signed for `full-send.vercel.app` (FID 901823, custody key) in src/config/account-association.json; fixes the domain mismatch that triggered mini-app warnings.
+- Verified all manifest URLs (home, icon, splash, hero, og) use https://full-send.vercel.app.
