@@ -2,6 +2,17 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.26 — living orb eyes, official Zora logo, accurate Earned
+- **Orb eyes:** every black orb's white highlight now acts like an eye. One shared controller (`lib/orb-eyes.ts`, hook `useOrbEye`) drives three CSS variables per orb (`--ex`, `--ey`, `--eb`), so it's transform-only with no layout work. Rects are read in one batch, only while attention is active. Eyes make random idle saccades and blink now and then. All orbs except the radar core also look toward the pointer and toward taps or focus on cards and buttons, then ease back. There's a single listener set and rAF that sleeps when settled; it stops while the tab is hidden, stays static under prefers-reduced-motion, ignores events inside Privy, and adds no CSS for dialogs or Privy. Covered: radar core (idle only), panel-title orb dots (Earn, Insights, …), Trade card planet, hero planet and add-app prompt.
+- **Zora logo:** `/chains/zora.png` is now the official Zora orb from the ethereum-lists/chains icon for chain 7777777 (IPFS `QmYQf9VKTzPwQiU5xQMNbJKKGasLDVoXs2S86Ay77MStp7`), downscaled from 2390px to a crisp 160px PNG. It replaces the hand-drawn `zora.svg` on the radar blip, the chain chips and the share-card logo. The blip ring was retinted to match.
+- **Earned fix (root cause):** the old Earned value was `vault value − (deposits − withdrawals)` from a per-device localStorage ledger. The user's first 0.75 USDC deposit never made it into the ledger (made before or outside it, or the receipt wait failed), so Earned showed 1.0011 − 0.25 = +0.7511. After the full 1.0011 withdrawal, deposits − withdrawals went negative (−0.7511), so Earned stayed +0.7511 with 0 in the vault. Now:
+  - Earned comes from this wallet's onchain ERC-4626 Deposit/Withdraw events on the pinned vault, read through the new `/api/earn/history` route (free Blockscout API, with a browser fallback). It works across devices.
+  - It uses average-cost basis, so a withdrawal removes principal pro rata and a full withdrawal resets to 0.
+  - It's shown only when the history explains the current share balance. Otherwise it shows "—"; it's 0 when the position is 0, never negative, with a sanity clamp.
+  - A new per-device receipt ledger (`si-earn2:`) covers indexer lag. The old `si-earn:` ledger is ignored.
+  - A deposit or withdraw whose confirmation times out now says "Sent…" instead of "Cancelled — nothing was moved."
+- Tests: `tests/v326.test.ts` covers a reproduction of the user's real history, cost basis, log parsing, the history route, the eye maths and controller rules, and the Zora asset.
+
 ## v3.25 — function/mechanics pass + security audit
 - Earn: vault address, chain and asset are now pinned server-side (DEFAULT_VAULT_PIN = Steakhouse Prime USDC on Base, optional EARN_VAULT_PIN override). If the Privy API returns anything else, Earn is hidden instead of building deposit txs to it.
 - Logo proxy: in-memory lookup cache is now bounded (was unbounded for positive hits).
