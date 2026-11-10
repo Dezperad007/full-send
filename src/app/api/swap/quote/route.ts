@@ -8,7 +8,7 @@ import { chainById } from "@/features/app/lib/chains";
 import { checkQuote, LIFI_DIAMOND } from "@/features/app/lib/quote-guard";
 import { getAddressEncoder } from "@solana/kit";
 import { isSolAddress, LIFI_SOLANA_CHAIN_ID } from "@/features/app/lib/solana";
-import { lifiHeaders } from "@/lib/server/lifi";
+import { lifiHeaders, upstreamRateLimit } from "@/lib/server/lifi";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +116,7 @@ export async function POST(req: Request) {
     // Some bridges (e.g. Relay's depository) bind the receiver off-chain, so the calldata can't prove who gets paid.
     // The guard blocks those; instead of failing the user, re-quote once without that bridge.
     const denied: string[] = [];
+    let rl: Record<string, string> = {};
     for (let attempt = 0; attempt < 2; attempt++) {
       if (denied.length) params.set("denyBridges", denied.join(","));
       const res = await fetch(`https://li.quest/v1/quote?${params}`, {
@@ -123,11 +124,12 @@ export async function POST(req: Request) {
         signal: AbortSignal.timeout(20_000),
         cache: "no-store",
       });
+      rl = upstreamRateLimit(res.headers);
       q = (await res.json()) as LifiQuote;
       if (!res.ok || !q.transactionRequest?.to || !q.transactionRequest.data) {
         return NextResponse.json(
           { error: friendlyRouteError(q.message, res.status) },
-          { status: 422 },
+          { status: 422, headers: rl },
         );
       }
       e = q.estimate ?? {};
@@ -143,7 +145,7 @@ export async function POST(req: Request) {
       if (check.ok || !retryWithoutBridge(check.reason, q.tool) || denied.includes(q.tool!)) break;
       denied.push(q.tool!);
     }
-    if (!check.ok) return NextResponse.json({ error: check.reason }, { status: 422 });
+    if (!check.ok) return NextResponse.json({ error: check.reason }, { status: 422, headers: rl });
     const out: SwapQuote = {
       tool: q.toolDetails?.name ?? q.tool ?? "LI.FI",
       approvalAddress:
@@ -168,7 +170,7 @@ export async function POST(req: Request) {
       appFeePct: fee > 0 && fee <= 0.01 ? fee * 100 : 0,
       expiresAt: Date.now() + QUOTE_TTL_MS,
     };
-    return NextResponse.json(out);
+    return NextResponse.json(out, { headers: rl });
   } catch {
     return NextResponse.json({ error: "Quote service unreachable" }, { status: 502 });
   }

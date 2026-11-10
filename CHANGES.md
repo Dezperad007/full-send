@@ -4,6 +4,7 @@ Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: 
 
 ## v3.27 — LI.FI API key
 - Every LI.FI call goes through one server-only helper, `lib/server/lifi.ts` `lifiHeaders()`, which sends `x-lifi-api-key` from LIFI_API_KEY (never NEXT_PUBLIC). That covers quotes, Solana quotes, status, token lists, wallet balances, and the token lookups in market search and the logo proxy, which previously went out without the key.
+- `/api/swap/quote` forwards LI.FI's numeric rate-limit headers as `x-lifi-ratelimit-limit` and `x-lifi-ratelimit-remaining`, so the active limit can be checked.
 - The LI.FI integrator string now defaults to `full-send` (was `sendit`); LIFI_INTEGRATOR can still override it.
 - tests/v327-lifi.test.ts
 

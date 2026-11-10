@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { lifiHeaders } from "@/lib/server/lifi";
+import { lifiHeaders, upstreamRateLimit } from "@/lib/server/lifi";
 
 describe("v3.27 LI.FI API key", () => {
   it("sends x-lifi-api-key only when a key is configured", () => {
@@ -17,7 +17,7 @@ describe("v3.27 LI.FI API key", () => {
       const calls = s.match(/fetch|await f\(/g)?.length ?? 0;
       expect(calls, f).toBeGreaterThan(0);
       expect(s, f).toMatch(/lifiHeaders\(\)|headers(,| })/);
-      expect(s, f).toMatch(/import \{ lifiHeaders \} from "@\/lib\/server\/lifi"/);
+      expect(s, f).toMatch(/import \{ lifiHeaders(, upstreamRateLimit)? \} from "@\/lib\/server\/lifi"/);
     }
   });
   it("key is server-only and the integrator defaults to full-send", () => {
@@ -26,5 +26,10 @@ describe("v3.27 LI.FI API key", () => {
     expect(readFileSync("src/lib/server/lifi.ts", "utf8")).toMatch(/import "server-only"/);
     const pub = execSync("grep -rn 'NEXT_PUBLIC_LIFI' src || true").toString();
     expect(pub).toBe("");
+  });
+  it("forwards only numeric LI.FI rate-limit headers", () => {
+    const h = new Headers({ "ratelimit-limit": "12000", "ratelimit-remaining": "11990", "x-lifi-api-key": "nope", "set-cookie": "a" });
+    expect(upstreamRateLimit(h)).toEqual({ "x-lifi-ratelimit-limit": "12000", "x-lifi-ratelimit-remaining": "11990" });
+    expect(upstreamRateLimit(new Headers({ "ratelimit-limit": "lots" }))).toEqual({});
   });
 });
