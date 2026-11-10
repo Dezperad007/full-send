@@ -2,6 +2,11 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.27 — LI.FI API key
+- Every LI.FI call goes through one server-only helper, `lib/server/lifi.ts` `lifiHeaders()`, which sends `x-lifi-api-key` from LIFI_API_KEY (never NEXT_PUBLIC). That covers quotes, Solana quotes, status, token lists, wallet balances, and the token lookups in market search and the logo proxy, which previously went out without the key.
+- The LI.FI integrator string now defaults to `full-send` (was `sendit`); LIFI_INTEGRATOR can still override it.
+- tests/v327-lifi.test.ts
+
 ## v3.26 — living orb eyes, official Zora logo, accurate Earned
 - **Orb eyes:** every black orb's white highlight now acts like an eye. One shared controller (`lib/orb-eyes.ts`, hook `useOrbEye`) drives three CSS variables per orb (`--ex`, `--ey`, `--eb`), so it's transform-only with no layout work. Rects are read in one batch, only while attention is active. Eyes make random idle saccades and blink now and then. All orbs except the radar core also look toward the pointer and toward taps or focus on cards and buttons, then ease back. There's a single listener set and rAF that sleeps when settled; it stops while the tab is hidden, stays static under prefers-reduced-motion, ignores events inside Privy, and adds no CSS for dialogs or Privy. Covered: radar core (idle only), panel-title orb dots (Earn, Insights, …), Trade card planet, hero planet and add-app prompt.
 - **Zora logo:** `/chains/zora.png` is now the official Zora orb from the ethereum-lists/chains icon for chain 7777777 (IPFS `QmYQf9VKTzPwQiU5xQMNbJKKGasLDVoXs2S86Ay77MStp7`), downscaled from 2390px to a crisp 160px PNG. It replaces the hand-drawn `zora.svg` on the radar blip, the chain chips and the share-card logo. The blip ring was retinted to match.

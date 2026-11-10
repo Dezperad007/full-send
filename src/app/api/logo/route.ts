@@ -4,6 +4,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { CG_PLATFORM, SOLANA_LIFI_ID, TW_CHAIN, isEvmAddress, isSolanaMint, type TradeChain } from "@/features/app/lib/market";
 import { clientIp, rateLimited } from "@/lib/server/guard";
 import { dexToken, safeLogo } from "@/lib/server/token-index";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     if (!url) {
       try {
         const id = c === "solana" ? SOLANA_LIFI_ID : CHAINS[c as ChainKey].id;
-        const r = await fetch(`https://li.quest/v1/token?chain=${id}&token=${addr}`, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+        const r = await fetch(`https://li.quest/v1/token?chain=${id}&token=${addr}`, { headers: lifiHeaders(), signal: AbortSignal.timeout(5000), cache: "no-store" });
         if (r.ok) url = safeLogo(((await r.json()) as { logoURI?: string }).logoURI);
       } catch {
         /* next source */

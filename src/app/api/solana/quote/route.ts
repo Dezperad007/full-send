@@ -7,6 +7,7 @@ import { friendlyRouteError } from "@/lib/server/route-errors";
 import { privateConfig } from "@/config/private-config";
 import { chainById } from "@/features/app/lib/chains";
 import { checkSolQuote, isSolAddress, LIFI_SOL_TOKEN, LIFI_SOLANA_CHAIN_ID, type SolBridgeQuote } from "@/features/app/lib/solana";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,7 @@ export async function POST(req: Request) {
     fromChain: String(LIFI_SOLANA_CHAIN_ID), toChain: String(b.toChainId), fromToken: b.fromToken, toToken: b.toToken,
     fromAmount: b.fromAmount, fromAddress: b.fromAddress, toAddress: b.toAddress, slippage: String(b.slippage), integrator: privateConfig.lifiIntegrator,
   });
-  const headers: Record<string, string> = {};
-  if (privateConfig.lifiApiKey) headers["x-lifi-api-key"] = privateConfig.lifiApiKey;
+  const headers = lifiHeaders();
   try {
     const r = await fetch(`https://li.quest/v1/quote?${qs}`, { headers, signal: AbortSignal.timeout(15_000) });
     const q = (await r.json()) as {

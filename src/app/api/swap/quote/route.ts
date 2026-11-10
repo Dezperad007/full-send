@@ -8,6 +8,7 @@ import { chainById } from "@/features/app/lib/chains";
 import { checkQuote, LIFI_DIAMOND } from "@/features/app/lib/quote-guard";
 import { getAddressEncoder } from "@solana/kit";
 import { isSolAddress, LIFI_SOLANA_CHAIN_ID } from "@/features/app/lib/solana";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,7 @@ export async function POST(req: Request) {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (denied.length) params.set("denyBridges", denied.join(","));
       const res = await fetch(`https://li.quest/v1/quote?${params}`, {
-        headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+        headers: lifiHeaders(),
         signal: AbortSignal.timeout(20_000),
         cache: "no-store",
       });

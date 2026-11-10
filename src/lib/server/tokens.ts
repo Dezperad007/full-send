@@ -1,5 +1,5 @@
 import "server-only";
-import { privateConfig } from "@/config/private-config";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 export type LifiToken = {
   address: `0x${string}`;
@@ -19,7 +19,7 @@ export async function lifiTokens(chainIds: number[]): Promise<Record<string, Lif
   if (!cache || Date.now() - cache.at > TTL) {
     try {
       const res = await fetch(`https://li.quest/v1/tokens?chainTypes=EVM`, {
-        headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+        headers: lifiHeaders(),
         signal: AbortSignal.timeout(20_000),
         cache: "no-store",
       });
@@ -51,7 +51,7 @@ export async function lifiSolanaTokens(): Promise<LifiToken[]> {
   if (!svmCache || Date.now() - svmCache.at > TTL) {
     try {
       const res = await fetch(`https://li.quest/v1/tokens?chainTypes=SVM`, {
-        headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+        headers: lifiHeaders(),
         signal: AbortSignal.timeout(20_000),
         cache: "no-store",
       });

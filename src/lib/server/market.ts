@@ -4,6 +4,7 @@ import { CATEGORIES, type CategoryId, type MarketCoin, type TradeChain } from "@
 import type { ChainKey } from "@/features/app/lib/chains";
 import { cgContract, cgPlatforms, cgSearch, decimalsOf, dexSearch, dexToken, jupSearch, onchainMeta } from "@/lib/server/token-index";
 import { lifiSolanaTokens, lifiTokens, type LifiToken } from "@/lib/server/tokens";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 type CgMarket = { id: string; symbol: string; name: string; image?: string; current_price?: number; price_change_percentage_24h?: number; market_cap_rank?: number };
 
@@ -254,7 +255,7 @@ async function lookupAddress(addr: string, chain: TradeChain | null): Promise<Se
   const res = await Promise.all(
     targets.map(async (c) => {
       try {
-        const r = await fetch(`https://li.quest/v1/token?chain=${c.id}&token=${addr}`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+        const r = await fetch(`https://li.quest/v1/token?chain=${c.id}&token=${addr}`, { headers: lifiHeaders(), signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!r.ok) return null;
         const t = (await r.json()) as LifiToken;
         return t?.address ? toHit(c.key, t) : null;

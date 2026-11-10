@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/server/guard";
-import { privateConfig } from "@/config/private-config";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   }
   try {
     const res = await fetch(`https://li.quest/v1/status?${params}`, {
-      headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+      headers: lifiHeaders(),
       signal: AbortSignal.timeout(12_000),
       cache: "no-store",
     });

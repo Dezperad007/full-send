@@ -61,7 +61,7 @@ export const privateConfig = privateConfigSchema.parse({
   xaiModel: process.env.XAI_MODEL || "grok-4.7",
   xaiBaseUrl: process.env.XAI_BASE_URL || "https://api.x.ai/v1",
   lifiApiKey: process.env.LIFI_API_KEY || "",
-  lifiIntegrator: process.env.LIFI_INTEGRATOR || "sendit",
+  lifiIntegrator: process.env.LIFI_INTEGRATOR || "full-send",
   sessionSecret: process.env.SESSION_SECRET || "",
   cronSecret: process.env.CRON_SECRET || "",
   linkSecret: process.env.LINK_SECRET || "",

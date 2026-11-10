@@ -18,6 +18,7 @@ import type { TokenAsset } from "@/features/app/lib/types";
 import { MAJOR_SYMBOLS, tokenRisks } from "@/features/app/lib/risk";
 import { lifiTokens } from "@/lib/server/tokens";
 import { zoraCoins, type ZoraCoin } from "@/lib/server/zora-coins";
+import { lifiHeaders } from "@/lib/server/lifi";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const TTL = 30_000;
@@ -72,7 +73,7 @@ type LifiBal = { address: string; symbol: string; name: string; decimals: number
 export async function viaLifi(wallet: string, f: typeof fetch = fetch): Promise<Map<number, Found[]> | null> {
   try {
     const r = await f(`https://li.quest/v1/wallets/${wallet}/balances?extended=true`, {
-      headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+      headers: lifiHeaders(),
       signal: AbortSignal.timeout(9_000),
       cache: "no-store",
     });
