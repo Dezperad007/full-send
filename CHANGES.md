@@ -11,6 +11,14 @@ Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: 
   - It's shown only when the history explains the current share balance. Otherwise it shows "—"; it's 0 when the position is 0, never negative, with a sanity clamp.
   - A new per-device receipt ledger (`si-earn2:`) covers indexer lag. The old `si-earn:` ledger is ignored.
   - A deposit or withdraw whose confirmation times out now says "Sent…" instead of "Cancelled — nothing was moved."
+- **Route and scheduled-send fixes** (merged from `route-fixes`):
+  - A scheduled send no longer falls through to sending immediately, and times use the user's zone.
+  - Celo's native token is handled correctly.
+  - Token resolution and the target picker were fixed.
+  - USDT approvals reset to 0 before re-approving.
+  - Relay routes re-quote.
+  - The Permit2 deadline is set at signing time.
+  - Tests: `tests/route-fixes-routes.test.ts`, `tests/route-fixes-schedule.test.ts`.
 - Tests: `tests/v326.test.ts` covers a reproduction of the user's real history, cost basis, log parsing, the history route, the eye maths and controller rules, and the Zora asset.
 
 ## v3.25 — function/mechanics pass + security audit
