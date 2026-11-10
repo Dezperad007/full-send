@@ -3,7 +3,7 @@
 # secret files are only used as grep pattern files (-f), and only match COUNTS are printed.
 set -uo pipefail; set +x
 U=${U:-https://full-send.vercel.app}; S=${SECRETS_DIR:-/workspace/.fullsend-secrets}; JS=${JS:-/tmp/live-all.js}
-for p in /api/health /terms /privacy /chains/zora.svg; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' "$U$p")"; done
+for p in /api/health /terms /privacy /chains/zora.png; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' "$U$p")"; done
 echo "farcaster sig: $(curl -s "$U/.well-known/farcaster.json" | grep -c eyJkb21haW4iOiJmdWxsLXNlbmQudmVyY2VsLmFwcCJ9)"
 echo "privy status: $(curl -s "$U/api/ai/status" | grep -o '"privy":[a-z]*')"
 echo "cron no-auth: $(curl -s -o /dev/null -w '%{http_code}' "$U/api/cron/schedules") (expect 401)"

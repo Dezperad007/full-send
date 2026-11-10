@@ -11,8 +11,8 @@ describe("radar slices", () => {
     ] as never);
     const m = Object.fromEntries(s.map((x) => [x.id, x]));
     expect(m.base.usd).toBe(30); expect(m.base.count).toBe(1);
-    expect(m["zora-coins"].usd).toBe(10); expect(m["zora-coins"].count).toBe(2); expect(m["zora-coins"].icon).toBe("/chains/zora.svg");
-    expect(m.zora.icon).toBe("/chains/zora.svg");
+    expect(m["zora-coins"].usd).toBe(10); expect(m["zora-coins"].count).toBe(2); expect(m["zora-coins"].icon).toBe("/chains/zora.png");
+    expect(m.zora.icon).toBe("/chains/zora.png");
     expect(s.reduce((a, x) => a + x.usd, 0)).toBe(55);
   });
   it("keeps small Zora amounts in place", () => {

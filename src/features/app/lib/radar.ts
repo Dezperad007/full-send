@@ -3,7 +3,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 /** One blip on the portfolio radar: a chain, or a virtual group such as Zora coins on Base. */
 export type RadarSlice = { id: string; chain: ChainKey | null; label: string; short: string; usd: number; count: number; icon: string; color: string };
 
-export const ZORA_ICON = "/chains/zora.svg";
+export const ZORA_ICON = "/chains/zora.png";
 export const ZORA_MIN_USD = 2;
 
 /** Chain filter: a chain, everything, or the virtual "Zora coins on Base" group (matches the radar). */
