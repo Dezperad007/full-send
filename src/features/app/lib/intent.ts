@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { chainFromWord, type ChainKey } from "@/features/app/lib/chains";
-import {extractCadence} from "@/features/app/lib/schedule";
+import { extractCadence, extractOneTime, isValidTimeZone, parseScheduleStart } from "@/features/app/lib/schedule";
 import { cadenceSchema } from "@/features/app/lib/schedule-schema";
 
 const chainField = z
@@ -71,7 +71,38 @@ export const commandRequestSchema = z.object({
     .max(200)
     .default([]),
   contacts: z.array(z.string().max(60)).max(100).default([]),
+  /** The user's IANA zone (browser). Scheduled times are read in this zone, never the server's. */
+  tz: z.string().max(64).refine(isValidTimeZone).optional(),
 });
+
+/** Words that mean "later", not "now". */
+const LATER_RE = /\b(tomorrow|tonight|today at|later|next (?:week|month|sun|mon|tue|wed|thu|fri|sat)[a-z]*|on (?:sun|mon|tue|wed|thu|fri|sat)[a-z]*|on (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d|on \d{1,2}\/\d{1,2}|at \d{1,2}(?::\d{2})?\s*(?:am|pm)|in \d+ (?:min|minute|hour|day|week)s?|schedule[d]?|every|weekly|daily|monthly)\b/i;
+export const looksScheduled = (command: string) => LATER_RE.test(command);
+export const UNSCHEDULED_WARNING = "This sounds like a send for later, but no date/time was understood — this draft would send NOW. Tick “Schedule this send” and set the time.";
+
+/**
+ * Grok returns startAt as text. Bare wall-clock times are the USER's local time: convert with their zone
+ * (the server runs in UTC, so Date.parse would shift them by the UTC offset — e.g. 5 hours early in New York).
+ */
+export function normalizeScheduleJson(raw: unknown, tz: string | undefined): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as { schedule?: Record<string, unknown> | null };
+  const sc = r.schedule;
+  if (!sc || typeof sc !== "object") return raw;
+  const zone = tz && isValidTimeZone(tz) ? tz : "UTC";
+  const out: Record<string, unknown> = { ...sc };
+  if (typeof out.startAt === "string") out.startAt = parseScheduleStart(out.startAt, zone) ?? undefined;
+  else if (out.startAt == null) delete out.startAt;
+  if (out.tz == null) out.tz = zone;
+  if (out.hour == null && typeof out.startAt === "number") {
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(out.startAt));
+    out.hour = Number(p.find((x) => x.type === "hour")?.value ?? 9) % 24;
+    out.minute = Number(p.find((x) => x.type === "minute")?.value ?? 0);
+  }
+  if (out.hourUtc == null && typeof out.hour === "number") out.hourUtc = out.hour;
+  for (const k of ["weekday", "dayOfMonth", "every", "unit"]) if (out[k] === null) delete out[k];
+  return { ...r, schedule: out };
+}
 
 export type CommandResponse = {
   intent: Intent;
@@ -104,9 +135,14 @@ export function parseAmount(raw: string): z.infer<typeof amountSchema> | null {
  *   swap all dust under $5 to usdc on base
  *   swap 50% of op to eth
  */
-export function localParse(command: string): Intent {
-  const { cadence, rest } = extractCadence(command.trim().replace(/\s+/g, " "));
+export function localParse(command: string, ctx: { tz?: string; now?: number } = {}): Intent {
+  const text = command.trim().replace(/\s+/g, " ");
+  let { cadence, rest } = extractCadence(text);
+  if (!cadence) ({ cadence, rest } = extractOneTime(text, ctx.now ?? Date.now(), ctx.tz ?? "UTC"));
   const out = localParseOnce(rest);
+  if (cadence?.freq === "once" && out.action === "send") {
+    return { ...out, schedule: cadence, summary: `${out.summary} (scheduled)` };
+  }
   if (cadence && out.action === "send") {
     return { ...out, schedule: cadence, summary: `${out.summary} (recurring)` };
   }

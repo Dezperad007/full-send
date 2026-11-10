@@ -71,6 +71,11 @@ export type SwapQuote = {
 
 export const QUOTE_TTL_MS = 60_000;
 
+/** Re-quote without a bridge whose calldata can't prove the receiver (only for that reason, and only with a known tool key). */
+function retryWithoutBridge(reason: string, tool: string | undefined): boolean {
+  return !!tool && /^[a-z0-9]+$/i.test(tool) && /expected receiver/i.test(reason);
+}
+
 export async function POST(req: Request) {
   const blocked = await guard(req, "quote", 60);
   if (blocked) return blocked;
@@ -100,39 +105,52 @@ export async function POST(req: Request) {
   if (fee > 0 && fee <= 0.01) params.set("fee", String(fee));
 
   try {
-    const res = await fetch(`https://li.quest/v1/quote?${params}`, {
-      headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
-      signal: AbortSignal.timeout(20_000),
-      cache: "no-store",
-    });
-    const q = (await res.json()) as LifiQuote;
-    if (!res.ok || !q.transactionRequest?.to || !q.transactionRequest.data) {
-      return NextResponse.json(
-        { error: friendlyRouteError(q.message, res.status) },
-        { status: 422 },
-      );
+    const receiver = b.toAddress ?? b.fromAddress;
+    const solanaReceiverHex = b.toChainId === LIFI_SOLANA_CHAIN_ID && b.toAddress
+      ? Buffer.from(getAddressEncoder().encode(b.toAddress as never)).toString("hex")
+      : undefined;
+    let q: LifiQuote = {};
+    let e: NonNullable<LifiQuote["estimate"]> = {};
+    let check: ReturnType<typeof checkQuote> = { ok: false, reason: "No route found" };
+    // Some bridges (e.g. Relay's depository) bind the receiver off-chain, so the calldata can't prove who gets paid.
+    // The guard blocks those; instead of failing the user, re-quote once without that bridge.
+    const denied: string[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (denied.length) params.set("denyBridges", denied.join(","));
+      const res = await fetch(`https://li.quest/v1/quote?${params}`, {
+        headers: privateConfig.lifiApiKey ? { "x-lifi-api-key": privateConfig.lifiApiKey } : {},
+        signal: AbortSignal.timeout(20_000),
+        cache: "no-store",
+      });
+      q = (await res.json()) as LifiQuote;
+      if (!res.ok || !q.transactionRequest?.to || !q.transactionRequest.data) {
+        return NextResponse.json(
+          { error: friendlyRouteError(q.message, res.status) },
+          { status: 422 },
+        );
+      }
+      e = q.estimate ?? {};
+      check = checkQuote({
+        fromChainId: b.fromChainId,
+        fromToken: b.fromToken,
+        fromAmount: BigInt(b.fromAmount),
+        receiver,
+        tx: { to: q.transactionRequest.to, data: q.transactionRequest.data, value: q.transactionRequest.value ?? "0", chainId: q.transactionRequest.chainId },
+        approvalAddress: e.approvalAddress ?? null,
+        solanaReceiverHex,
+      });
+      if (check.ok || !retryWithoutBridge(check.reason, q.tool) || denied.includes(q.tool!)) break;
+      denied.push(q.tool!);
     }
-    const e = q.estimate ?? {};
-    const check = checkQuote({
-      fromChainId: b.fromChainId,
-      fromToken: b.fromToken,
-      fromAmount: BigInt(b.fromAmount),
-      receiver: b.toAddress ?? b.fromAddress,
-      tx: { to: q.transactionRequest.to, data: q.transactionRequest.data, value: q.transactionRequest.value ?? "0", chainId: q.transactionRequest.chainId },
-      approvalAddress: e.approvalAddress ?? null,
-      solanaReceiverHex: b.toChainId === LIFI_SOLANA_CHAIN_ID && b.toAddress
-        ? Buffer.from(getAddressEncoder().encode(b.toAddress as never)).toString("hex")
-        : undefined,
-    });
     if (!check.ok) return NextResponse.json({ error: check.reason }, { status: 422 });
     const out: SwapQuote = {
       tool: q.toolDetails?.name ?? q.tool ?? "LI.FI",
       approvalAddress:
         e.approvalAddress && isAddress(e.approvalAddress) ? (e.approvalAddress as `0x${string}`) : null,
       tx: {
-        to: q.transactionRequest.to as `0x${string}`,
-        data: q.transactionRequest.data as `0x${string}`,
-        value: BigInt(q.transactionRequest.value ?? "0").toString(),
+        to: q.transactionRequest!.to as `0x${string}`,
+        data: q.transactionRequest!.data as `0x${string}`,
+        value: BigInt(q.transactionRequest!.value ?? "0").toString(),
       },
       toAmount: e.toAmount ?? "0",
       toAmountMin: e.toAmountMin ?? "0",

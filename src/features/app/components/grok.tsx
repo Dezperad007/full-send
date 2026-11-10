@@ -32,6 +32,8 @@ export function GrokBadge({ ai }: { ai: boolean | undefined }) {
   );
 }
 
+const userTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } };
+
 export function CommandBar({ w }: { w: WalletAssets }) {
   const status = useAppStatus();
   const contacts = useAtomValue(addressBookAtom);
@@ -44,7 +46,7 @@ export function CommandBar({ w }: { w: WalletAssets }) {
       const r = await fetch("/api/ai/command", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ command, portfolio: digest(w), contacts: contacts.map((c) => c.label) }),
+        body: JSON.stringify({ command, tz: userTz(), portfolio: digest(w), contacts: contacts.map((c) => c.label) }),
       });
       const j = (await r.json().catch(() => ({}))) as CommandResponse & { error?: string };
       if (!r.ok) throw new Error(j.error ?? "Command failed");
@@ -119,7 +121,7 @@ export function InsightsCard({ w }: { w: WalletAssets }) {
   });
   const run = useMutation({
     mutationFn: async (command: string) => {
-      const r = await fetch("/api/ai/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, portfolio: digest(w) }) });
+      const r = await fetch("/api/ai/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, tz: userTz(), portfolio: digest(w) }) });
       const j = (await r.json()) as CommandResponse;
       return runIntent(j.intent);
     },

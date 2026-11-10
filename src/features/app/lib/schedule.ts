@@ -182,6 +182,68 @@ export function describeCadence(c: Cadence): string {
   return c.count ? `${base} · ${c.count}×` : base;
 }
 
+/**
+ * Start time from an AI/parser string. Strings with an explicit zone ("Z" / "+02:00") are absolute;
+ * a bare wall-clock time ("2026-11-10T17:00") is read in the USER's zone — never the server's (UTC on Vercel).
+ */
+export function parseScheduleStart(s: string, tz: string): number | null {
+  const v = s.trim();
+  if (/(?:z|[+-]\d{2}:?\d{2})$/i.test(v)) { const t = Date.parse(v); return Number.isFinite(t) ? t : null; }
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/);
+  if (!m) return null;
+  const zone = isValidTimeZone(tz) ? tz : "UTC";
+  return zonedToUtc(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 9, m[5] ? +m[5] : 0, zone);
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * One-time sends in plain words: "tomorrow at 5pm", "tonight", "today at 3:30pm", "on friday at 9am",
+ * "on dec 1 at 5pm", "on 12/1". Returns a "once" cadence in the user's zone, or null.
+ */
+export function extractOneTime(text: string, now: number, tz: string): { cadence: Cadence | null; rest: string } {
+  const zone = isValidTimeZone(tz) ? tz : "UTC";
+  const lower = text.toLowerCase();
+  const atM = lower.match(/\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+  const today = zonedParts(now, zone);
+  let day: { y: number; m: number; d: number } | null = null;
+  let defHour = 9;
+  let phrase: RegExp | null = null;
+  const wd = lower.match(/\b(?:on |next |this )?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/);
+  const md = lower.match(/\bon (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?\b/);
+  const num = lower.match(/\bon (\d{1,2})\/(\d{1,2})\b/);
+  if (/\btomorrow\b/.test(lower)) { const t = new Date(Date.UTC(today.y, today.m, today.d + 1)); day = { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() }; phrase = /\btomorrow\b/gi; }
+  else if (/\btonight\b/.test(lower)) { day = { y: today.y, m: today.m, d: today.d }; defHour = 20; phrase = /\btonight\b/gi; }
+  else if (/\btoday\b/.test(lower)) { day = { y: today.y, m: today.m, d: today.d }; defHour = today.h + 1; phrase = /\btoday\b/gi; }
+  else if (md || num) {
+    const mo = md ? MONTHS.indexOf(md[1]) : Number(num![1]) - 1;
+    const d = Number(md ? md[2] : num![2]);
+    if (mo >= 0 && mo < 12 && d >= 1 && d <= 31) {
+      const thisYear = Date.UTC(today.y, mo, d) >= Date.UTC(today.y, today.m, today.d);
+      day = { y: thisYear ? today.y : today.y + 1, m: mo, d };
+      phrase = md ? /\bon (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:st|nd|rd|th)?\b/gi : /\bon \d{1,2}\/\d{1,2}\b/gi;
+    }
+  } else if (wd && /\b(?:on|next|this) (?:sun|mon|tue|wed|thu|fri|sat)/.test(lower)) {
+    const target = WEEKDAYS.findIndex((w) => w.startsWith(wd[1]));
+    const cur = new Date(Date.UTC(today.y, today.m, today.d)).getUTCDay();
+    let add = (target - cur + 7) % 7;
+    if (add === 0) add = /\bnext\b/.test(lower) ? 7 : 0;
+    const t = new Date(Date.UTC(today.y, today.m, today.d + add));
+    day = { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() };
+    phrase = /\b(?:on|next|this) (?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/gi;
+  }
+  if (!day) return { cadence: null, rest: text };
+  let hour = Math.min(23, defHour), minute = 0;
+  if (atM) {
+    hour = Number(atM[1]) % 24; minute = Math.min(59, Number(atM[2] ?? 0));
+    if (atM[3] === "pm" && hour < 12) hour += 12;
+    if (atM[3] === "am" && hour === 12) hour = 0;
+  }
+  const startAt = zonedToUtc(day.y, day.m, day.d, hour, minute, zone);
+  const rest = text.replace(phrase!, "").replace(/\bat \d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi, "").replace(/\s+/g, " ").trim();
+  return { cadence: { freq: "once", hourUtc: hour, tz: zone, hour, minute, startAt, count: null }, rest };
+}
+
 /** Parse "every friday", "weekly", "every month on the 1st", "daily at 9am" etc. Returns cadence + the command with the phrase removed. */
 export function extractCadence(text: string): { cadence: Cadence | null; rest: string } {
   const lower = text.toLowerCase();

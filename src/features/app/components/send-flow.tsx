@@ -9,13 +9,18 @@ import { cn } from "@/lib/cn";
 import { ALL_CHAINS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { maxSendable, maxSendableRaw } from "@/features/app/lib/amounts";
 import { clampDecimals, fmtAmount, fmtUsd, isValidAmountInput, shortAddr, toBaseUnits, fromBaseUnits, uid } from "@/features/app/lib/format";
-import { createTargetResolver, planSend, type Plan } from "@/features/app/lib/plan";
+import { createTargetResolver, planSend, type AllowanceReader, type Plan } from "@/features/app/lib/plan";
+import { useConfig } from "wagmi";
+import { readContract } from "wagmi/actions";
+import { erc20Abi } from "viem";
+import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import type { ResolvedRecipient, TokenAsset, TransferLine } from "@/features/app/lib/types";
-import { schedulesAtom, screenAtom, selectionAtom } from "@/features/app/state/atoms";
+import { schedulesAtom, screenAtom, selectionAtom, tabAtom } from "@/features/app/state/atoms";
 import type { Cadence } from "@/features/app/lib/schedule";
 import { markRun } from "@/features/app/lib/schedule-local";
 import { api } from "@/features/app/lib/schedule-api";
 import { ScheduleComposer } from "@/features/app/components/schedules";
+import { dockMode, SCHED_SAVE_ID } from "@/features/app/lib/send-dock";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { useRunBatch, useSignaturePlan } from "@/features/app/hooks/use-run-batch";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
@@ -43,6 +48,8 @@ export function DestChainSelect({ value, onChange, allowSame = true, label = "Re
 export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: WalletAssets; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string }) {
   const setScreen = useSetAtom(screenAtom);
   const setSchedules = useSetAtom(schedulesAtom);
+  const setTab = useSetAtom(tabAtom);
+  const config = useConfig() as AppWagmiConfig;
   const [repeat, setRepeat] = useState(Boolean(schedule));
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [sel, setSel] = useAtom(selectionAtom);
@@ -100,7 +107,10 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
   const build = useMutation({
     mutationFn: async () => {
       if (!w.account) throw new Error("Connect a wallet");
-      const p = await planSend(composed, w.account, createTargetResolver());
+      const account = w.account;
+      const allowance: AllowanceReader | undefined = w.isDemo ? undefined : (chainId, token, spender) =>
+        readContract(config, { chainId: chainId as AppWagmiConfig["chains"][number]["id"], address: token, abi: erc20Abi, functionName: "allowance", args: [account, spender] });
+      const p = await planSend(composed, account, createTargetResolver(), allowance);
       if (!p.batches.length) throw new Error(Object.values(p.errors)[0] ?? "Nothing to send");
       return p;
     },
@@ -226,20 +236,35 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
       {composed.length > 0 && !fromSchedule && (
         <label className="flex cursor-pointer items-center gap-2 px-1 text-xs">
           <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} className="accent-[var(--si-accent)]" />
-          <span>Repeat this send on a schedule</span>
+          <span>Schedule this send for later (once or repeating) — nothing is sent now</span>
         </label>
       )}
       {repeat && composed.length > 0 && (
-        <ScheduleComposer lines={composed} initial={schedule} isDemo={w.isDemo} account={w.account ?? undefined} assets={w.assets} onAddLines={(more) => setLines((ls) => [...(ls ?? composed), ...more])} onSaved={() => { setRepeat(false); setSavedMsg("Schedule saved — find it under Scheduled. You can still send the first one now."); }} />
+        <ScheduleComposer lines={composed} initial={schedule} isDemo={w.isDemo} account={w.account ?? undefined} assets={w.assets} onAddLines={(more) => setLines((ls) => [...(ls ?? composed), ...more])} saveId={SCHED_SAVE_ID} onSaved={() => { setRepeat(false); setSavedMsg("Schedule saved — nothing was sent. When it's due you'll get a ready-made payment to review and sign. Find it under Scheduled."); }} />
       )}
       {savedMsg && <Notice tone="ok">{savedMsg}</Notice>}
       {build.error && <Notice tone="error">Couldn&apos;t prepare this send: {build.error.message}. Check the amounts and try again.</Notice>}
       {blockReason && <p className="px-1 text-center text-[11px] text-[var(--si-dim)]" aria-live="polite">{blockReason}</p>}
       <div className="si-safe-bottom si-dock sticky bottom-0 z-20 flex gap-2 py-2">
         <Btn variant="ghost" onClick={exit}>Cancel</Btn>
-        <Btn size="lg" className="flex-1" reason={!composed.length ? "Add a recipient and an amount first." : blockReason} loading={build.isPending} onClick={() => build.mutate()}>
-          Review {composed.length ? `· ${fmtUsd(totalUsd)}` : ""}
-        </Btn>
+        {({
+          review: (
+            <Btn size="lg" className="flex-1" reason={!composed.length ? "Add a recipient and an amount first." : blockReason} loading={build.isPending} onClick={() => build.mutate()}>
+              Review {composed.length ? `· ${fmtUsd(totalUsd)}` : ""}
+            </Btn>
+          ),
+          // Scheduling is ON: the main button saves the schedule. It must never fall through to the send-now flow.
+          schedule: (
+            <Btn size="lg" className="flex-1" onClick={() => { const b = document.getElementById(SCHED_SAVE_ID); b?.scrollIntoView({ block: "center", behavior: "smooth" }); b?.click(); }}>
+              Save schedule · nothing sends now
+            </Btn>
+          ),
+          saved: (
+            <Btn size="lg" className="flex-1" onClick={() => { setSel({}); setTab("scheduled"); setScreen({ name: "home" }); }}>
+              Done · view Scheduled
+            </Btn>
+          ),
+        })[dockMode({ repeat: repeat && composed.length > 0, saved: !!savedMsg })]}
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { useMutation } from "@tanstack/react-query";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { fmtAmount, fmtUsd, shortAddr, toBaseUnits } from "@/features/app/lib/format";
-import { createTargetResolver, planSwap, SWAP_FEE_BPS, type Plan } from "@/features/app/lib/plan";
+import { createTargetResolver, planSwap, SWAP_FEE_BPS, type AllowanceReader, type Plan } from "@/features/app/lib/plan";
 import { permit2ModeAtom, screenAtom, selectionAtom, smartWalletAtom, type SwapPrefill } from "@/features/app/state/atoms";
 import { useRunBatch, useSignaturePlan } from "@/features/app/hooks/use-run-batch";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
@@ -90,7 +90,9 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
           };
       }
       if (stockBlock) throw new Error(stockBlock);
-      const p = await planSwap(active, account, dest, toSymbol, withStocks(createTargetResolver(toToken && !stockMode ? { ...toToken, chainId: CHAINS[toToken.chain].id } : null)), Number(slip), permit2);
+      const allowance: AllowanceReader | undefined = w.isDemo ? undefined : (chainId, token, spender) =>
+        readContract(config, { chainId: chainId as AppWagmiConfig["chains"][number]["id"], address: token, abi: erc20Abi, functionName: "allowance", args: [account, spender] });
+      const p = await planSwap(active, account, dest, toSymbol, withStocks(createTargetResolver(toToken && !stockMode ? { ...toToken, chainId: CHAINS[toToken.chain].id } : null)), Number(slip), permit2, allowance);
       if (!p.batches.length) throw new Error(Object.values(p.errors)[0] ?? "No routes found");
       if (stockMode) {
         const impact = Math.max(0, ...p.routes.map((r) => priceImpact(r.fromUsd, r.toUsd)));

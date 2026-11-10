@@ -132,7 +132,7 @@ function UpcomingList({ runs, tz }: { runs: number[]; tz: string }) {
 }
 
 /** Schedule builder + save. Saving a schedule never moves funds. */
-export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Cadence | null; isDemo: boolean; account?: Address; onSaved: () => void; assets?: TokenAsset[]; onAddLines?: (l: TransferLine[]) => void }) {
+export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Cadence | null; isDemo: boolean; account?: Address; onSaved: () => void; saveId?: string; assets?: TokenAsset[]; onAddLines?: (l: TransferLine[]) => void }) {
   const [cad, setCadRaw] = useState<Cadence>(() => toV2(props.initial));
   const setCad = (f: (c: Cadence) => Cadence) => setCadRaw(f);
   const [endKind, setEndKind] = useState<"count" | "date">(props.initial?.count ? "count" : "date");
@@ -264,7 +264,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
         </div>
         {preview.errors.length > 0 && <Notice tone="warn">{preview.errors[0]}</Notice>}
         {save.error && <Notice tone="error">{(save.error as Error).message}</Notice>}
-        <Btn variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => save.mutate()}>
+        <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => save.mutate()}>
           <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? `Sign ${legs} permission${legs === 1 ? "" : "s"} & schedule` : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
         </Btn>
       </div>

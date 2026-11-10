@@ -16,11 +16,11 @@ import type { ChainBatch , PreparedCall } from "@/features/app/lib/calls";
 import { resolvePaymasterUrl, type GasMode } from "@/features/app/lib/gas";
 import { errMsg } from "@/features/app/lib/format";
 import type { Hex, LineStatus } from "@/features/app/lib/types";
-import { PERMIT2_PROXY, checkPermit, encodePermit2Call, permit2ProxyAbi, permitTypedData, randomNonce } from "@/features/app/lib/permit2";
+import { PERMIT2_PROXY, checkPermit, encodePermit2Call, permit2ProxyAbi, permitTypedData, randomNonce, refreshPermitDeadline } from "@/features/app/lib/permit2";
 
 /** Permit2 leg: exact-amount EIP-712 signature, then one tx to the LI.FI Permit2Proxy. */
 async function permit2Data(config: AppWagmiConfig, c: PreparedCall): Promise<Hex> {
-  const leg = c.permit2!;
+  const leg = refreshPermitDeadline(c.permit2!);
   const bad = checkPermit(leg, { token: leg.token, amount: leg.amount });
   if (bad) throw new Error(bad);
   const account = getAccount(config).address;

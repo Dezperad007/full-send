@@ -56,6 +56,18 @@ export function permitDeadline(nowMs: number, quoteExpiresMs: number | null): bi
   return BigInt(Math.floor(t / 1000));
 }
 
+/** How long a Permit2 signature stays valid, counted from the moment the wallet is asked to sign. */
+export const PERMIT_SIGN_TTL_MS = 5 * 60_000;
+
+/**
+ * The plan-time deadline is the quote expiry (~60 s), but in a multi-step run later legs are signed minutes later
+ * (each waits for the previous receipt) and would fail with "Permit expired". Re-base the deadline at signing time:
+ * the permit still pins the exact token + amount + spender, and the route's own min-out protects the price.
+ */
+export function refreshPermitDeadline(leg: Permit2Leg, nowMs = Date.now()): Permit2Leg {
+  return { ...leg, deadline: permitDeadline(nowMs, nowMs + PERMIT_SIGN_TTL_MS) };
+}
+
 export function permitTypedData(leg: Permit2Leg, nonce: bigint) {
   return {
     domain: { name: "Permit2", chainId: leg.chainId, verifyingContract: PERMIT2[leg.chainId] },
