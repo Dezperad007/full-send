@@ -2,7 +2,7 @@ import "server-only";
 import { createPublicClient, erc20Abi, fallback, getAddress, http } from "viem";
 import { ALL_CHAINS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { CG_PLATFORM, type TradeChain } from "@/features/app/lib/market";
-import { PUBLIC_RPCS, RPC_OVERRIDES } from "@/features/app/lib/rpc";
+import { RPC_OVERRIDES, rpcUrls } from "@/features/app/lib/rpc";
 
 /** Extra token sources beyond LI.FI: DexScreener (long-tail/memes), Jupiter (Solana), CoinGecko /search (rank + logo), on-chain ERC-20 metadata. All free, no key. */
 
@@ -95,7 +95,7 @@ function client(k: ChainKey) {
   let c = clients.get(k);
   if (!c) {
     const chain = CHAINS[k].viem;
-    const urls = [RPC_OVERRIDES[k], ...PUBLIC_RPCS[k]].filter((u, i, a): u is string | undefined => a.indexOf(u) === i);
+    const urls = rpcUrls(k, RPC_OVERRIDES[k], chain.rpcUrls.default.http[0]);
     c = createPublicClient({ chain, transport: fallback(urls.map((u) => http(u, { timeout: 4000, retryCount: 0 }))) }) as ReturnType<typeof createPublicClient>;
     clients.set(k, c);
   }

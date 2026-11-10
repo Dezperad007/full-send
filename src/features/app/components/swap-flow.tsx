@@ -11,6 +11,7 @@ import { supportsAtomicBatch } from "@/features/app/lib/executor";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { useMutation } from "@tanstack/react-query";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { canSwapFrom } from "@/features/app/lib/chain-caps";
 import { fmtAmount, fmtUsd, shortAddr, toBaseUnits } from "@/features/app/lib/format";
 import { createTargetResolver, planSwap, SWAP_FEE_BPS, type AllowanceReader, type Plan } from "@/features/app/lib/plan";
 import { permit2ModeAtom, screenAtom, selectionAtom, smartWalletAtom, type SwapPrefill } from "@/features/app/state/atoms";
@@ -56,7 +57,10 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
     if (prefill) setSel(prefill.amounts);
   }, [prefill, setSel]);
 
-  const items = useMemo(() => w.assets.filter((a) => a.id in sel).map((asset) => ({ asset, amount: sel[asset.id] ?? "" })), [w.assets, sel]);
+  const picked = useMemo(() => w.assets.filter((a) => a.id in sel), [w.assets, sel]);
+  // Coins on chains without swap/bridge routes (see chain-caps) are left out of swaps entirely.
+  const stuck = useMemo(() => [...new Set(picked.filter((a) => !canSwapFrom(a.chain)).map((a) => a.chain))], [picked]);
+  const items = useMemo(() => picked.filter((a) => canSwapFrom(a.chain)).map((asset) => ({ asset, amount: sel[asset.id] ?? "" })), [picked, sel]);
   // Coins left at 0 / empty are skipped (not a blocker) — only coins with a real amount are quoted.
   const parsed = useMemo(() => items.map((i) => ({ ...i, raw: toBaseUnits(i.amount, i.asset.decimals) })), [items]);
   const active = useMemo(() => parsed.filter((i) => i.raw !== null).map(({ asset, amount }) => ({ asset, amount })), [parsed]);
@@ -158,6 +162,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
     <div className="space-y-3">
       <Steps steps={["Pick tokens", "Review", "Confirm in wallet"]} current={0} />
       {note && <Notice tone="info">Grok drafted: {note.replace(/\.+$/, "")}. Check everything below.</Notice>}
+      {stuck.length > 0 && <Notice tone="info">Left out: coins on {stuck.map((k) => CHAINS[k].name).join(" and ")} — swaps and bridges aren&apos;t available there yet. You can still send them on that network.</Notice>}
       <Panel title={`1 · What are you swapping? (${items.length})`}>
         {items.length === 0 ? (
           <Empty title="No coins picked yet" body="Go back to your wallet, tap the coins you want to swap, then come back." action={<Btn size="sm" variant="outline" onClick={() => setScreen({ name: "home" })}>Pick tokens</Btn>} />

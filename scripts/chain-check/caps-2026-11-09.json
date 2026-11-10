@@ -1,0 +1,364 @@
+{
+ "ethereum": {
+  "balances": {
+   "ok": true,
+   "note": "8 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 37877"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "AcrossV4"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "AcrossV4"
+  }
+ },
+ "base": {
+  "balances": {
+   "ok": true,
+   "note": "13 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 38154"
+  },
+  "swap": {
+   "ok": true,
+   "note": "Nordstern Finance"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "arbitrum": {
+  "balances": {
+   "ok": true,
+   "note": "14 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21710 / USDC 38599"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "optimism": {
+  "balances": {
+   "ok": true,
+   "note": "117 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 38154"
+  },
+  "swap": {
+   "ok": true,
+   "note": "OKX Dex Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "polygon": {
+  "balances": {
+   "ok": true,
+   "note": "1 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 51648"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "AcrossV4"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "bsc": {
+  "balances": {
+   "ok": true,
+   "note": "8 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 34457"
+  },
+  "swap": {
+   "ok": true,
+   "note": "OKX Dex Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "AcrossV4"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Relay"
+  }
+ },
+ "avalanche": {
+  "balances": {
+   "ok": true,
+   "note": "13 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 38154"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Relay"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Polymer (Standard)"
+  }
+ },
+ "zksync": {
+  "balances": {
+   "ok": true,
+   "note": "127 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 146379 / USDC 187707"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "AcrossV4"
+  }
+ },
+ "linea": {
+  "balances": {
+   "ok": true,
+   "note": "6 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 39525"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "AcrossV4"
+  }
+ },
+ "scroll": {
+  "balances": {
+   "ok": true,
+   "note": "78 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 39198"
+  },
+  "swap": {
+   "ok": true,
+   "note": "Fly"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Layerswap"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "unichain": {
+  "balances": {
+   "ok": true,
+   "note": "17 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 38154"
+  },
+  "swap": {
+   "ok": true,
+   "note": "1inch"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "AcrossV4"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "AcrossV4"
+  }
+ },
+ "blast": {
+  "balances": {
+   "ok": true,
+   "note": "4 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDB 51184"
+  },
+  "swap": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Blast yet"
+  },
+  "bridgeIn": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Blast yet"
+  },
+  "bridgeOut": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Blast yet"
+  }
+ },
+ "zora": {
+  "balances": {
+   "ok": true,
+   "note": "1 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDzC 31911"
+  },
+  "swap": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Zora yet"
+  },
+  "bridgeIn": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Zora yet"
+  },
+  "bridgeOut": {
+   "ok": false,
+   "note": "422 Swaps and bridges aren't available on Zora yet"
+  }
+ },
+ "gnosis": {
+  "balances": {
+   "ok": true,
+   "note": "7 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 35335"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Relay"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Relay"
+  }
+ },
+ "mantle": {
+  "balances": {
+   "ok": true,
+   "note": "1 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 39519"
+  },
+  "swap": {
+   "ok": true,
+   "note": "OKX Dex Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Squid"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Relay"
+  }
+ },
+ "celo": {
+  "balances": {
+   "ok": true,
+   "note": "10 assets"
+  },
+  "send": {
+   "ok": true,
+   "note": "native 21000 / USDC 38154"
+  },
+  "swap": {
+   "ok": true,
+   "note": "SushiSwap Aggregator"
+  },
+  "bridgeIn": {
+   "ok": true,
+   "note": "Squid"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "Layerswap"
+  }
+ },
+ "solana": {
+  "bridgeIn": {
+   "ok": true,
+   "note": "Polymer (Standard)"
+  },
+  "bridgeOut": {
+   "ok": true,
+   "note": "CCTPv2 + Mayan"
+  }
+ }
+}

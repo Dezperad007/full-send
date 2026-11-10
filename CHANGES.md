@@ -2,6 +2,27 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.28 — every chain checked; unsupported chains hidden from Swap/Send
+- **Blast "didn't load" (root cause):** every RPC the app had for Blast had stopped answering. `rpc.blast.io` (viem's default) failed to connect, `blast-rpc.publicnode.com` returned 403, and `blast.drpc.org` doesn't serve `eth_getBalance`. LI.FI doesn't index Blast either, so the native balance read failed with nothing to fall back on, and the radar flagged Blast as failed. Fixes:
+  - Blast now uses the free, keyless `blast.api.pocket.network` (CORS OK) with `lb.routeme.sh` as a backup.
+  - viem's dead default is skipped (`DEAD_DEFAULT_RPC`).
+  - Every server read path now builds its RPC list through one helper, `rpcUrls()`: wallet scan, token index and `serverClient`.
+  - A failed native balance read gets one quiet retry before a chain is reported.
+  - Blast tokens (USDB, WETH, BLAST) are read directly by multicall.
+  - Blast and Zora ETH are priced off mainnet ETH; they used to show as unpriced.
+  - Removed the dead `eth`, `base` and `polygon` llamarpc fallbacks.
+- **Capability map:** `lib/chain-caps.ts` is the single source of truth, mapping each chain to {balances, send, swap, bridgeIn, bridgeOut}. It was measured with the new read-only `scripts/chain-check/capabilities.mts`: balance scan, gas estimates for zero-value native and ERC20 transfers, and LI.FI quotes for same-chain swaps, bridge in and bridge out (hub: Base), plus Solana bridge in and out. Results are in `scripts/chain-check/caps-2026-11-09.json`. RPC health comes from `scripts/chain-check/rpcs.mts`.
+  - Result: 14 chains pass everything. Blast and Zora pass balances and send but have no swap or bridge routes, because LI.FI doesn't list either chain.
+- **Hidden, not disabled:** chains without swap or bridge routes are removed from:
+  - the "Recipient receives on" and "Collect it on" pickers (`destOptions()`);
+  - the Trade page chain chips;
+  - the Grok command prompt, where the chain list now comes from the map.
+- **Commands and planner:** `enforceChainCaps()` drops any swap, dust sweep or cross-chain send that touches an unsupported chain and adds a plain warning. Same-network sends on Blast and Zora still work.
+- **Swap flow:** coins on chains without routes are left out, with a short note.
+- **Your coins:** those coins stay listed with a "Send only" tag.
+- **Radar:** "chains checked" now counts only chains that actually loaded.
+- tests/v328-chains.test.ts
+
 ## v3.27 — LI.FI API key
 - Every LI.FI call goes through one server-only helper, `lib/server/lifi.ts` `lifiHeaders()`, which sends `x-lifi-api-key` from LIFI_API_KEY (never NEXT_PUBLIC). That covers quotes, Solana quotes, status, token lists, wallet balances, and the token lookups in market search and the logo proxy, which previously went out without the key.
 - `/api/swap/quote` forwards LI.FI's numeric rate-limit headers as `x-lifi-ratelimit-limit` and `x-lifi-ratelimit-remaining`, so the active limit can be checked.

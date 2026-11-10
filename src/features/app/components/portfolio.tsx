@@ -8,6 +8,7 @@ import { useAtom } from "jotai";
 import { Check, ChevronDown, Eye, Info, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ALL_CHAINS, CHAINS } from "@/features/app/lib/chains";
+import { BALANCE_CHAINS, chainLimitLabel } from "@/features/app/lib/chain-caps";
 import { fmtAmount, fmtUsd } from "@/features/app/lib/format";
 import { chainFilterAtom, hideDustAtom, includeLinkedAtom, selectionAtom, showSpamAtom } from "@/features/app/state/atoms";
 import { Btn, ChainBadge, CountUp, Empty, Notice, Panel, Skeleton, TokenLogo } from "@/features/app/components/ui";
@@ -35,7 +36,7 @@ export function Hint({ text }: { text: string }) {
 export function PortfolioSummary({ w }: { w: WalletAssets }) {
   const [filter, setFilter] = useAtom(chainFilterAtom);
   const active = ALL_CHAINS.filter((c) => w.byChain[c.key].valueUsd > 0.01).sort((a, b) => w.byChain[b.key].valueUsd - w.byChain[a.key].valueUsd);
-  const failed = ALL_CHAINS.filter((c) => w.byChain[c.key].error);
+  const failed = BALANCE_CHAINS.filter((c) => w.byChain[c.key].error);
   const slices = useMemo(() => buildRadarSlices(w.byChain, w.assets), [w.byChain, w.assets]);
   const [includeLinked, setIncludeLinked] = useAtom(includeLinkedAtom);
   const coins = w.assets.filter((a) => !a.spam).length + w.solana.length;
@@ -56,7 +57,7 @@ export function PortfolioSummary({ w }: { w: WalletAssets }) {
             </p>
           )}
           <p className="si-tele mt-2">
-            {w.isDemo ? "Demo wallet · sample data, nothing can be sent" : w.isWatch ? "View only · nothing can be sent" : w.isLoading ? `Checking ${ALL_CHAINS.length} chains…` : `${coins} coins · ${ALL_CHAINS.length} chains checked`}
+            {w.isDemo ? "Demo wallet · sample data, nothing can be sent" : w.isWatch ? "View only · nothing can be sent" : w.isLoading ? `Checking ${BALANCE_CHAINS.length} chains…` : `${coins} coins · ${BALANCE_CHAINS.length - failed.length} chains checked`}
             {w.isLoading && <span className="si-caret ml-1" />}
           </p>
           {linked && !w.isLoading && (
@@ -226,7 +227,7 @@ export function AssetList({ w }: { w: WalletAssets }) {
       ) : w.addresses.length === 0 ? null : shown.length === 0 && sol.length === 0 ? (
         <Empty
           title={hideDust && dustCount ? "Only small balances here" : "No coins found yet"}
-          body={hideDust && dustCount ? `${dustCount} coin${dustCount === 1 ? " is" : "s are"} worth under $1 — untick “Hide <$1” to see ${dustCount === 1 ? "it" : "them"}.` : `We checked ${ALL_CHAINS.length} chains${w.addresses.length > 1 ? ` across ${w.addresses.length} wallets` : ""}. Just received something? Tap refresh in a minute.`}
+          body={hideDust && dustCount ? `${dustCount} coin${dustCount === 1 ? " is" : "s are"} worth under $1 — untick “Hide <$1” to see ${dustCount === 1 ? "it" : "them"}.` : `We checked ${BALANCE_CHAINS.length} chains${w.addresses.length > 1 ? ` across ${w.addresses.length} wallets` : ""}. Just received something? Tap refresh in a minute.`}
           action={w.account && !w.isDemo && !w.isWatch && !(hideDust && dustCount) ? <FundWalletButton size="lg" className="mt-2" /> : undefined}
         />
       ) : (
@@ -265,6 +266,7 @@ export function AssetList({ w }: { w: WalletAssets }) {
                       <TrustBadge a={a} />
                       {a.zora && <span title={a.zora === "creator" ? "Zora creator coin" : "Zora content coin (a post)"} className="whitespace-nowrap rounded bg-[#A855F7]/15 px-1 text-[9px] font-semibold uppercase text-[#c9a2ff]">Zora {a.zora}</span>}
                       {a.unpriced && !a.spam && <span title="No market price found. The balance is real; its value isn't counted in your total." className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
+                      {!locked && chainLimitLabel(a.chain) && <span title={`Swaps and bridges aren't available on ${CHAINS[a.chain].name} yet${chainLimitLabel(a.chain) === "Send only" ? ` — you can still send it on ${CHAINS[a.chain].name}` : ""}.`} className="whitespace-nowrap rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{chainLimitLabel(a.chain)}</span>}
                       {locked && <span className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{w.isWatch ? "View only" : `Linked ${a.owner ? a.owner.slice(2, 6) : ""}`}</span>}
                     </span>
                   </span>

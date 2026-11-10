@@ -13,7 +13,7 @@ import "server-only";
 import { createPublicClient, erc20Abi, formatUnits, fallback, getAddress, http, isAddress } from "viem";
 import { privateConfig, serverRpcOverride } from "@/config/private-config";
 import { CHAIN_KEYS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
-import { PUBLIC_RPCS, RPC_OVERRIDES } from "@/features/app/lib/rpc";
+import { RPC_OVERRIDES, rpcUrls } from "@/features/app/lib/rpc";
 import type { TokenAsset } from "@/features/app/lib/types";
 import { MAJOR_SYMBOLS, tokenRisks } from "@/features/app/lib/risk";
 import { lifiTokens } from "@/lib/server/tokens";
@@ -62,8 +62,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
 const serverRpc = (k: ChainKey) => serverRpcOverride(k) || RPC_OVERRIDES[k] || undefined;
 
 function readTransport(k: ChainKey, timeout: number) {
-  const first = serverRpc(k);
-  const urls = [first, ...PUBLIC_RPCS[k]].filter((u, i, a) => a.indexOf(u) === i);
+  const urls = rpcUrls(k, serverRpc(k), CHAINS[k].viem.rpcUrls.default.http[0]);
   return fallback(urls.map((u) => http(u, { timeout, retryCount: 0 })), { retryCount: 1 });
 }
 
@@ -152,10 +151,28 @@ async function viaAlchemy(k: ChainKey, wallet: string): Promise<Found[]> {
   );
 }
 
+/** Chains LI.FI's balance index doesn't cover (returns an empty list rather than nothing). */
+export const LIFI_UNINDEXED: ReadonlySet<ChainKey> = new Set<ChainKey>(["blast", "zora"]);
+
+/** Chains LI.FI doesn't index and no free explorer API covers: check their main tokens directly. Price = USD peg or mainnet ETH. */
+export const FALLBACK_TOKENS: Partial<Record<ChainKey, { address: `0x${string}`; symbol: string; name: string; decimals: number; peg: "usd" | "eth" | null; logo?: string }[]>> = {
+  blast: [
+    { address: "0x4300000000000000000000000000000000000003", symbol: "USDB", name: "USDB", decimals: 18, peg: "usd" },
+    { address: "0x4300000000000000000000000000000000000004", symbol: "WETH", name: "Wrapped Ether", decimals: 18, peg: "eth" },
+    { address: "0xb1a5700fA2358173Fe465e6eA4Ff52E36e88E2ad", symbol: "BLAST", name: "Blast", decimals: 18, peg: null },
+  ],
+};
+
+async function fallbackTokenList(k: ChainKey) {
+  const known = FALLBACK_TOKENS[k];
+  if (!known) return [];
+  const eth = Number(((await lifiTokens([1]).catch(() => ({}) as Record<string, never>))[1] ?? []).find((t) => t.address === ZERO)?.priceUSD ?? 0);
+  return known.map((t) => ({ address: t.address, symbol: t.symbol, name: t.name, decimals: t.decimals, priceUSD: String(t.peg === "usd" ? 1 : t.peg === "eth" ? eth : 0), logoURI: t.logo }));
+}
+
 async function viaMulticall(k: ChainKey, wallet: `0x${string}`): Promise<Found[]> {
-  const list = ((await lifiTokens([CHAINS[k].id]))[CHAINS[k].id] ?? [])
-    .filter((t) => t.address !== ZERO && Number(t.priceUSD ?? 0) > 0)
-    .slice(0, 250);
+  const indexed = ((await lifiTokens([CHAINS[k].id]))[CHAINS[k].id] ?? []).filter((t) => t.address !== ZERO && Number(t.priceUSD ?? 0) > 0);
+  const list = (indexed.length ? indexed : await fallbackTokenList(k)).slice(0, 250);
   if (!list.length) return [];
   const client = createPublicClient({ chain: CHAINS[k].viem, transport: readTransport(k, 6_000) });
   const res = await client.multicall({ allowFailure: true, batchSize: 4096, contracts: list.map((t) => ({ address: t.address, abi: erc20Abi, functionName: "balanceOf", args: [wallet] }) as const) });
@@ -210,11 +227,13 @@ async function scanWallet(wallet: `0x${string}`, keys: readonly ChainKey[]): Pro
       const c = CHAINS[k];
       const client = createPublicClient({ chain: c.viem, transport: readTransport(k, 3_500) });
       const [native, extra, lifi] = await Promise.allSettled([
-        withTimeout(client.getBalance({ address: wallet }), 9_000, "rpc"),
+        // one quiet retry before a chain is reported as failed
+        withTimeout(client.getBalance({ address: wallet }).catch(() => new Promise<bigint>((r, j) => setTimeout(() => client.getBalance({ address: wallet }).then(r, j), 800))), 9_000, "rpc"),
         withTimeout(useAlchemy && c.alchemy ? viaAlchemy(k, wallet) : viaBlockscout(k, wallet), 8_000, "explorer"),
         lifiP,
       ]);
-      const lifiChain = lifi.status === "fulfilled" && lifi.value ? (lifi.value.get(c.id) ?? []) : null;
+      // LI.FI's balance index skips chains it doesn't route (Blast): treat those as "not indexed" so multicall runs.
+      const lifiChain = lifi.status === "fulfilled" && lifi.value && !LIFI_UNINDEXED.has(k) ? (lifi.value.get(c.id) ?? []) : null;
       let indexed = lifiChain ?? [];
       const errors: string[] = [];
       if (!lifiChain) {
@@ -223,7 +242,9 @@ async function scanWallet(wallet: `0x${string}`, keys: readonly ChainKey[]): Pro
         else errors.push("token lookup unavailable");
       }
       if (native.status === "rejected" && !indexed.some((f) => f.address === ZERO)) errors.push("network busy");
-      const nativePrice = lifiChain ? 0 : Number(((await lifiTokens([c.id]).catch(() => ({}) as Record<string, never>))[c.id] ?? []).find((t) => t.address === ZERO)?.priceUSD ?? 0);
+      const priceOf = async (id: number) => Number(((await lifiTokens([id]).catch(() => ({}) as Record<string, never>))[id] ?? []).find((t) => t.address === ZERO)?.priceUSD ?? 0);
+      // ETH-gas L2s LI.FI doesn't list (Blast, Zora) price their ETH off mainnet ETH
+      const nativePrice = lifiChain ? 0 : (await priceOf(c.id)) || (c.native.symbol === "ETH" ? await priceOf(1) : 0);
       const zora = (await zoraP).coins.filter((z) => z.chainId === c.id).map(zoraToFound);
       const assets = buildChainAssets(k, { native: native.status === "fulfilled" ? native.value : null, nativePrice, indexed, extra: extra.status === "fulfilled" ? extra.value : [], zora, owner: wallet });
       return { chain: k, assets, error: errors.length && !assets.length ? errors.join(", ") : null };

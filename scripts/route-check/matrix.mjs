@@ -1,5 +1,6 @@
 // Live quote matrix against the deployed app's own API routes. Read-only: quotes only, nothing is signed or sent.
 // Usage: node scripts/route-check/matrix.mjs [baseUrl]   (ONLY=same,bridge,mesh,combo,tosol,unsup  OUT=file.json)
+// Per-chain capability sweep (balances/send/swap/bridgeIn/bridgeOut for every chain + Solana): scripts/chain-check/capabilities.mts
 // NOTE: without LIFI_API_KEY, LI.FI allows ~75 quotes per 2 h per IP — the full matrix (~230 quotes) needs a key or several runs.
 import { writeFileSync } from "node:fs";
 const BASE = process.argv[2] ?? "https://full-send.vercel.app";

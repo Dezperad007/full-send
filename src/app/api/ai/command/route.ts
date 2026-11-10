@@ -12,11 +12,12 @@ import {
   type Intent,
 } from "@/features/app/lib/intent";
 import { AiUnavailableError, extractJson, grokText } from "@/lib/server/xai";
+import { enforceChainCaps, SEND_CHAINS, SWAP_CHAINS } from "@/features/app/lib/chain-caps";
 
 export const dynamic = "force-dynamic";
 
 const SYSTEM = `You convert a user's natural-language crypto command into a JSON intent for the Full Send wallet app.
-Supported chains: ethereum, base, arbitrum, optimism, polygon, bsc, avalanche, zksync, linea, scroll, unichain, blast, zora, gnosis, mantle, celo. Cross-chain sends and swaps are supported via a bridge aggregator. You NEVER execute anything; the user reviews and confirms every transaction.
+Supported chains for sends: ${SEND_CHAINS.map((c) => c.key).join(", ")}. Swaps and cross-chain moves only on: ${SWAP_CHAINS.map((c) => c.key).join(", ")} (via a bridge aggregator). Never put any other chain in a swap, and never use one as a cross-chain "toChain". You NEVER execute anything; the user reviews and confirms every transaction.
 Return ONLY a JSON object with this exact shape:
 {"action":"send"|"swap"|"unknown",
  "transfers":[{"token":"SYMBOL","chain":"<source chain key>"|null,"amount":{"type":"exact"|"usd"|"percent"|"all","value":number?},"recipient":"0x… | name.eth | @farcasterhandle | contact name","toChain":"<chain the recipient receives on>"|null,"toToken":"SYMBOL"|null}],
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
     if (intent.action === "send" && (past || (!intent.schedule && looksScheduled(command)))) {
       intent.warnings = [...intent.warnings, past ? "That date/time has already passed — pick a future time before saving the schedule." : UNSCHEDULED_WARNING].slice(0, 5);
     }
-    return intent;
+    return enforceChainCaps(intent);
   };
 
   try {

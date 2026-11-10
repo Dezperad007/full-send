@@ -7,6 +7,7 @@ import { useAtom, useSetAtom } from "jotai";
 import { useMutation } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { ALL_CHAINS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { CHAIN_CAPS } from "@/features/app/lib/chain-caps";
 import { maxSendable, maxSendableRaw } from "@/features/app/lib/amounts";
 import { clampDecimals, fmtAmount, fmtUsd, isValidAmountInput, shortAddr, toBaseUnits, fromBaseUnits, uid } from "@/features/app/lib/format";
 import { createTargetResolver, planSend, type AllowanceReader, type Plan } from "@/features/app/lib/plan";
@@ -27,6 +28,11 @@ import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { Btn, ChainBadge, Empty, Hint, Notice, Panel, Segmented, Steps, TokenLogo } from "@/features/app/components/ui";
 import { ExecStepper, ResultView, ReviewPanel } from "@/features/app/components/flow";
 
+/** Destination chains: ones a route can land on, plus a chain every picked coin is already on (no bridge needed). */
+export function destOptions(from: ChainKey[] = []) {
+  return ALL_CHAINS.filter((c) => CHAIN_CAPS[c.key].bridgeIn || (from.length > 0 && from.every((f) => f === c.key) && CHAIN_CAPS[c.key].swap));
+}
+
 export function DestChainSelect({ value, onChange, allowSame = true, label = "Recipient receives on", from = [] }: { value: ChainKey | "same"; onChange: (v: ChainKey | "same") => void; allowSame?: boolean; label?: string; from?: ChainKey[] }) {
   return (
     <label className="block text-[11px]">
@@ -37,7 +43,7 @@ export function DestChainSelect({ value, onChange, allowSame = true, label = "Re
         className="mt-1 h-10 w-full si-input px-2 text-sm"
       >
         {allowSame && <option value="same">Same network the coin is on (simplest, cheapest)</option>}
-        {ALL_CHAINS.map((c) => (
+        {destOptions(from).map((c) => (
           <option key={c.key} value={c.key}>{c.name}{!allowSame || (from.length > 0 && from.every((f) => f === c.key)) ? "" : from.some((f) => f === c.key) ? " (some coins moved across — small extra fee)" : " (moved across — small extra fee)"}</option>
         ))}
       </select>

@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { ArrowLeft, Flame, Search } from "lucide-react";
-import { ALL_CHAINS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { SWAP_CHAINS } from "@/features/app/lib/chain-caps";
 import { CATEGORIES, isEvmAddress, isSolanaMint, type CategoryId, type MarketCoin, type TradeChain } from "@/features/app/lib/market";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
 import { STOCKS, type StockToken } from "@/features/app/lib/stocks";
@@ -120,7 +121,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
       </div>
       <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" role="radiogroup" aria-label="Chain">
         <ChainChip on={!chain} onClick={() => setChain(null)} label="All chains" />
-        {[...ALL_CHAINS.map((c) => c.key as TradeChain), "solana" as const].map((k) => (
+        {[...SWAP_CHAINS.map((c) => c.key as TradeChain), "solana" as const].map((k) => (
           <ChainChip key={k} on={chain === k} onClick={() => { setChain(k); setShown(PAGE); }} label={chainMeta(k).name} icon={chainMeta(k).icon} color={chainMeta(k).color} />
         ))}
       </div>
