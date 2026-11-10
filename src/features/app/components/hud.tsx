@@ -8,6 +8,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { fmtUsd } from "@/features/app/lib/format";
 import { useChainTelemetry } from "@/features/app/hooks/use-chain-telemetry";
 import { haptic } from "@/features/app/lib/haptics";
+import { useOrbEye } from "@/features/app/hooks/use-orb-eye";
 
 /* ─── Radar HUD: each holding is a glowing token blip sized by value; the sweep lights blips as it passes ─── */
 
@@ -16,6 +17,7 @@ const SWEEP_S = 6;
 export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice[]; total: number; active: ChainFilter; onPick: (c: ChainFilter) => void }) {
   const S = 240, C = S / 2, R = 108;
   const blips = useMemo(() => layoutBlips(slices, total, S), [slices, total]);
+  const coreEye = useOrbEye<SVGGElement>("idle"); // radar core only wanders; it doesn't follow the pointer
   const [broken, setBroken] = useState<Set<string>>(() => new Set());
   const [focus, setFocus] = useState<string | null>(null);
   const sel = blips.find((b) => b.id === focus) ?? blips.find((b) => (b.chain ?? b.id) === active);
@@ -86,7 +88,7 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
           <circle cx={C} cy={C} r={14} fill="url(#om-core)" />
           <circle cx={C} cy={C} r={14} fill="url(#om-rim)" />
           <ellipse cx={C - 4.5} cy={C + 6} rx={5} ry={2.4} fill="url(#om-spec2)" transform={`rotate(-30 ${C - 4.5} ${C + 6})`} />
-          <g className="si-orb-glint" style={{ transformOrigin: `${C}px ${C}px` }}>
+          <g ref={coreEye} className="si-eye-svg">
             <circle cx={C + 4.6} cy={C - 4.8} r={3.9} fill="#fff" />
             <circle cx={C + 4.6} cy={C - 4.8} r={6} fill="url(#om-spec2)" />
           </g>
@@ -111,7 +113,7 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
               <circle cx={b.x} cy={b.y} r={b.r + 9} fill={`url(#rd-halo-${b.id})`} className="si-blip-glow" style={{ animationDelay: `${delay}s`, animationDuration: `${SWEEP_S}s` }} />
               <circle cx={b.x} cy={b.y} r={b.r + 2.5} fill="none" stroke={b.color} strokeOpacity=".55" strokeWidth=".6" className="si-blip-pulse" style={{ transformOrigin: `${b.x}px ${b.y}px`, ["--s" as string]: pulse, animationDelay: `${(i * 0.37) % 2.4}s` }} />
               {zoraLike ? (
-                <circle cx={b.x} cy={b.y} r={b.r + 0.6} fill="none" stroke={on ? "#bfe4ff" : "rgba(244,170,220,.45)"} strokeWidth={on ? 1.5 : 0.6} />
+                <circle cx={b.x} cy={b.y} r={b.r + 0.6} fill="none" stroke={on ? "#bfe4ff" : "rgba(176,186,255,.5)"} strokeWidth={on ? 1.5 : 0.6} />
               ) : (
                 <circle cx={b.x} cy={b.y} r={b.r} fill="#0a1736" stroke={on ? "#bfe4ff" : "url(#rd-rim)"} strokeWidth={on ? 1.5 : 1} />
               )}

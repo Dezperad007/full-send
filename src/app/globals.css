@@ -170,7 +170,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 .si-planet::before {
   content: ""; position: absolute; left: 56%; top: 16%; width: 30%; height: 30%; border-radius: 9999px;
   background: radial-gradient(circle, #fff 0 58%, rgba(220,236,255,.55) 64%, rgba(220,236,255,0) 100%);
-  animation: si-orb-glint 9s ease-in-out infinite;
+  /* v3.26 living eye: --ex/--ey (−1…1) and --eb (blink) are written by lib/orb-eyes.ts; transform only */
+  transform: translate(calc(var(--ex, 0) * 52%), calc(var(--ey, 0) * 52%)) scaleY(var(--eb, 1));
+  will-change: transform;
 }
 /* glint sweep across the surface */
 .si-planet::after {
@@ -184,7 +186,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 @keyframes si-orb-glint-svg { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-0.9px, 0.8px); } }
 /* inline variant (Trade card): sits in the flex row with its own space instead of floating over the text */
 .si-planet.si-planet-icon { position: relative; flex: none; box-shadow: 0 0 12px rgba(70,130,255,.35), inset 0 0 0 1px rgba(150,195,255,.25), inset -1px -2px 5px rgba(95,156,255,.4), inset 2px 2px 6px rgba(0,0,0,.9); }
-@media (prefers-reduced-motion: reduce) { .si-planet::before, .si-planet::after, .si-orb-glint { animation: none !important; } }
+/* radar core eye (SVG group): user units, so px == viewBox units */
+.si-eye-svg { transform-box: fill-box; transform-origin: center; transform: translate(calc(var(--ex, 0) * 3.2px), calc(var(--ey, 0) * 3.2px)) scale(1, var(--eb, 1)); }
+@media (prefers-reduced-motion: reduce) { .si-planet::before, .si-planet::after, .si-orb-glint { animation: none !important; } .si-planet::before, .si-orb-dot::after, .si-eye-svg { transform: none !important; } }
 
 .si-scan { position: relative; overflow: hidden; background-image: linear-gradient(90deg, rgba(127,220,255,.04), rgba(127,220,255,.08), rgba(127,220,255,.04)); }
 .si-scan::after {
@@ -405,6 +409,7 @@ body.si-has-actionbar #main { padding-bottom: calc(9rem + env(safe-area-inset-bo
 .si-orb-dot::after {
   content: ""; position: absolute; width: 3px; height: 3px; border-radius: 9999px; top: 1.5px; right: 1.5px;
   background: #fff; box-shadow: 0 0 3px rgba(255, 255, 255, .9);
+  transform: translate(calc(var(--ex, 0) * 1.2px), calc(var(--ey, 0) * 1.2px)) scaleY(var(--eb, 1));
 }
 
 /* buttons: metallic-blue rim for outline, quiet glass for ghost, one press feel everywhere */

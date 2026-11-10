@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { useOrbEye } from "@/features/app/hooks/use-orb-eye";
 import type { ButtonHTMLAttributes, PointerEvent as RPointerEvent, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { haptic } from "@/features/app/lib/haptics";
@@ -71,7 +72,7 @@ export function Panel({ className, children, title, action }: { className?: stri
     <section className={cn("si-panel", className)}>
       {(title || action) && (
         <header className="flex min-h-11 items-center justify-between gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
-          <h2 className="si-label flex items-center gap-2"><span className="si-orb-dot" aria-hidden />{title}</h2>
+          <h2 className="si-label flex items-center gap-2"><OrbDot />{title}</h2>
           {action}
         </header>
       )}
@@ -291,4 +292,16 @@ export function Steps({ steps, current }: { steps: string[]; current: number }) 
       ))}
     </ol>
   );
+}
+
+/** Tiny black orb panel-title marker; its highlight is a "living eye" that looks toward interactions. */
+export function OrbDot() {
+  const ref = useOrbEye<HTMLSpanElement>("follow");
+  return <span ref={ref} className="si-orb-dot si-eye" aria-hidden />;
+}
+
+/** Black planet orb (Trade card, hero, add-app prompt) whose specular spot acts like an eye. */
+export function PlanetEye({ className }: { className?: string }) {
+  const ref = useOrbEye<HTMLSpanElement>("follow");
+  return <span ref={ref} className={cn("si-planet si-eye", className)} aria-hidden />;
 }

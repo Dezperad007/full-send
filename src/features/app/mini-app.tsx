@@ -12,7 +12,7 @@ import { Header } from "@/features/app/components/header";
 import { AssetList, PortfolioSummary, ScanErrors } from "@/features/app/components/portfolio";
 import { CommandBar, InsightsCard } from "@/features/app/components/grok";
 import { useAccountSwitchWatcher } from "@/features/app/hooks/use-account-switch";
-import { Btn, Segmented, Wordmark } from "@/features/app/components/ui";
+import { Btn, PlanetEye, Segmented, Wordmark } from "@/features/app/components/ui";
 import { BootSequence } from "@/features/app/components/hud";
 import { fmtUsd } from "@/features/app/lib/format";
 import { hostLabel } from "@/features/app/lib/environment";
@@ -186,7 +186,7 @@ function TradeEntry() {
   const setScreen = useSetAtom(screenAtom);
   return (
     <button onClick={() => setScreen({ name: "trade" })} className="si-panel si-lift si-focus flex w-full items-center gap-3 p-3 text-left">
-      <span className="si-planet si-planet-icon size-8 shrink-0" aria-hidden />
+      <PlanetEye className="si-planet-icon size-8 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="si-display si-metal block text-xs font-bold tracking-[0.2em]">TRADE</span>
         <span className="block truncate text-[11px] text-[var(--si-muted)]">Crypto, stocks, stablecoins, DeFi, memes, AI — on any chain</span>
@@ -238,7 +238,7 @@ function Landing({ onConnect, signIn }: { onConnect: () => void; signIn: boolean
       <div className="relative mb-2 flex h-40 w-full items-center justify-center lg:h-52" aria-hidden>
         <div className="si-orbit si-spin size-36 lg:size-48" style={{ transform: "rotateX(70deg)" }} />
         <div className="si-orbit si-spin size-52 opacity-60 lg:size-72" style={{ animationDuration: "40s", animationDirection: "reverse" }} />
-        <div className="si-planet size-16 lg:size-20" />
+        <PlanetEye className="block size-16 lg:size-20" />
       </div>
       <p className="si-label mb-3 text-[var(--si-accent)]">Multichain launch control</p>
       <Wordmark as="h1" className="text-[2.6rem] sm:text-6xl lg:text-8xl" />

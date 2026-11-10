@@ -6,7 +6,7 @@ import { useAtomValue } from "jotai";
 import { demoModeAtom, environmentAtom, selectionAtom } from "@/features/app/state/atoms";
 import { loadFcSdk } from "@/features/app/lib/fc-sdk";
 import { sfx } from "@/features/app/audio/sound-engine";
-import { Btn } from "@/features/app/components/ui";
+import { Btn, PlanetEye } from "@/features/app/components/ui";
 
 const KEY = "sendit:addAppDismissed";
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -91,7 +91,7 @@ export function AddAppPrompt() {
   return createPortal(
     <div role="dialog" aria-label="Add Full Send to your apps" className="si-actionbar si-sheet fixed inset-x-0 bottom-0 z-[55] px-3 pt-2">
       <div className="si-actionbar-glass mx-auto flex max-w-[424px] items-center gap-3 rounded-2xl px-3 py-3 lg:max-w-2xl">
-        <span className="si-planet si-planet-icon size-8 shrink-0" aria-hidden />
+        <PlanetEye className="si-planet-icon size-8 shrink-0" />
         <span className="min-w-0 flex-1" aria-live="polite">
           {phase === "done" ? (
             <span className="si-display si-metal block text-xs font-bold tracking-[0.15em]">ADDED ✓ — find it in your apps</span>
