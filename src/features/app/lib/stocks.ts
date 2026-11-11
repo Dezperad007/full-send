@@ -157,6 +157,8 @@ export function priceImpact(fromUsd: number, toUsd: number): number {
 /** Above this we require an explicit acknowledgement; above HARD we refuse to build the swap. */
 export const STOCK_IMPACT_WARN = 0.02;
 export const STOCK_IMPACT_HARD = 0.1;
+/** v3.34: ordinary crypto swaps also ask for an explicit OK when price impact + fees exceed 5% of what goes in. */
+export const CRYPTO_IMPACT_WARN = 0.05;
 
 /** Wrap a symbol resolver so stock symbols resolve to the verified registry address (never a look-alike from a token list). */
 export function withStocks(base: (chainId: number, symbol: string) => Promise<TargetLike | null>) {

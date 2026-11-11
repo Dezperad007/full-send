@@ -38,7 +38,7 @@ export function sessionMessage(p: { domain: string; address: string; chainId: nu
   return [
     `${p.domain} wants you to sign in to Full Send with your wallet.`,
     `Address: ${p.address}`,
-    `Purpose: manage scheduled sends. This is NOT a transaction and costs no gas.`,
+    `Purpose: sign in to manage scheduled sends and move your saved data. This is NOT a transaction and costs no gas.`,
     `Chain ID: ${p.chainId}`,
     `Nonce: ${p.nonce}`,
   ].join("\n");

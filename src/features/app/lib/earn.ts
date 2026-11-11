@@ -159,18 +159,25 @@ export function flowsFromRpcLogs(logs: RpcLog[], owner: string): Flow[] | null {
 /** Every Deposit/Withdraw for `owner` on `vault` between fromBlock and the chain head, via chunked eth_getLogs
  *  (owner-filtered topics, so results stay tiny). Tries each RPC in turn; returns null if none can cover the range.
  *  Works in the browser and on the server. */
-export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number }): Promise<{ flows: Flow[]; head: number } | null> {
+export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number; retryMs?: number }): Promise<{ flows: Flow[]; head: number } | null> {
   if (!ADDR.test(o.vault) || !ADDR.test(o.owner)) return null;
   const f: FetchLike = o.fetch ?? ((u, i) => fetch(u, i));
   const T = topicFor(o.owner);
   for (const rpc of o.rpcs ?? EARN_LOG_RPCS) {
     try {
-      const call = async (method: string, params: unknown[]) => {
+      const once = async (method: string, params: unknown[]) => {
         const r = await f(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(o.timeoutMs ?? 8000) });
         if (!r.ok) throw new Error("http");
         const j = (await r.json()) as { result?: unknown; error?: unknown };
         if (j.error || j.result === undefined) throw new Error("rpc");
         return j.result;
+      };
+      // public RPCs drop the odd request under load: retry each call (3 tries, short backoff) before giving up on this RPC
+      const call = async (method: string, params: unknown[]) => {
+        for (let k = 0; ; k++) {
+          try { return await once(method, params); }
+          catch (e) { if (k >= 2) throw e; await new Promise((r) => setTimeout(r, (o.retryMs ?? 400) * (k + 1))); }
+        }
       };
       const head = Number(BigInt(String(await call("eth_blockNumber", []))));
       if (!Number.isFinite(head) || head < o.fromBlock) return { flows: [], head };

@@ -101,10 +101,10 @@ describe("v3.33 Earned from public RPC logs", () => {
       const mine = real.filter((l) => l.topics[0] === b.params[0].topics[0] && Number(l.blockNumber) - 53342000 >= from - 1000 && Number(l.blockNumber) - 53342000 < from - 1000 + 100);
       return { ok: true, json: async () => ({ result: mine }) };
     };
-    const r = await scanEarnFlows({ vault: VAULT, owner: OWNER, fromBlock: 1000, fetch: fetchMock, rpcs: [{ url: "https://bad", span: 100 }, { url: "https://good", span: 100 }] });
+    const r = await scanEarnFlows({ vault: VAULT, owner: OWNER, fromBlock: 1000, fetch: fetchMock, rpcs: [{ url: "https://bad", span: 100 }, { url: "https://good", span: 100 }], retryMs: 1 });
     expect(r?.head).toBe(1249);
     expect(calls.filter((c) => c.startsWith("https://good") && c.endsWith("eth_getLogs"))).toHaveLength(6); // 3 chunks × deposit+withdraw
-    const none = await scanEarnFlows({ vault: VAULT, owner: OWNER, fromBlock: 1000, fetch: fetchMock, rpcs: [{ url: "https://bad", span: 100 }] });
+    const none = await scanEarnFlows({ vault: VAULT, owner: OWNER, fromBlock: 1000, fetch: fetchMock, rpcs: [{ url: "https://bad", span: 100 }], retryMs: 1 });
     expect(none).toBeNull();
   });
   it("the history route reads RPC logs first and Blockscout only as a fallback", () => {

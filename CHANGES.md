@@ -2,6 +2,15 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.34 — security and functional audit
+- The full report, with each finding's severity, is in **docs/audit-v334.md**. It found 0 Critical issues. The 2 High findings (Earned, stranded device data) were fixed in v3.33.
+- **Crypto swaps now have a price-impact hold.** When price impact plus fees would take more than 5% of what you put in, you get an "I understand — continue" screen before review. Stock-token swaps already had this.
+- **More reliable Earned.** Every public RPC call in the Earn log scan is retried up to 3 times with backoff before the next RPC is tried. A single dropped request no longer makes the API return 503.
+- **Clearer wallet sign-in text.** It now says the signature is for managing scheduled sends and moving your saved data. The client and server texts match, and it's still not a transaction.
+- Checked and OK: every API route's auth, same-origin and rate limits; RLS on all 5 Supabase tables (0 advisor lints); cron and webhook auth; no secrets in client bundles; headers; transaction-building safety; a demo sweep of every page and flow on both hosts with no console or network errors.
+- Not fixed: transitive dependency advisories that have no safe override yet (see the report), the `'unsafe-inline'` CSP that Next.js needs, and web-push subscriptions, which you need to turn on again on full-send.tech.
+- tests/v334-audit.test.ts
+
 ## v3.33 — history, scheduled sends and Earned are back after the domain move
 - **Root cause, history and scheduled sends.** Both are stored on the device, in the browser's localStorage (`sendit:history:v2` and `sendit:schedules`). Browsers keep localStorage separately for each site address. When Full Send moved to full-send.tech (v3.29/v3.30), and Farcaster started opening it there, the new address started with empty storage. Nothing was deleted: the data is still on full-send.vercel.app in the same browser or app.
   - Supabase `si_schedules` has 0 rows, so the 11/11 send is a device reminder, not a server auto-pay. Reminders never execute by themselves.

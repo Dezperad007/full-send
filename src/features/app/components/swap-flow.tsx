@@ -23,7 +23,7 @@ import { AmountInput, DestChainSelect } from "@/features/app/components/send-flo
 import dynamic from "next/dynamic";
 import { TokenPicker, type PickedToken } from "@/features/app/components/token-picker";
 import { StockNotices, StockPicker, stockBlockReason, useStocksInfo, type StockPick } from "@/features/app/components/stock-picker";
-import { priceImpact, STOCK_IMPACT_HARD, STOCK_IMPACT_WARN, withStocks } from "@/features/app/lib/stocks";
+import { CRYPTO_IMPACT_WARN, priceImpact, STOCK_IMPACT_HARD, STOCK_IMPACT_WARN, withStocks } from "@/features/app/lib/stocks";
 
 const SolanaSwapCard = dynamic(() => import("@/features/app/components/solana-swap").then((m) => m.SolanaSwapCard), { ssr: false });
 
@@ -105,9 +105,8 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
       return p;
     },
     onSuccess: (p) => {
-      if (!stockMode) return setPlan(p);
       const impact = Math.max(0, ...p.routes.map((r) => priceImpact(r.fromUsd, r.toUsd)));
-      if (impact > STOCK_IMPACT_WARN) return setImpactHold({ plan: p, impact });
+      if (impact > (stockMode ? STOCK_IMPACT_WARN : CRYPTO_IMPACT_WARN)) return setImpactHold({ plan: p, impact });
       setPlan(p);
     },
   });
@@ -150,7 +149,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
   if (impactHold)
     return (
       <div className="space-y-3">
-        <Notice tone="warn">This trade is expensive: you&apos;d lose about <b>{(impactHold.impact * 100).toFixed(1)}%</b> to price movement and fees buying {toSymbol}. Few people trade stock tokens, especially outside US market hours — a smaller amount usually gets a better price.</Notice>
+        <Notice tone="warn">This trade is expensive: you&apos;d lose about <b>{(impactHold.impact * 100).toFixed(1)}%</b> to price movement and fees buying {toSymbol}. {stockMode ? "Few people trade stock tokens, especially outside US market hours — a smaller amount usually gets a better price." : "The pool is thin for this amount. A smaller amount, another network or a different coin usually gets a better price."}</Notice>
         <div className="flex gap-2">
           <Btn variant="ghost" onClick={() => setImpactHold(null)}>Back</Btn>
           <Btn variant="outline" className="flex-1" onClick={() => { setPlan(impactHold.plan); setImpactHold(null); }}>I understand — continue</Btn>

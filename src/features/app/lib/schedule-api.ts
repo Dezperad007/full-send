@@ -16,7 +16,7 @@ export async function signIn(address: Address, chainId: number, signMessage: (m:
   const message = [
     `${location.host} wants you to sign in to Full Send with your wallet.`,
     `Address: ${address}`,
-    `Purpose: manage scheduled sends. This is NOT a transaction and costs no gas.`,
+    `Purpose: sign in to manage scheduled sends and move your saved data. This is NOT a transaction and costs no gas.`,
     `Chain ID: ${chainId}`,
     `Nonce: ${nonce}`,
   ].join("\n");
