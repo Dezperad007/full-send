@@ -12,6 +12,7 @@ import { linkMessage, sanitizeMemo, type LinkPayload } from "@/features/app/lib/
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { screenAtom } from "@/features/app/state/atoms";
 import { useShareResult } from "@/features/app/hooks/use-share-result";
+import { parseCastShare, pickTipAsset, tipLine } from "@/features/app/lib/cast-share";
 
 type Opt = { key: string; chainId: number; token: Address | null; sym: string; dec: number };
 const BASE_USDC: Opt = { key: "8453:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: 8453, token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", sym: "USDC", dec: 6 };
@@ -147,6 +148,33 @@ export function usePayLink(account: Address | undefined, assets: TokenAsset[], r
         setScreen({ name: "send", prefill: [line], note: `${p.k === "split" ? `Split (your share, 1 of ${p.n})` : "Payment request"} signed by ${p.to.slice(0, 6)}…${p.to.slice(-4)}${p.memo ? ` — "${p.memo}"` : ""}. Check the recipient before you confirm.` });
       })
       .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Invalid payment link"))
+      .finally(clean);
+  }, [account, assets, ready, setScreen]);
+}
+
+/** ?tip=<fid>&cast=<hash> (from /share): prefill a Send to the cast author's primary verified wallet. Never sends. */
+export function useCastTip(account: Address | undefined, assets: TokenAsset[], ready: boolean) {
+  const setScreen = useSetAtom(screenAtom);
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !account || !ready || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (!sp.get("tip")) return;
+    done.current = true;
+    const clean = () => { const u = new URL(window.location.href); u.searchParams.delete("tip"); u.searchParams.delete("cast"); window.history.replaceState(null, "", u.toString()); };
+    const p = parseCastShare(sp);
+    if (!p) { clean(); return; }
+    fetch(`/api/fc/addresses?fid=${p.castFid}`)
+      .then(async (r) => {
+        const b = (await r.json().catch(() => ({}))) as { evm?: Address[] };
+        const to = b.evm?.[0];
+        if (!to) throw new Error("That cast's author has no verified wallet yet");
+        if (to.toLowerCase() === account.toLowerCase()) throw new Error("That's your own cast");
+        const asset = pickTipAsset(assets);
+        if (!asset) throw new Error("Add funds first, then tip from the shared cast");
+        setScreen({ name: "send", prefill: [tipLine(p.castFid, to, asset, `tip:${uid()}`)], note: `Tip for a shared cast by FID ${p.castFid}. Set an amount, check the recipient, then confirm.` });
+      })
+      .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't open that cast"))
       .finally(clean);
   }, [account, assets, ready, setScreen]);
 }

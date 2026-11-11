@@ -18,7 +18,7 @@ import { fmtUsd } from "@/features/app/lib/format";
 import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
 import { isDue } from "@/features/app/lib/schedule-local";
-import { usePayLink } from "@/features/app/components/request-links";
+import { usePayLink, useCastTip } from "@/features/app/components/request-links";
 
 const AddAppPrompt = dynamic(() => import("@/features/app/components/add-app-prompt").then((m) => m.AddAppPrompt), { ssr: false });
 const ConnectModal = dynamic(() => import("@/features/app/components/connect-modal").then((m) => m.ConnectModal), { ssr: false });
@@ -66,6 +66,7 @@ export function MiniApp() {
   }, []);
   useAccountSwitchWatcher();
   usePayLink(w.isDemo ? undefined : w.account ?? undefined, w.assets, !w.isLoading);
+  useCastTip(w.isDemo ? undefined : w.account ?? undefined, w.assets, !w.isLoading);
 
   return (
     <div className="relative min-h-dvh bg-[rgba(4,10,24,.7)] text-white">

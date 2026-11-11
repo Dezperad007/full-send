@@ -1,4 +1,4 @@
-import { pgTable, text , bigint, index, integer, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text , bigint, index, integer, jsonb, primaryKey, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Key-Value Store Table
@@ -91,3 +91,12 @@ export const referrals = pgTable("si_referrals", {
   clicks: integer("clicks").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/** Farcaster mini app notification tokens, one per (fid, client app key). Written only by the verified webhook. */
+export const fcNotify = pgTable("si_fc_notify", {
+  fid: integer("fid").notNull(),
+  appKey: text("app_key").notNull(),
+  url: text("url").notNull(),
+  token: text("token").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.fid, t.appKey] })]);

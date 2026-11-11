@@ -38,6 +38,8 @@ export type AppSettings = {
   subtitle: string;
   description: string;
   shortDescription: string;
+  /** Open Graph title in the Farcaster manifest (max 30). */
+  ogTitle: string;
   primaryCategory: FarcasterCategory;
   tags: string[];
   splashBackgroundColor: string;

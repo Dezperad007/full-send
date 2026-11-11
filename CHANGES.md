@@ -2,6 +2,33 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.31 — complete Farcaster manifest
+- **Every manifest field is filled in** and passes the official `domainManifestSchema` from `@farcaster/miniapp-core` 0.5.1, on full-send.tech and full-send.vercel.app. Both signatures are unchanged, and each host lists only its own URLs.
+- **New fields:**
+  - `imageUrl`: the 3:2 `/app-farcaster-image.png`.
+  - `buttonTitle`: "Open Full Send".
+  - `webhookUrl`: `/api/farcaster/webhook`.
+  - `screenshotUrls`: 3 portrait 1284x2778 shots (radar home, Trade, batch Send review) taken in demo mode.
+  - `castShareUrl`: `/share`.
+  - `noindex`: false.
+- **Copy rewritten** to cover 16 chains, batch send and swap, bridging, Earn and scheduling. It stays within the spec limits and avoids the characters the spec forbids.
+  - The tagline is no longer cut off. Before, it was truncated to "One tap. Every chain. Full Sen".
+  - The `ogTitle` has its own text now instead of repeating the name.
+- **Tags:** multichain, swap, bridge, payments, wallet (replacing defi and crypto).
+- **Category:** `primaryCategory` is now **finance** (was utility). Reverting it is a one-line change in `src/settings/app-settings.json`.
+- **Chains:** `requiredChains` is now Ethereum and Base. Zora and Optimism were dropped because listing them hid the app on hosts without those chains. Other chains still work inside the app.
+- **Capabilities:** `requiredCapabilities` is left unset on purpose. The app falls back to Privy when the host wallet isn't there.
+- **Icon:** the new `/app-icon.png` is a 1024x1024 RGB PNG with no alpha, as the spec requires. The rounded corners of the old `app-logo.png` were transparent; they're now filled with the background art. `app-logo.png` is kept for the PWA and WalletConnect.
+- **Webhook** (`src/lib/server/fc-webhook.ts`):
+  - Each event's JSON Farcaster Signature is verified with Ed25519 (node:crypto).
+  - The signing key must be an active app key for that FID in the Optimism KeyRegistry. This is a free public RPC read, with no paid verifier.
+  - Responses: bad or tampered events get 400, keys that aren't registered get 401, and an RPC failure gets 503.
+  - Notification tokens are upserted or deleted in the new `si_fc_notify` table. It's created by migration `drizzle/0007_si_fc_notify.sql`, has RLS on and is readable only by the server role. The migration is applied to Supabase.
+- **Share extension:** `/share?castHash=&castFid=&viewerFid=` redirects to `/?tip=<fid>&cast=<hash>`.
+  - The app looks up the cast author's primary verified wallet and opens Send prefilled with USDC on Base, or the best asset you hold.
+  - The amount is left empty, and nothing is ever sent automatically.
+- tests/v331-manifest.test.ts covers the official schema on both hosts, image sizes and alpha, webhook signature, tamper and store behaviour, and share parsing.
+
 ## v3.30 — full-send.tech is a signed Farcaster mini app
 - Added the accountAssociation for **full-send.tech** (`src/config/account-association.full-send.tech.json`). I verified it before adding it:
   - The header is `{fid: 901823, type: "custody", key: 0xA7a5…f777}` and the payload is `{domain: "full-send.tech"}`.

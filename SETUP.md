@@ -124,6 +124,12 @@ Hosts live in `src/config/domains.ts`:
 2. Paste the resulting `{"header","payload","signature"}` JSON into `src/config/account-association.full-send.tech.json`, or set Vercel env `FARCASTER_ASSOCIATION_FULL_SEND_TECH` to it.
 3. Redeploy. Embeds switch to full-send.tech automatically. Check it with `bash scripts/verify-live.sh https://full-send.tech`, which should show `signed for full-send.tech OK`.
 
+**Manifest copy and fields (v3.31).**
+- Texts, tags, category and `requiredChains` live in `src/settings/app-settings.json`. Images are set in `src/settings/app-images.json`.
+- Screenshots are `public/screenshots/fc-*.png`, set as `MINIAPP_SCREENSHOTS` in `src/lib/server/farcaster-manifest.ts`. Each must be a portrait 1284x2778 image.
+- Run `pnpm vitest run tests/v331-manifest.test.ts` after any edit. It validates the manifest against the official schema.
+- `webhookUrl` defaults to `/api/farcaster/webhook`; the `WEBHOOK_URL` env var overrides it. That route verifies each signed event and stores notification tokens in `si_fc_notify`. `castShareUrl` is `/share`, which opens a tip to the shared cast's author.
+
 ## Supabase / Postgres migrations
 
 `DATABASE_URL` can be any Postgres (Supabase recommended: use the **pooled** connection string, port 6543, `?sslmode=require`). Apply in order:
@@ -135,8 +141,9 @@ Hosts live in `src/config/domains.ts`:
 4. `drizzle/0004_extensions_and_index.sql` — pg_cron + pg_net, drops a redundant index
 5. `drizzle/0005_app_role.sql` — least-privilege `fullsend_app` LOGIN role (CRUD on `si_*` only, RLS policies scoped to it; anon/authenticated revoked). Set its password with `alter role` — never commit it.
 6. `drizzle/0006_pg_cron_job.sql` — 5-minute pg_cron → pg_net trigger (secrets read from Supabase Vault)
+7. `drizzle/0007_si_fc_notify.sql` — Farcaster notification tokens (fid + app key), RLS on, `fullsend_app` only
 
-**Provisioned (preview):** Supabase project `full-send` (ref `hkqvclksqflhkbrbfqvd`, us-east-1, Free plan $0). All six migrations are applied. `DATABASE_URL` (Preview only) = `postgresql://fullsend_app.hkqvclksqflhkbrbfqvd:<password>@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require` — transaction-mode pooler, so the client uses `prepare: false`. No Supabase API keys are used by the app.
+**Provisioned (preview):** Supabase project `full-send` (ref `hkqvclksqflhkbrbfqvd`, us-east-1, Free plan $0). All seven migrations are applied. `DATABASE_URL` (Preview only) = `postgresql://fullsend_app.hkqvclksqflhkbrbfqvd:<password>@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require` — transaction-mode pooler, so the client uses `prepare: false`. No Supabase API keys are used by the app.
 
 **Health check:** `GET /api/health` → `{ ok, app, db: "ok" | "unconfigured" | "error", dbMs, schedules }`.
 

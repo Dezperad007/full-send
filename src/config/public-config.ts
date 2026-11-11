@@ -90,6 +90,7 @@ const publicConfigSchema = z.object({
     )
     .max(5, "No more than 5 tags allowed"),
   tagline: z.string().max(30, "Tagline must be less than 30 characters"),
+  ogTitle: z.string().min(1).max(30, "OG title must be at most 30 characters").regex(/^[a-zA-Z0-9\s.,:!?'-]+$/, "OG title cannot contain special characters or emojis"),
   canonicalDomain: z
     .string()
     .max(1024, "Canonical domain must be at most 1024 characters")
@@ -154,10 +155,12 @@ const rawPublicConfig: PublicConfig = {
   primaryCategory: appSettings.primaryCategory,
   tags: appSettings.tags,
   tagline: appSettings.tagline,
+  ogTitle: appSettings.ogTitle,
   requiredChains: appSettings.requiredChains,
   canonicalDomain,
   shareButtonTitle: appSettings.shareButtonTitle,
-  webhookUrl: process.env.WEBHOOK_URL,
+  // Farcaster webhook (verified events -> si_fc_notify). WEBHOOK_URL overrides the built-in route.
+  webhookUrl: process.env.WEBHOOK_URL || `${homeUrl}/api/farcaster/webhook`,
 };
 
 const parsedPublicConfig = publicConfigSchema.safeParse(rawPublicConfig);
