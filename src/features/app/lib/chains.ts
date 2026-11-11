@@ -23,6 +23,9 @@ import {
   type Chain,
 } from "viem/chains";
 
+/** Flat Zora colour: the blue of the Zora logo orb (public/chains/zora.png). Where a dot/orb fits, use .si-zora-orb instead. */
+export const ZORA_BLUE = "#4178F1";
+
 export const CHAIN_KEYS = [
   "ethereum",
   "base",
@@ -91,7 +94,7 @@ export const CHAINS: Record<ChainKey, ChainInfo> = {
   scroll: c("scroll", scroll, { name: "Scroll", short: "SCR", color: "#FFEEDA", icon: llama("scroll"), blockscoutUrl: "https://scroll.blockscout.com", alchemy: "scroll-mainnet" }),
   unichain: c("unichain", unichain, { name: "Unichain", short: "UNI", color: "#F50DB4", icon: llama("unichain"), blockscoutUrl: "https://unichain.blockscout.com", alchemy: "unichain-mainnet" }),
   blast: c("blast", blast, { name: "Blast", short: "BLAST", color: "#FCFC03", icon: llama("blast"), blockscoutUrl: null, alchemy: "blast-mainnet" }),
-  zora: c("zora", zora, { name: "Zora", short: "ZORA", color: "#A855F7", icon: "/chains/zora.png", blockscoutUrl: "https://explorer.zora.energy", alchemy: "zora-mainnet", explorerUrl: "https://explorer.zora.energy" }),
+  zora: c("zora", zora, { name: "Zora", short: "ZORA", color: ZORA_BLUE, icon: "/chains/zora.png", blockscoutUrl: "https://explorer.zora.energy", alchemy: "zora-mainnet", explorerUrl: "https://explorer.zora.energy" }),
   gnosis: c("gnosis", gnosis, { name: "Gnosis", short: "GNO", color: "#3E6957", icon: llama("gnosis"), blockscoutUrl: "https://gnosis.blockscout.com", alchemy: "gnosis-mainnet", native: { symbol: "XDAI", name: "xDAI", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11062/small/Identity-Primary-DarkBG.png" } }),
   mantle: c("mantle", mantle, { name: "Mantle", short: "MNT", color: "#65B3AE", icon: llama("mantle"), blockscoutUrl: "https://explorer.mantle.xyz", alchemy: "mantle-mainnet", native: { symbol: "MNT", name: "Mantle", decimals: 18, logo: "https://assets.coingecko.com/coins/images/30980/small/token-logo.png" } }),
   celo: c("celo", celo, { name: "Celo", short: "CELO", color: "#FCFF52", icon: llama("celo"), blockscoutUrl: "https://celo.blockscout.com", alchemy: "celo-mainnet", native: { symbol: "CELO", name: "Celo", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11090/small/InjXBNx9_400x400.jpg" } }),

@@ -14,6 +14,16 @@ import { useOrbEye } from "@/features/app/hooks/use-orb-eye";
 
 const SWEEP_S = 6;
 
+/** Clean glossy finish for the Zora gradient orb (Zora chain and Zora coins blips). Decorative only. */
+export function ZoraSheen({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g pointerEvents="none" aria-hidden data-zora-sheen>
+      <circle cx={x} cy={y} r={r} fill="url(#rd-zshade)" />
+      <ellipse className="si-zora-sheen" cx={x + r * 0.22} cy={y - r * 0.34} rx={r * 0.52} ry={r * 0.34} fill="url(#rd-zsheen)" transform={`rotate(32 ${x + r * 0.22} ${y - r * 0.34})`} />
+    </g>
+  );
+}
+
 export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice[]; total: number; active: ChainFilter; onPick: (c: ChainFilter) => void }) {
   const S = 240, C = S / 2, R = 108;
   const blips = useMemo(() => layoutBlips(slices, total, S), [slices, total]);
@@ -50,6 +60,13 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
           </linearGradient>
           <radialGradient id="rd-gloss" cx="35%" cy="25%" r="60%">
             <stop offset="0" stopColor="#fff" stopOpacity=".38" /><stop offset=".5" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+          {/* Zora orb polish (v3.32): a soft glossy sheen where the logo's own highlight sits, plus a gentle edge shade */}
+          <radialGradient id="rd-zsheen" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".45" stopColor="#ffe6f6" stopOpacity=".16" /><stop offset="1" stopColor="#ffe6f6" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="rd-zshade" cx="50%" cy="50%" r="50%">
+            <stop offset=".68" stopColor="#0b0820" stopOpacity="0" /><stop offset="1" stopColor="#0b0820" stopOpacity=".38" />
           </radialGradient>
           <linearGradient id="rd-sweep" x1="1" y1="0" x2="0" y2="0">
             <stop offset="0" stopColor="rgba(140,200,255,.32)" /><stop offset=".6" stopColor="rgba(90,150,240,.08)" /><stop offset="1" stopColor="rgba(90,150,240,0)" />
@@ -124,8 +141,7 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
                   // eslint-disable-next-line react/no-unknown-property -- SVG <image> fires onError in React
                   onError={() => setBroken((s) => new Set(s).add(b.id))} />
               )}
-              {!zoraLike && <circle cx={b.x} cy={b.y} r={b.r * 0.86} fill="url(#rd-gloss)" pointerEvents="none" />}
-              {!b.chain && <circle cx={b.x + b.r * 0.72} cy={b.y - b.r * 0.72} r={2.6} fill="#c9a2ff" stroke="#0a1736" strokeWidth=".8" />}
+              {zoraLike ? <ZoraSheen x={b.x} y={b.y} r={b.r} /> : <circle cx={b.x} cy={b.y} r={b.r * 0.86} fill="url(#rd-gloss)" pointerEvents="none" />}
               {on && <circle cx={b.x} cy={b.y} r={b.r + 5} fill="none" stroke="#9fd0ff" strokeWidth=".9" strokeDasharray="3 3" className="si-orbit-spin" style={{ ["--d" as string]: "5s" }} />}
               {/* invisible hit area keeps small blips easy to tap */}
               <circle cx={b.x} cy={b.y} r={Math.max(b.r + 4, 14)} fill="transparent" />
@@ -145,7 +161,9 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
             <li key={b.id}>
               <button type="button" onClick={() => pick(b)} onMouseEnter={() => setFocus(b.id)} onMouseLeave={() => setFocus(null)}
                 className={cn("si-focus flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-white/[.04]", isOn(b) && "bg-[rgba(127,180,255,.08)]")}>
-                <span className="size-2 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 6px ${b.color}` }} aria-hidden />
+                {b.icon === ZORA_ICON
+                  ? <span className="si-zora-orb size-2 shrink-0 rounded-full" aria-hidden />
+                  : <span className="size-2 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 6px ${b.color}` }} aria-hidden />}
                 <span className="si-tele shrink-0 text-[var(--si-muted)]">{b.short}</span>
                 <span className="si-num ml-auto text-[11px] text-[var(--si-text)]">{fmtUsd(b.usd, { compact: b.usd >= 1000 })}</span>
                 <span className="si-tele w-7 shrink-0 text-right text-[var(--si-dim)]">{pct(b.share)}</span>

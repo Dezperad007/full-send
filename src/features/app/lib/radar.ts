@@ -1,4 +1,4 @@
-import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { CHAINS, ZORA_BLUE, type ChainKey } from "@/features/app/lib/chains";
 
 /** One blip on the portfolio radar: a chain, or a virtual group such as Zora coins on Base. */
 export type RadarSlice = { id: string; chain: ChainKey | null; label: string; short: string; usd: number; count: number; icon: string; color: string };
@@ -36,7 +36,7 @@ export function buildRadarSlices(byChain: Partial<Record<ChainKey, { valueUsd: n
     const c = CHAINS[k];
     out.push({ id: k, chain: k, label: c.name, short: c.short, usd, count: n, icon: k === "zora" ? ZORA_ICON : c.icon, color: c.color });
   }
-  if (split) out.push({ id: "zora-coins", chain: null, label: "Zora coins on Base", short: "ZORA COINS", usd: zcUsd, count: zc.length, icon: ZORA_ICON, color: "#A855F7" });
+  if (split) out.push({ id: "zora-coins", chain: null, label: "Zora coins on Base", short: "ZORA COINS", usd: zcUsd, count: zc.length, icon: ZORA_ICON, color: ZORA_BLUE });
   return out.sort((a, b) => b.usd - a.usd);
 }
 

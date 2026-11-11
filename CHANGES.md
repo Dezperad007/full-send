@@ -2,6 +2,17 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.32 — cleaner Zora orb
+- **Removed the tiny dot on the Zora orb.** It wasn't the orb "eye": it was a 2.6px lavender (#c9a2ff) badge drawn at the top-right of the *Zora coins* blip, to tell Zora coins apart from the Zora chain. The legend and readout labels already show which is which, so the badge is gone.
+- **New sheen on Zora blips** (both the Zora chain and Zora coins), via a new `ZoraSheen` component in hud.tsx:
+  - a soft, wide glossy highlight sitting where the Zora logo's own highlight is;
+  - a gentle edge shade for depth;
+  - a slow opacity "breathe" that is switched off under reduced motion.
+- The black orbs and the radar core's living eye are unchanged.
+- **Mini Zora orb replaces the flat purple dot.** The radar legend (ZORA and ZORA COINS), the chain chips, `ChainBadge` and the token chain badge now use a small Zora gradient orb (`.si-zora-orb`, built from the logo's colours) instead of a flat purple dot.
+- **Flat Zora colour is now the logo blue** (`ZORA_BLUE` = `#4178F1`, sampled from `public/chains/zora.png`), replacing the old purple `#A855F7`. It's used for allocation bar segments, blip halos, telemetry and the Zora creator/content coin tag.
+- tests/v332-zora-orb.test.ts
+
 ## v3.31 — complete Farcaster manifest
 - **Every manifest field is filled in** and passes the official `domainManifestSchema` from `@farcaster/miniapp-core` 0.5.1, on full-send.tech and full-send.vercel.app. Both signatures are unchanged, and each host lists only its own URLs.
 - **New fields:**

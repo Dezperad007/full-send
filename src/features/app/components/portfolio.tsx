@@ -7,7 +7,7 @@ import { buildRadarSlices, matchesFilter } from "@/features/app/lib/radar";
 import { useAtom } from "jotai";
 import { Check, ChevronDown, Eye, Info, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ALL_CHAINS, CHAINS } from "@/features/app/lib/chains";
+import { ALL_CHAINS, CHAINS, ZORA_BLUE } from "@/features/app/lib/chains";
 import { BALANCE_CHAINS, chainLimitLabel } from "@/features/app/lib/chain-caps";
 import { fmtAmount, fmtUsd } from "@/features/app/lib/format";
 import { chainFilterAtom, hideDustAtom, includeLinkedAtom, selectionAtom, showSpamAtom } from "@/features/app/state/atoms";
@@ -140,7 +140,7 @@ function ChainChip({ color, label, value, active, onClick }: { color?: string; l
         active ? "si-holo border-[var(--si-line-strong)] text-[var(--si-text)] shadow-[0_0_14px_-4px_rgba(127,220,255,.6)]" : "border-[var(--si-line)] text-[var(--si-muted)] hover:text-[var(--si-text)]",
       )}
     >
-      {color && <span className="size-2 rounded-full" style={{ background: color }} />}
+      {color && (color === ZORA_BLUE ? <span className="si-zora-orb size-2 rounded-full" aria-hidden /> : <span className="size-2 rounded-full" style={{ background: color }} />)}
       {label}
       <span className="si-num font-normal text-[var(--si-dim)]">{fmtUsd(value, { compact: true })}</span>
     </button>
@@ -264,7 +264,7 @@ export function AssetList({ w }: { w: WalletAssets }) {
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1">
                       <TrustBadge a={a} />
-                      {a.zora && <span title={a.zora === "creator" ? "Zora creator coin" : "Zora content coin (a post)"} className="whitespace-nowrap rounded bg-[#A855F7]/15 px-1 text-[9px] font-semibold uppercase text-[#c9a2ff]">Zora {a.zora}</span>}
+                      {a.zora && <span title={a.zora === "creator" ? "Zora creator coin" : "Zora content coin (a post)"} className="whitespace-nowrap rounded bg-[#4178F1]/15 px-1 text-[9px] font-semibold uppercase text-[#a9c4ff]">Zora {a.zora}</span>}
                       {a.unpriced && !a.spam && <span title="No market price found. The balance is real; its value isn't counted in your total." className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
                       {!locked && chainLimitLabel(a.chain) && <span title={`Swaps and bridges aren't available on ${CHAINS[a.chain].name} yet${chainLimitLabel(a.chain) === "Send only" ? ` — you can still send it on ${CHAINS[a.chain].name}` : ""}.`} className="whitespace-nowrap rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{chainLimitLabel(a.chain)}</span>}
                       {locked && <span className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{w.isWatch ? "View only" : `Linked ${a.owner ? a.owner.slice(2, 6) : ""}`}</span>}

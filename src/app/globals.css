@@ -382,7 +382,12 @@ body.si-has-actionbar #main { padding-bottom: calc(9rem + env(safe-area-inset-bo
 .si-alloc-bar { background: linear-gradient(180deg, rgba(8,16,36,.9), rgba(20,36,70,.6)); box-shadow: inset 0 1px 2px rgba(0,0,0,.5), 0 0 0 1px rgba(150,195,245,.14); }
 .si-alloc-bar > span { box-shadow: 0 0 6px rgba(120,180,255,.25); }
 .si-balance { font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(110,170,255,.25); }
-@media (prefers-reduced-motion: reduce) { .si-blip, .si-blip-pulse, .si-radar-drift { animation: none !important; } }
+/* v3.32 mini Zora orb (radar legend): same gradient as the Zora logo orb */
+.si-zora-orb { background: radial-gradient(circle at 68% 28%, #ffecf6 0, #f3c3e6 14%, #5c85f6 38%, #3d72e9 58%, #3f3a72 82%, #261116 100%); box-shadow: 0 0 6px rgba(65,120,241,.65); }
+/* v3.32 Zora orb: soft sheen that gently breathes (opacity only), no "eye" dot */
+.si-zora-sheen { animation: si-zsheen 7s ease-in-out infinite; }
+@keyframes si-zsheen { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .si-blip, .si-blip-pulse, .si-radar-drift, .si-zora-sheen { animation: none !important; } }
 
 /* ── v3.23 consistency pass: black-orb + metallic-blue language across every surface ── */
 .si-panel {

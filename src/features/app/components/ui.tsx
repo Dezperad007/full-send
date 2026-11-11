@@ -88,7 +88,7 @@ export function ChainBadge({ chain, className }: { chain: ChainKey; className?: 
       className={cn("si-holo inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-[var(--si-text)]", className)}
       style={{ borderColor: `${c.color}66`, boxShadow: `0 0 10px -2px ${c.color}55` }}
     >
-      <span className="size-1.5 rounded-full" style={{ background: c.color, boxShadow: `0 0 6px ${c.color}` }} aria-hidden />
+      {chain === "zora" ? <span className="si-zora-orb size-1.5 rounded-full" aria-hidden /> : <span className="size-1.5 rounded-full" style={{ background: c.color, boxShadow: `0 0 6px ${c.color}` }} aria-hidden />}
       {c.short}
     </span>
   );
@@ -119,8 +119,8 @@ export function TokenLogo({ src, symbol, chain, size = 32, address, logoChain, b
       )}
       {chain && badge && (
         <span
-          className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full"
-          style={{ background: CHAINS[chain].color, boxShadow: `0 0 0 2px var(--si-bg), 0 0 6px ${CHAINS[chain].color}` }}
+          className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full", chain === "zora" && "si-zora-orb")}
+          style={chain === "zora" ? { boxShadow: "0 0 0 2px var(--si-bg), 0 0 6px rgba(65,120,241,.65)" } : { background: CHAINS[chain].color, boxShadow: `0 0 0 2px var(--si-bg), 0 0 6px ${CHAINS[chain].color}` }}
           aria-hidden
         />
       )}
