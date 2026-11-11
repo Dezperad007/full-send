@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AppSettings } from "@/config/types";
 import appImages from "@/settings/app-images.json";
 import appSettingsJson from "@/settings/app-settings.json";
+import { CANONICAL_HOST, hostOf } from "@/config/domains";
 
 const appSettings = appSettingsJson as AppSettings;
 
@@ -108,20 +109,22 @@ const publicConfigSchema = z.object({
 
 type PublicConfig = z.infer<typeof publicConfigSchema>;
 
-// Ensure domain is domain and url is url
-// NEXT_PUBLIC_VERCEL_PRODUCTION_URL is exposed via next.config.ts from VERCEL_PROJECT_PRODUCTION_URL
-// Accept "https://app.example.com/" style values too — strip protocol and path.
-// An explicit NEXT_PUBLIC_BASE_URL (e.g. the stable full-send.vercel.app alias) wins over Vercel's auto production URL.
-const canonicalDomain = (
-  process.env.NEXT_PUBLIC_BASE_URL ??
-  process.env.NEXT_PUBLIC_VERCEL_PRODUCTION_URL ??
-  process.env.NEXT_PUBLIC_LOCAL_URL ??
-  "fullsend.example.app"
-)
-  .replace(/^https?:\/\//, "")
-  .replace(/\/.*$/, "");
+// Canonical web home: NEXT_PUBLIC_BASE_URL if set (any "https://host/" form), else full-send.tech
+// (src/config/domains.ts). Vercel's auto production URL is deliberately NOT used — it's a *.vercel.app
+// deployment host, never the brand domain. NEXT_PUBLIC_LOCAL_URL only matters in local dev.
+const canonicalDomain = hostOf(
+  process.env.NEXT_PUBLIC_BASE_URL ||
+  (process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_LOCAL_URL : undefined) ||
+  CANONICAL_HOST,
+);
 
 const homeUrl = `https://${canonicalDomain}`;
+
+/**
+ * Where Farcaster embeds launch the mini app: the host with a valid signed accountAssociation
+ * (computed at build in next.config.ts → NEXT_PUBLIC_MINIAPP_HOST). Falls back to the canonical host.
+ */
+export const miniappUrl = `https://${hostOf(process.env.NEXT_PUBLIC_MINIAPP_HOST || canonicalDomain)}`;
 
 /**
  * Resolves an image URL:

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { publicConfig } from "@/config/public-config";
+import { miniappUrl, publicConfig } from "@/config/public-config";
 import { CHAINS } from "@/features/app/lib/chains";
 import { embedButton, launchQuery, launchText, parseLaunch } from "@/features/app/lib/launch";
 
@@ -16,13 +16,13 @@ async function read(sp: Props["searchParams"]) {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { card, qs } = await read(searchParams);
-  const image = `${publicConfig.homeUrl}/api/share/image/launch?${qs}`;
+  const image = `${miniappUrl}/api/share/image/launch?${qs}`;
   const title = launchText(card, card.usd !== null);
-  const og = `${image}&ar=og`;
+  const og = `${publicConfig.homeUrl}/api/share/image/launch?${qs}&ar=og`;
   const embed = {
     version: "next",
     imageUrl: image,
-    button: { title: embedButton(card.k), action: { type: "launch_miniapp", name: publicConfig.name, url: publicConfig.homeUrl, splashImageUrl: publicConfig.splashImageUrl, splashBackgroundColor: publicConfig.splashBackgroundColor } },
+    button: { title: embedButton(card.k), action: { type: "launch_miniapp", name: publicConfig.name, url: miniappUrl, splashImageUrl: publicConfig.splashImageUrl, splashBackgroundColor: publicConfig.splashBackgroundColor } },
   };
   return {
     title,

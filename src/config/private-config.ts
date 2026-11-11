@@ -7,6 +7,8 @@ import { z } from "zod";
  */
 const privateConfigSchema = z.object({
   neynarApiKey: z.string(),
+  /** Farcaster accountAssociation JSON signed for full-send.tech (public data, optional). */
+  farcasterAssociationFullSendTech: z.string(),
   coingeckoApiKey: z.string(),
   xaiApiKey: z.string(),
   alchemyApiKey: z.string(),
@@ -50,6 +52,7 @@ const privateConfigSchema = z.object({
 
 export const privateConfig = privateConfigSchema.parse({
   neynarApiKey: process.env.NEYNAR_API_KEY || "",
+  farcasterAssociationFullSendTech: process.env.FARCASTER_ASSOCIATION_FULL_SEND_TECH || "",
   coingeckoApiKey: process.env.COINGECKO_API_KEY || "",
   xaiApiKey: process.env.XAI_API_KEY || "",
   alchemyApiKey: process.env.ALCHEMY_API_KEY || "",

@@ -2,6 +2,15 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.29 — full-send.tech
+- **Canonical home is now `https://full-send.tech`.** Hosts are defined in one place, `src/config/domains.ts`: canonical, www and the legacy `full-send.vercel.app`. `NEXT_PUBLIC_BASE_URL` still overrides the canonical host, and Vercel's auto `*.vercel.app` production URL is no longer used as a fallback. Share links, referral and payment-request URLs, OG/Twitter images, `metadataBase`, `<link rel=canonical>`, and the new `robots.txt` and `sitemap.xml` all use the canonical home. The share sheet now links to the canonical home rather than whichever deploy URL it was opened on.
+- **www → apex:** `www.full-send.tech/*` gets a 308 to `https://full-send.tech/*` (next.config `redirects()`). `full-send.vercel.app` is never redirected; old links, the cron target and the mini app keep working there.
+- **Per-host Farcaster manifest:** `/.well-known/farcaster.json` serves each host's own `homeUrl`, images and `canonicalDomain`, plus the `accountAssociation` signed for that exact domain. Associations are keyed by the domain inside their signed payload, so a mislabelled one can't be served. full-send.vercel.app keeps its existing FID 901823 signature. full-send.tech is served unsigned until it's signed: paste the signature into `src/config/account-association.full-send.tech.json` or set env `FARCASTER_ASSOCIATION_FULL_SEND_TECH`.
+- **Farcaster embeds:** `fc:miniapp` launch actions, embed images and cast embeds use `NEXT_PUBLIC_MINIAPP_HOST`, which is computed at build. It's full-send.tech once signed, otherwise full-send.vercel.app, so cast cards keep launching a verified mini app during the switch.
+- **Verify scripts:** `scripts/verify-live.sh [url]` and `scripts/smoke-signin.mjs [url]` take the target host and default to full-send.tech. verify-live also checks that the manifest's homeUrl and signature match the host, and that www redirects.
+- No origin allowlist changes were needed. API same-origin checks and wallet sign-in messages use the request's own host, and the CSP uses `'self'`.
+- tests/v329-domain.test.ts
+
 ## v3.28 — every chain checked; unsupported chains hidden from Swap/Send
 - **Blast "didn't load" (root cause):** every RPC the app had for Blast had stopped answering. `rpc.blast.io` (viem's default) failed to connect, `blast-rpc.publicnode.com` returned 403, and `blast.drpc.org` doesn't serve `eth_getBalance`. LI.FI doesn't index Blast either, so the native balance read failed with nothing to fall back on, and the radar flagged Blast as failed. Fixes:
   - Blast now uses the free, keyless `blast.api.pocket.network` (CORS OK) with `lb.routeme.sh` as a backup.

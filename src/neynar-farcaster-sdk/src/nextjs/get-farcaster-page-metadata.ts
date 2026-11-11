@@ -6,6 +6,8 @@ type FarcasterPageMetadataProps = {
   title: string;
   description: string;
   homeUrl: string;
+  /** Origin Farcaster embeds launch on (the host with a signed accountAssociation). Defaults to homeUrl. */
+  miniappUrl?: string;
   path: string;
   splashImageUrl: string;
   splashBackgroundColor: string;
@@ -17,6 +19,7 @@ export async function getFarcasterPageMetadata({
   title,
   description,
   homeUrl,
+  miniappUrl = homeUrl,
   path,
   splashImageUrl,
   splashBackgroundColor,
@@ -34,11 +37,10 @@ export async function getFarcasterPageMetadata({
 
   // Remove leading slashes from path
   const cleanPath = path ? `/${path.replace(/^\/+/, "")}` : "";
-  const pagePath = `${homeUrl}${cleanPath}${conditionalQueryString}`;
+  const pagePath = `${miniappUrl}${cleanPath}${conditionalQueryString}`;
 
-  const shareImageRoot = `${homeUrl}/api/share/image`;
-  const ogImageUrlValue = `${shareImageRoot}/og${conditionalQueryString}`;
-  const farcasterImageUrlValue = `${shareImageRoot}/farcaster${conditionalQueryString}`;
+  const ogImageUrlValue = `${homeUrl}/api/share/image/og${conditionalQueryString}`;
+  const farcasterImageUrlValue = `${miniappUrl}/api/share/image/farcaster${conditionalQueryString}`;
 
   const embed: MiniAppEmbedNext = {
     version: "next",
@@ -58,7 +60,9 @@ export async function getFarcasterPageMetadata({
   return {
     title,
     description,
+    alternates: { canonical: `${homeUrl}${cleanPath || "/"}` },
     openGraph: {
+      url: `${homeUrl}${cleanPath || "/"}`,
       title,
       description,
       images: [{ url: ogImageUrlValue, width: 1200, height: 630 }],

@@ -1,12 +1,16 @@
 import "@/app/globals.css";
 import { ThemeClient } from "@/components/theme-client";
 import { Geist, Geist_Mono, Orbitron } from "next/font/google";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+import { publicConfig } from "@/config/public-config";
 import { ReactNode } from "react";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false, display: "swap" });
 const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["500", "700", "900"], display: "swap" });
+
+/** Absolute URLs in metadata resolve against the canonical home (full-send.tech). */
+export const metadata: Metadata = { metadataBase: new URL(publicConfig.homeUrl) };
 
 export const viewport: Viewport = {
   themeColor: "#03060f",

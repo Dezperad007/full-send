@@ -3,7 +3,7 @@
 // Per-chain capability sweep (balances/send/swap/bridgeIn/bridgeOut for every chain + Solana): scripts/chain-check/capabilities.mts
 // NOTE: without LIFI_API_KEY, LI.FI allows ~75 quotes per 2 h per IP — the full matrix (~230 quotes) needs a key or several runs.
 import { writeFileSync } from "node:fs";
-const BASE = process.argv[2] ?? "https://full-send.vercel.app";
+const BASE = process.argv[2] ?? "https://full-send.tech";
 const FROM = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"; // well-known public address (quotes only)
 const SOL_DEST = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"; // well-known public Solana address (receiver only)
 const SOL = 1151111081099710;

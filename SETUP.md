@@ -56,7 +56,7 @@ No secrets are hardcoded. `NEXT_PUBLIC_*` values are shipped to the browser — 
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | browser | Public half of the VAPID pair | "Enable reminders" hidden |
 | `WEBHOOK_URL` | server | Farcaster notification webhook override | default |
 | `NEXT_PUBLIC_PAYMASTER_CHAIN_IDS` | browser | Chains for that paymaster (default `8453`) | — |
-| `NEXT_PUBLIC_BASE_URL` | browser | Canonical domain (manifest/OG/homeUrl); **wins over** the Vercel production URL. Preview: `https://full-send.vercel.app` | Vercel URL or placeholder |
+| `NEXT_PUBLIC_BASE_URL` | browser | Canonical home for links, OG, sitemap (default `https://full-send.tech`). Set to `https://full-send.tech` on Vercel. | full-send.tech |
 | `NEXT_PUBLIC_USER_FID` | browser | Owner FID (901823) — silences the template config warning | warning in build log |
 | `NEXT_PUBLIC_RPC_<CHAIN>` / `RPC_<CHAIN>` | browser / server | RPC override per chain | public RPCs |
 
@@ -110,15 +110,19 @@ Cross-chain: one bundle per **source** chain; bridges settle on the destination 
 
 `/manifest.webmanifest`, icons (`public/icons/*`), `public/sw.js` (offline shell only — never caches API/RPC), `public/offline.html`. SW is skipped in dev and inside mini app frames.
 
-## Farcaster manifest
+## Domains and the Farcaster manifest
 
-`/.well-known/farcaster.json` keeps the original `accountAssociation` (FID 901823) untouched. `baseBuilder` is appended only when `BASE_BUILDER_ADDRESS` is set.
+Hosts live in `src/config/domains.ts`:
+- **`full-send.tech`** is the canonical home: share links, OG images, sitemap and robots. `NEXT_PUBLIC_BASE_URL` overrides it.
+- **`www.full-send.tech`** 308-redirects to the apex (next.config `redirects()`).
+- **`full-send.vercel.app`** keeps working for old links, the cron target and the mini app.
 
-**Domain changed → re-sign needed.** The signed `accountAssociation` payload is for `miniapp-generator-fid-901823-260407021756902.neynar.app`. The app now lives at **`https://full-send.vercel.app`** (a stable Vercel alias; `homeUrl`, images and the webhook come from `NEXT_PUBLIC_BASE_URL`). Farcaster clients validate that the signed domain equals the host serving the manifest, so the current association **will not verify** on full-send.vercel.app (and will need re-signing again when you buy a real domain). To re-sign:
+`/.well-known/farcaster.json` is **per host**. Each host serves its own `homeUrl`, images and the `accountAssociation` signed for that exact domain (`src/config/farcaster-associations.ts`). A host without a signature serves the manifest unsigned rather than borrowing another domain's signature. Farcaster embeds (`fc:miniapp` and cast embeds) launch on `NEXT_PUBLIC_MINIAPP_HOST`, which is computed at build time: full-send.tech once it's signed, otherwise full-send.vercel.app. `baseBuilder` is appended only when `BASE_BUILDER_ADDRESS` is set.
 
-1. Make the manifest publicly reachable, with no Vercel Authentication, at `https://<domain>/.well-known/farcaster.json`.
-2. In Warpcast, open Settings → Developer → Domains (or go to https://farcaster.xyz/~/developers/mini-apps/manifest), enter the bare domain (`full-send.vercel.app`), and sign it with the FID 901823 custody account.
-3. Copy the new `header` / `payload` / `signature` into the `accountAssociation` in `src/app/.well-known/farcaster.json` (or the route that serves it), deploy, then check it with the Mini App manifest tool.
+**Signing full-send.tech (FID 901823):**
+1. Open https://farcaster.xyz/~/developers/mini-apps/manifest (Warpcast → Settings → Developer → Domains), enter `full-send.tech`, and sign with the FID 901823 account.
+2. Paste the resulting `{"header","payload","signature"}` JSON into `src/config/account-association.full-send.tech.json`, or set Vercel env `FARCASTER_ASSOCIATION_FULL_SEND_TECH` to it.
+3. Redeploy. Embeds switch to full-send.tech automatically. Check it with `bash scripts/verify-live.sh https://full-send.tech`, which should show `signed for full-send.tech OK`.
 
 ## Supabase / Postgres migrations
 

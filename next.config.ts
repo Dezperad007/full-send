@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { CANONICAL_HOST, hostOf, WWW_HOST } from "./src/config/domains";
+import { miniappHost } from "./src/config/farcaster-associations";
 
 /**
  * Security headers. No X-Frame-Options: the app MUST be embeddable by
@@ -58,10 +60,16 @@ const nextConfig: NextConfig = {
       { source: "/.well-known/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
     ];
   },
-  // Expose VERCEL_PROJECT_PRODUCTION_URL to client-side code
+  // Expose VERCEL_PROJECT_PRODUCTION_URL to client-side code, and the host Farcaster embeds launch on
+  // (the canonical host once it has a signed accountAssociation, else full-send.vercel.app).
   env: {
     NEXT_PUBLIC_VERCEL_PRODUCTION_URL:
       process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    NEXT_PUBLIC_MINIAPP_HOST: miniappHost(hostOf(process.env.NEXT_PUBLIC_BASE_URL || CANONICAL_HOST), process.env),
+  },
+  // www → apex, keeping path and query. full-send.vercel.app is NOT redirected (mini app + old links).
+  async redirects() {
+    return [{ source: "/:path*", has: [{ type: "host", value: WWW_HOST }], destination: `https://${CANONICAL_HOST}/:path*`, permanent: true }];
   },
   allowedDevOrigins: [
     "*.ngrok.app",

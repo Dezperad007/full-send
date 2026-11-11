@@ -1,43 +1,14 @@
 import { NextResponse } from "next/server";
-import { publicConfig } from "@/config/public-config";
-import accountAssociation from "@/config/account-association.json";
-import { privateConfig } from "@/config/private-config";
+import { manifestFor } from "@/lib/server/farcaster-manifest";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
   try {
-    return NextResponse.json(config);
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+    return NextResponse.json(manifestFor(host), { headers: { "cache-control": "public, max-age=300", vary: "host" } });
   } catch (error) {
-    console.error("Error generating metadata:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    console.error("Error generating manifest:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
   }
 }
-
-const config = {
-  accountAssociation,
-  miniapp: {
-    version: "1",
-    name: publicConfig.name.slice(0, 32),
-    homeUrl: publicConfig.homeUrl,
-    iconUrl: publicConfig.iconUrl,
-    splashImageUrl: publicConfig.splashImageUrl,
-    splashBackgroundColor: publicConfig.splashBackgroundColor,
-    subtitle: publicConfig.subtitle.slice(0, 30),
-    description: publicConfig.description.slice(0, 170),
-    primaryCategory: publicConfig.primaryCategory,
-    tags: publicConfig.tags.slice(0, 5).map((tag) => tag.slice(0, 20)),
-    heroImageUrl: publicConfig.heroImageUrl,
-    tagline: publicConfig.tagline.slice(0, 30),
-    ogTitle: publicConfig.name.slice(0, 32),
-    ogDescription: publicConfig.shortDescription.slice(0, 100),
-    ogImageUrl: publicConfig.heroImageUrl,
-    canonicalDomain: publicConfig.canonicalDomain.slice(0, 1024),
-    requiredChains: publicConfig.requiredChains,
-    webhookUrl: publicConfig.webhookUrl,
-  },
-  // Base App / Base Build: verifies ownership when BASE_BUILDER_ADDRESS is set (Base reads this same manifest)
-  ...(privateConfig.baseBuilderAddress
-    ? { baseBuilder: { ownerAddress: privateConfig.baseBuilderAddress, allowedAddresses: [privateConfig.baseBuilderAddress] } }
-    : {}),
-};

@@ -4,6 +4,7 @@ import { useAtomValue } from "jotai";
 import { useCallback } from "react";
 import { loadFcSdk } from "@/features/app/lib/fc-sdk";
 import { environmentAtom } from "@/features/app/state/atoms";
+import { castUrl } from "@/features/app/lib/share-url";
 
 /** Share: Farcaster composeCast inside mini apps; Web Share / compose links elsewhere. */
 export function useShareResult() {
@@ -12,7 +13,7 @@ export function useShareResult() {
     async (text: string, embedUrl: string) => {
       if (env.canCast) {
         try {
-          await (await loadFcSdk()).actions.composeCast({ text, embeds: [embedUrl] });
+          await (await loadFcSdk()).actions.composeCast({ text, embeds: [castUrl(embedUrl)] });
           return "cast" as const;
         } catch {
           /* fall through */
@@ -26,7 +27,7 @@ export function useShareResult() {
           return "cancelled" as const;
         }
       }
-      const url = `https://farcaster.xyz/~/compose?text=${encodeURIComponent(text)}&embeds[]=${encodeURIComponent(embedUrl)}`;
+      const url = `https://farcaster.xyz/~/compose?text=${encodeURIComponent(text)}&embeds[]=${encodeURIComponent(castUrl(embedUrl))}`;
       window.open(url, "_blank", "noopener,noreferrer");
       return "web" as const;
     },

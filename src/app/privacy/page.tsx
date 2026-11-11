@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LEGAL_CONTACT, LegalPage, Section } from "@/features/legal/legal-page";
 
-export const metadata: Metadata = { title: "Privacy Policy · Full Send", description: "What Full Send collects, why, and your choices." };
+export const metadata: Metadata = { title: "Privacy Policy · Full Send", description: "What Full Send collects, why, and your choices.", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (

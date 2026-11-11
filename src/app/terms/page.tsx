@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LEGAL_CONTACT, LegalPage, Section } from "@/features/legal/legal-page";
 
-export const metadata: Metadata = { title: "Terms of Service · Full Send", description: "The simple rules for using Full Send." };
+export const metadata: Metadata = { title: "Terms of Service · Full Send", description: "The simple rules for using Full Send.", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (

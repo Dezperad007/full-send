@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { shareOrigin } from "@/features/app/lib/share-url";
 import { createPortal } from "react-dom";
 import { Check, Copy, RefreshCw, X } from "lucide-react";
 import { Btn } from "@/features/app/components/ui";
@@ -20,7 +21,7 @@ export function ShareSheet({ card, onClose }: { card: LaunchCard; onClose: () =>
   const [copied, setCopied] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const c = useMemo(() => ({ ...card, v }), [card, v]);
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = shareOrigin();
   const qs = launchQuery(c, showAmt);
   const url = `${origin}/launch?${qs}`;
   const text = launchText(c, showAmt);

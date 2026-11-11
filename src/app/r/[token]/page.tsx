@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { formatUnits } from "viem";
 import { privateConfig } from "@/config/private-config";
-import { publicConfig } from "@/config/public-config";
+import { miniappUrl, publicConfig } from "@/config/public-config";
 import { chainById } from "@/features/app/lib/chains";
 import { verifyLink } from "@/lib/server/links";
 
@@ -19,7 +19,7 @@ function describe(token: string) {
     p,
     amount: formatUnits(BigInt(p.amt), p.dec),
     chain: chainById(p.chainId)?.name ?? `chain ${p.chainId}`,
-    launch: `${publicConfig.homeUrl}/?pay=${encodeURIComponent(token)}`,
+    launch: `${miniappUrl}/?pay=${encodeURIComponent(token)}`,
   };
 }
 
@@ -27,14 +27,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
   const d = describe(token);
   const title = d.ok ? `${d.p.k === "split" ? "Split" : "Payment request"}: ${d.amount} ${d.p.sym}` : publicConfig.name;
-  const image = d.ok ? `${publicConfig.homeUrl}/api/share/image/request?t=${encodeURIComponent(token)}` : `${publicConfig.homeUrl}/api/share/image/og`;
-  const og = `${image}${image.includes("?") ? "&" : "?"}ar=og`;
+  const path = d.ok ? `/api/share/image/request?t=${encodeURIComponent(token)}` : "/api/share/image/og";
+  const image = `${miniappUrl}${path}`;
+  const og = `${publicConfig.homeUrl}${path}${path.includes("?") ? "&" : "?"}ar=og`;
   const embed = {
     version: "next",
     imageUrl: image,
     button: {
       title: d.ok ? "Review & pay" : publicConfig.shareButtonTitle,
-      action: { type: "launch_miniapp", name: publicConfig.name, url: d.ok ? d.launch : publicConfig.homeUrl, splashImageUrl: publicConfig.splashImageUrl, splashBackgroundColor: publicConfig.splashBackgroundColor },
+      action: { type: "launch_miniapp", name: publicConfig.name, url: d.ok ? d.launch : miniappUrl, splashImageUrl: publicConfig.splashImageUrl, splashBackgroundColor: publicConfig.splashBackgroundColor },
     },
   };
   return {

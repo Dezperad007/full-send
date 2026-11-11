@@ -2,9 +2,21 @@
 # Live verification. NEVER sources the secrets folder and never prints a secret:
 # secret files are only used as grep pattern files (-f), and only match COUNTS are printed.
 set -uo pipefail; set +x
-U=${U:-https://full-send.vercel.app}; S=${SECRETS_DIR:-/workspace/.fullsend-secrets}; JS=${JS:-/tmp/live-all.js}
+# Usage: bash scripts/verify-live.sh [https://full-send.tech | https://full-send.vercel.app | preview URL]
+U=${1:-${U:-https://full-send.tech}}; U=${U%/}; S=${SECRETS_DIR:-/workspace/.fullsend-secrets}; JS=${JS:-/tmp/live-all.js}
+H=${U#https://}; H=${H%%/*}
+echo "target: $U"
 for p in /api/health /terms /privacy /chains/zora.png; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' "$U$p")"; done
-echo "farcaster sig: $(curl -s "$U/.well-known/farcaster.json" | grep -c eyJkb21haW4iOiJmdWxsLXNlbmQudmVyY2VsLmFwcCJ9)"
+# Each host must serve a manifest whose homeUrl is itself; the signature (if any) must be for that host.
+M=$(curl -s "$U/.well-known/farcaster.json")
+echo "farcaster manifest: $(printf '%s' "$M" | python3 -c 'import json,sys,base64
+h=sys.argv[1]; m=json.load(sys.stdin); a=m.get("accountAssociation"); home=m.get("miniapp",{}).get("homeUrl","")
+if a:
+    p=a["payload"]; d=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))["domain"]
+    sig="signed for "+d+(" OK" if d==h else " (host is "+h+")")
+else: sig="unsigned"
+print("homeUrl="+home, sig)' "$H" 2>/dev/null || echo "unreadable")"
+case "$H" in full-send.tech) echo "www redirect: $(curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' "https://www.full-send.tech/terms?x=1")";; esac
 echo "privy status: $(curl -s "$U/api/ai/status" | grep -o '"privy":[a-z]*')"
 echo "cron no-auth: $(curl -s -o /dev/null -w '%{http_code}' "$U/api/cron/schedules") (expect 401)"
 echo "cron bad-auth: $(curl -s -o /dev/null -w '%{http_code}' -H 'authorization: Bearer nope' "$U/api/cron/schedules") (expect 401)"
@@ -20,4 +32,4 @@ done
 python3 "${LEAK_HASH:-$(dirname "$0")/leak-hash.py}" "$JS" "$S" || echo "LEAK FOUND (hash)"
 
 # Required before any alias switch: Privy modal must open for email/Google/wallet
-node "$(dirname "$0")/smoke-signin.mjs" "${SMOKE_URL:-https://full-send.vercel.app}" || { echo "SIGN-IN SMOKE FAILED"; exit 1; }
+node "$(dirname "$0")/smoke-signin.mjs" "${SMOKE_URL:-$U}" || { echo "SIGN-IN SMOKE FAILED"; exit 1; }
