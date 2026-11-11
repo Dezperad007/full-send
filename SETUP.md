@@ -142,8 +142,9 @@ Hosts live in `src/config/domains.ts`:
 5. `drizzle/0005_app_role.sql` — least-privilege `fullsend_app` LOGIN role (CRUD on `si_*` only, RLS policies scoped to it; anon/authenticated revoked). Set its password with `alter role` — never commit it.
 6. `drizzle/0006_pg_cron_job.sql` — 5-minute pg_cron → pg_net trigger (secrets read from Supabase Vault)
 7. `drizzle/0007_si_fc_notify.sql` — Farcaster notification tokens (fid + app key), RLS on, `fullsend_app` only
+8. `drizzle/0008_si_handoff.sql` — one-time wallet-bound device-data move vercel.app → full-send.tech (14-day expiry), RLS on
 
-**Provisioned (preview):** Supabase project `full-send` (ref `hkqvclksqflhkbrbfqvd`, us-east-1, Free plan $0). All seven migrations are applied. `DATABASE_URL` (Preview only) = `postgresql://fullsend_app.hkqvclksqflhkbrbfqvd:<password>@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require` — transaction-mode pooler, so the client uses `prepare: false`. No Supabase API keys are used by the app.
+**Provisioned (preview):** Supabase project `full-send` (ref `hkqvclksqflhkbrbfqvd`, us-east-1, Free plan $0). All eight migrations are applied. `DATABASE_URL` (Preview only) = `postgresql://fullsend_app.hkqvclksqflhkbrbfqvd:<password>@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require` — transaction-mode pooler, so the client uses `prepare: false`. No Supabase API keys are used by the app.
 
 **Health check:** `GET /api/health` → `{ ok, app, db: "ok" | "unconfigured" | "error", dbMs, schedules }`.
 

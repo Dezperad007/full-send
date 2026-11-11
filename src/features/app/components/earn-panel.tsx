@@ -7,7 +7,7 @@ import { useAccount, usePublicClient, useReadContracts, useSendTransaction, useS
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Btn, Notice, Panel } from "@/features/app/components/ui";
 import { errMsg } from "@/features/app/lib/format";
-import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, PIN_START_BLOCK, DEFAULT_VAULT_PIN, type Basis, type EarnStatus, type EarnVault, type Flow } from "@/features/app/lib/earn";
+import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, PIN_START_BLOCK, DEFAULT_VAULT_PIN, scanEarnFlows, type Basis, type EarnStatus, type EarnVault, type Flow } from "@/features/app/lib/earn";
 
 /* v3.26: the old "si-earn:" ledger summed raw deposits/withdrawals per device and is ignored (it caused phantom Earned).
  * Primary source is the onchain Deposit/Withdraw history; this per-device cost-basis ledger (built from each tx receipt's
@@ -19,7 +19,7 @@ const readLedger = (k: string): Basis | null => {
 const writeLedger = (k: string, b: Basis) => { try { localStorage.setItem(k, JSON.stringify({ p: b.principal.toString(), s: b.shares.toString() })); } catch { /* storage full/blocked */ } };
 const toFlows = (rows: Array<Record<string, unknown>>): Flow[] => rows.map((r) => ({ kind: r.kind === "withdraw" ? "withdraw" : "deposit", assets: BigInt(String(r.assets)), shares: BigInt(String(r.shares)), block: Number(r.block), index: Number(r.index) }));
 
-/** Onchain history for this wallet: our API first, then Blockscout directly from the browser if the server can't reach it. */
+/** Onchain history for this wallet: our API first (public RPC logs), then the same RPC scan straight from the browser. */
 async function loadHistory(vault: string, owner: string): Promise<Basis | null> {
   try {
     const r = await fetch(`/api/earn/history?address=${owner}`, { cache: "no-store" });
@@ -27,6 +27,8 @@ async function loadHistory(vault: string, owner: string): Promise<Basis | null> 
   } catch { /* fall through */ }
   try {
     const from = vault.toLowerCase() === DEFAULT_VAULT_PIN.address ? PIN_START_BLOCK : 0;
+    const s = await scanEarnFlows({ vault, owner, fromBlock: from, parallel: 4 });
+    if (s) return costBasis(s.flows);
     const get = async (kind: Flow["kind"]) => { const r = await fetch(earnLogsUrl(vault, owner, kind, from), { cache: "no-store" }); return r.ok ? parseEarnLogs(await r.json(), kind, owner) : null; };
     const [d, w] = await Promise.all([get("deposit"), get("withdraw")]);
     return d && w ? costBasis([...d, ...w]) : null;

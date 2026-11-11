@@ -2,6 +2,24 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.33 — history, scheduled sends and Earned are back after the domain move
+- **Root cause, history and scheduled sends.** Both are stored on the device, in the browser's localStorage (`sendit:history:v2` and `sendit:schedules`). Browsers keep localStorage separately for each site address. When Full Send moved to full-send.tech (v3.29/v3.30), and Farcaster started opening it there, the new address started with empty storage. Nothing was deleted: the data is still on full-send.vercel.app in the same browser or app.
+  - Supabase `si_schedules` has 0 rows, so the 11/11 send is a device reminder, not a server auto-pay. Reminders never execute by themselves.
+  - The pg_cron job is healthy: every 5 minutes, all HTTP 200.
+- **Root cause, Earned "—".** Base Blockscout's API now answers both our server and browsers with a Cloudflare challenge (HTTP 403 HTML). `/api/earn/history` therefore returned 503, and the browser fallback failed the same way.
+  - On full-send.vercel.app, the receipt ledger saved on that device covered the gap. full-send.tech has no ledger, so Earned showed "—".
+- **Fix, Earned.** Deposit and Withdraw history now comes straight from free, keyless public Base RPCs (`scanEarnFlows` in lib/earn.ts):
+  - It uses chunked `eth_getLogs` filtered to the wallet: publicnode at 50k blocks per call, with drpc at 10k as a fallback.
+  - The server caches results incrementally for each wallet, and the browser runs the same scan if the API is down. Blockscout is kept only as a last resort.
+  - Checked against a real position (0.75 + 0.25 USDC in, all out, 1.001142 back in): Earned = +0.000119 USDC.
+- **Fix, history, scheduled sends, contacts, crews and the Earn ledger.** There is now a one-time, wallet-bound move from full-send.vercel.app to full-send.tech:
+  - Opening the old address with your wallet connected shows a "Full Send has moved" card. Its button uploads an allowlisted copy of that data under your wallet's sign-in signature (no transaction, no gas) and opens full-send.tech.
+  - full-send.tech offers "Import" (one more signature), merges the data in (existing entries win, nothing is overwritten) and deletes the server copy. Copies also expire after 14 days.
+  - Upload, download and delete all require a session for the same wallet, so nobody can plant data in another person's app or read it. Session tokens and other secrets are never included.
+  - The copy is stored in a new table, `si_handoff`, created by `drizzle/0008_si_handoff.sql`. RLS is on, the table is server-role only, and the migration is applied.
+  - The Supabase row is the only cross-site channel: no iframe, popup or postMessage bridge. Those would hit browsers' storage partitioning and COOP anyway.
+- tests/v333-handoff-earn.test.ts
+
 ## v3.32 — cleaner Zora orb
 - **Removed the tiny dot on the Zora orb.** It wasn't the orb "eye": it was a 2.6px lavender (#c9a2ff) badge drawn at the top-right of the *Zora coins* blip, to tell Zora coins apart from the Zora chain. The legend and readout labels already show which is which, so the badge is gone.
 - **New sheen on Zora blips** (both the Zora chain and Zora coins), via a new `ZoraSheen` component in hud.tsx:

@@ -100,3 +100,11 @@ export const fcNotify = pgTable("si_fc_notify", {
   token: text("token").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => [primaryKey({ columns: [t.fid, t.appKey] })]);
+
+/** v3.33 one-time device-data handoff between our two origins; wallet-session bound, deleted after import, 14-day expiry. */
+export const handoff = pgTable("si_handoff", {
+  owner: text("owner").primaryKey(),
+  payload: jsonb("payload").notNull(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

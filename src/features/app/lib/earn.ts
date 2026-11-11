@@ -131,3 +131,65 @@ export function earnedView(sharesNow: bigint, assetsNow: bigint, basis: Basis | 
 export function applyFlow(b: Basis, f: Pick<Flow, "kind" | "assets" | "shares">): Basis {
   return costBasis([{ kind: "deposit", assets: b.principal, shares: b.shares, block: 0, index: 0 }, { ...f, block: 1, index: 0 }]);
 }
+
+/** v3.33: free, keyless Base RPCs that serve eth_getLogs over wide ranges (publicnode: 50k blocks; drpc free: 10k).
+ *  Blockscout's API now answers servers and browsers with a Cloudflare challenge, so it's only a last resort. */
+export const EARN_LOG_RPCS: ReadonlyArray<{ url: string; span: number }> = [
+  { url: "https://base-rpc.publicnode.com", span: 50_000 },
+  { url: "https://base.drpc.org", span: 10_000 },
+];
+
+type RpcLog = { topics?: string[]; data?: string; blockNumber?: string; logIndex?: string };
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+
+/** Turns raw eth_getLogs entries into flows for this owner (same checks as parseEarnLogs). Pure — unit tested. */
+export function flowsFromRpcLogs(logs: RpcLog[], owner: string): Flow[] | null {
+  const want = topicFor(owner), out: Flow[] = [];
+  for (const l of logs) {
+    const t = (l.topics ?? []).map((x) => String(x).toLowerCase());
+    const kind = t[0] === DEPOSIT_TOPIC ? "deposit" : t[0] === WITHDRAW_TOPIC ? "withdraw" : null;
+    if (!kind || t[kind === "deposit" ? 2 : 3] !== want) continue;
+    const d = String(l.data ?? "");
+    if (!HEX.test(d) || d.length < 2 + 128) return null;
+    out.push({ kind, assets: BigInt("0x" + d.slice(2, 66)), shares: BigInt("0x" + d.slice(66, 130)), block: Number(l.blockNumber), index: Number(l.logIndex ?? 0) });
+  }
+  return out;
+}
+
+/** Every Deposit/Withdraw for `owner` on `vault` between fromBlock and the chain head, via chunked eth_getLogs
+ *  (owner-filtered topics, so results stay tiny). Tries each RPC in turn; returns null if none can cover the range.
+ *  Works in the browser and on the server. */
+export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number }): Promise<{ flows: Flow[]; head: number } | null> {
+  if (!ADDR.test(o.vault) || !ADDR.test(o.owner)) return null;
+  const f: FetchLike = o.fetch ?? ((u, i) => fetch(u, i));
+  const T = topicFor(o.owner);
+  for (const rpc of o.rpcs ?? EARN_LOG_RPCS) {
+    try {
+      const call = async (method: string, params: unknown[]) => {
+        const r = await f(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(o.timeoutMs ?? 8000) });
+        if (!r.ok) throw new Error("http");
+        const j = (await r.json()) as { result?: unknown; error?: unknown };
+        if (j.error || j.result === undefined) throw new Error("rpc");
+        return j.result;
+      };
+      const head = Number(BigInt(String(await call("eth_blockNumber", []))));
+      if (!Number.isFinite(head) || head < o.fromBlock) return { flows: [], head };
+      const ranges: Array<[number, number]> = [];
+      for (let b = o.fromBlock; b <= head; b += rpc.span) ranges.push([b, Math.min(head, b + rpc.span - 1)]);
+      if (ranges.length > 400) continue; // too many calls for this RPC's span
+      const logs: RpcLog[] = [];
+      const hex = (n: number) => "0x" + n.toString(16);
+      const P = o.parallel ?? 8;
+      for (let i = 0; i < ranges.length; i += P) {
+        const part = await Promise.all(ranges.slice(i, i + P).flatMap(([a, b]) => [
+          call("eth_getLogs", [{ address: o.vault, fromBlock: hex(a), toBlock: hex(b), topics: [DEPOSIT_TOPIC, null, T] }]),
+          call("eth_getLogs", [{ address: o.vault, fromBlock: hex(a), toBlock: hex(b), topics: [WITHDRAW_TOPIC, null, null, T] }]),
+        ]));
+        for (const p of part) { if (!Array.isArray(p)) throw new Error("bad"); logs.push(...(p as RpcLog[])); }
+      }
+      const flows = flowsFromRpcLogs(logs, o.owner);
+      if (flows) return { flows, head };
+    } catch { /* next RPC */ }
+  }
+  return null;
+}

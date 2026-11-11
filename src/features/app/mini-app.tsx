@@ -19,6 +19,7 @@ import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
 import { isDue } from "@/features/app/lib/schedule-local";
 import { usePayLink, useCastTip } from "@/features/app/components/request-links";
+import { HandoffBanner } from "@/features/app/components/handoff-banner";
 
 const AddAppPrompt = dynamic(() => import("@/features/app/components/add-app-prompt").then((m) => m.AddAppPrompt), { ssr: false });
 const ConnectModal = dynamic(() => import("@/features/app/components/connect-modal").then((m) => m.ConnectModal), { ssr: false });
@@ -75,6 +76,7 @@ export function MiniApp() {
       <div className="relative z-10">
         <Header onConnect={connect} onAccount={() => setAccountOpen(true)} wide={wide} />
         <main id="main" className={cn("mx-auto w-full px-3 pb-28 pt-3", wide ? "max-w-[424px] lg:max-w-6xl lg:px-6" : "max-w-[424px]")}>
+          {!w.isDemo && !w.isWatch && <HandoffBanner account={w.account} />}
           {!w.account && !w.isWatch ? (
             <Landing onConnect={connect} signIn={Boolean(privy)} />
           ) : screen.name === "send" ? (
