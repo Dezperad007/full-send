@@ -1,1 +1,5 @@
-{}
+{
+  "header": "eyJmaWQiOjkwMTgyMywidHlwZSI6ImN1c3RvZHkiLCJrZXkiOiIweEE3YTUyMzg5MzYxQzU5MTUwOTQ1NUU5NzQ3NDdFODFhMDlhQ2Y3NzcifQ",
+  "payload": "eyJkb21haW4iOiJmdWxsLXNlbmQudGVjaCJ9",
+  "signature": "4lSGn1CYNokoUHuAP4s5UjhYP3/zAlGv++N8xmn8uQxsfWy8wISF803CxzfBEgtY0IdJ+GtpwuxfPSgmbRmHERs="
+}

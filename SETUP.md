@@ -119,7 +119,7 @@ Hosts live in `src/config/domains.ts`:
 
 `/.well-known/farcaster.json` is **per host**. Each host serves its own `homeUrl`, images and the `accountAssociation` signed for that exact domain (`src/config/farcaster-associations.ts`). A host without a signature serves the manifest unsigned rather than borrowing another domain's signature. Farcaster embeds (`fc:miniapp` and cast embeds) launch on `NEXT_PUBLIC_MINIAPP_HOST`, which is computed at build time: full-send.tech once it's signed, otherwise full-send.vercel.app. `baseBuilder` is appended only when `BASE_BUILDER_ADDRESS` is set.
 
-**Signing full-send.tech (FID 901823):**
+**full-send.tech is signed (v3.30).** To re-sign it, or to sign another domain (FID 901823):
 1. Open https://farcaster.xyz/~/developers/mini-apps/manifest (Warpcast → Settings → Developer → Domains), enter `full-send.tech`, and sign with the FID 901823 account.
 2. Paste the resulting `{"header","payload","signature"}` JSON into `src/config/account-association.full-send.tech.json`, or set Vercel env `FARCASTER_ASSOCIATION_FULL_SEND_TECH` to it.
 3. Redeploy. Embeds switch to full-send.tech automatically. Check it with `bash scripts/verify-live.sh https://full-send.tech`, which should show `signed for full-send.tech OK`.

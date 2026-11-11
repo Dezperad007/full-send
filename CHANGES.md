@@ -2,6 +2,14 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.30 — full-send.tech is a signed Farcaster mini app
+- Added the accountAssociation for **full-send.tech** (`src/config/account-association.full-send.tech.json`). I verified it before adding it:
+  - The header is `{fid: 901823, type: "custody", key: 0xA7a5…f777}` and the payload is `{domain: "full-send.tech"}`.
+  - The EIP-191 signature over `header.payload` recovers to 0xA7a5…f777, which is the current onchain `custodyOf(901823)` in the Optimism IdRegistry.
+- https://full-send.tech/.well-known/farcaster.json now serves that signature. full-send.vercel.app keeps its own manifest and signature, unchanged.
+- Farcaster cast cards, `fc:miniapp` launch actions and embed images now use full-send.tech, through the automatic `NEXT_PUBLIC_MINIAPP_HOST` switch from v3.29.
+- Tests added to tests/v329-domain.test.ts check the decoded fields and signature recovery.
+
 ## v3.29 — full-send.tech
 - **Canonical home is now `https://full-send.tech`.** Hosts are defined in one place, `src/config/domains.ts`: canonical, www and the legacy `full-send.vercel.app`. `NEXT_PUBLIC_BASE_URL` still overrides the canonical host, and Vercel's auto `*.vercel.app` production URL is no longer used as a fallback. Share links, referral and payment-request URLs, OG/Twitter images, `metadataBase`, `<link rel=canonical>`, and the new `robots.txt` and `sitemap.xml` all use the canonical home. The share sheet now links to the canonical home rather than whichever deploy URL it was opened on.
 - **www → apex:** `www.full-send.tech/*` gets a 308 to `https://full-send.tech/*` (next.config `redirects()`). `full-send.vercel.app` is never redirected; old links, the cron target and the mini app keep working there.

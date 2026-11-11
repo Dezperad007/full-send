@@ -6,6 +6,7 @@ import { manifestFor } from "@/lib/server/farcaster-manifest";
 import { castUrl } from "@/features/app/lib/share-url";
 import { publicConfig } from "@/config/public-config";
 import legacy from "@/config/account-association.json";
+import tech from "@/config/account-association.full-send.tech.json";
 
 const src = (p: string) => readFileSync(p, "utf8");
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -42,27 +43,44 @@ describe("v3.29 per-host Farcaster manifest", () => {
     expect(m.miniapp.iconUrl.startsWith("https://full-send.vercel.app/")).toBe(true);
     expect(m.miniapp.splashImageUrl.startsWith("https://full-send.vercel.app/")).toBe(true);
   });
-  it("full-send.tech never borrows another domain's signature", () => {
+  it("full-send.tech serves its own signature (v3.30), never vercel.app's", () => {
     const m = manifestFor("full-send.tech", {});
-    expect(m).not.toHaveProperty("accountAssociation");
+    expect(m.accountAssociation).toEqual(tech);
+    expect(associationDomain(m.accountAssociation)).toBe("full-send.tech");
     expect(m.miniapp.homeUrl).toBe("https://full-send.tech");
     expect(manifestFor("www.full-send.tech", {}).miniapp.homeUrl).toBe("https://full-send.tech");
+    expect(manifestFor("full-send.vercel.app", {}).accountAssociation).toEqual(legacy);
   });
-  it("a signature for full-send.tech (env) is served on full-send.tech only and flips embeds to it", () => {
+  it("embeds launch on full-send.tech now that it's signed", () => {
+    expect(miniappHost("full-send.tech", {})).toBe("full-send.tech");
+  });
+  it("an env association overrides the file only for its own signed domain", () => {
     const env = { FARCASTER_ASSOCIATION_FULL_SEND_TECH: JSON.stringify({ accountAssociation: fakeTech }) };
     expect(associationFor("full-send.tech", env)).toEqual(fakeTech);
-    expect(manifestFor("full-send.tech", env).accountAssociation).toEqual(fakeTech);
     expect(manifestFor("full-send.vercel.app", env).accountAssociation).toEqual(legacy);
-    expect(miniappHost("full-send.tech", env)).toBe("full-send.tech");
-    expect(miniappHost("full-send.tech", {})).toBe("full-send.vercel.app");
   });
   it("a mislabelled signature is filed under its real domain", () => {
     const env = { FARCASTER_ASSOCIATION_FULL_SEND_TECH: JSON.stringify(legacy) };
-    expect(Object.keys(associations(env))).toEqual(["full-send.vercel.app"]);
-    expect(associationFor("full-send.tech", { FARCASTER_ASSOCIATION_FULL_SEND_TECH: "not json" })).toBeNull();
+    expect(Object.keys(associations(env)).sort()).toEqual(["full-send.tech", "full-send.vercel.app"]);
+    expect(associations(env)["full-send.tech"]).toEqual(tech);
+    expect(associationFor("full-send.tech", { FARCASTER_ASSOCIATION_FULL_SEND_TECH: "not json" })).toEqual(tech);
   });
   it("previews describe the canonical host", () => {
     expect(manifestFor("send-it-v2-x.vercel.app", {}).miniapp.homeUrl).toBe(publicConfig.homeUrl);
+  });
+});
+
+describe("v3.30 full-send.tech signature", () => {
+  it("is FID 901823's custody key signing full-send.tech", () => {
+    const h = JSON.parse(Buffer.from(tech.header, "base64url").toString());
+    expect(h).toEqual({ fid: 901823, type: "custody", key: "0xA7a52389361C591509455E974747E81a09aCf777" });
+    expect(JSON.parse(Buffer.from(tech.payload, "base64url").toString())).toEqual({ domain: "full-send.tech" });
+    expect(Buffer.from(tech.signature, "base64")).toHaveLength(65);
+  });
+  it("recovers to the custody address (EIP-191 over header.payload)", async () => {
+    const { recoverMessageAddress, toHex } = await import("viem");
+    const rec = await recoverMessageAddress({ message: `${tech.header}.${tech.payload}`, signature: toHex(Buffer.from(tech.signature, "base64")) });
+    expect(rec).toBe("0xA7a52389361C591509455E974747E81a09aCf777");
   });
 });
 
