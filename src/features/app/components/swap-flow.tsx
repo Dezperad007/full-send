@@ -192,7 +192,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
             </>
           ) : (
           <>
-          <TokenPicker chain={listChain} value={{ symbol: toSymbol, address: toToken?.address }}
+          <TokenPicker chain={listChain} value={{ symbol: toSymbol, address: toToken?.address }} selected={toToken} onClear={() => { setToToken(null); setToSymbol("USDC"); }}
             onPick={(t) => { setToSymbol(t.symbol.toUpperCase()); setToToken(t); if (dest !== "same" || t.chain !== listChain) setDest(t.chain); }} />
           <p className="flex items-center gap-1.5 text-[11px] text-[var(--si-muted)]">You get
             <TokenLogo src={toToken?.logoURI ?? null} symbol={toSymbol} chain={toToken?.chain ?? listChain} address={toToken?.address} size={16} badge={false} />

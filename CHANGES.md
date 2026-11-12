@@ -2,6 +2,14 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.37 — a token you pick from search now stays picked
+**Bug:** in Swap → Crypto, tapping a search result (e.g. an unverified token like bushidotoadz7) cleared the search box and closed the list, and since a searched token isn't one of the popular chips, nothing in the picker showed it as chosen. It looked like the pick had vanished (the only trace was a small "You get" line further down).
+- **Selected-token chip.** The pick now shows as a highlighted chip above the search bar: logo, symbol, name, short contract address, chain and "Selected", with a ✕ to clear it (back to USDC). The result list collapses and the phone keyboard closes so you see the chip.
+- **Warnings stay, nothing blocks.** Unverified, low-liquidity, look-alike or no-price tokens keep an amber note under the chip. You can still pick and quote them.
+- **Same from Trade.** Opening a searched token from the Trade tab lands in Swap with the same chip and warning.
+- Checked the other pickers by tap on a phone-sized screen: "Search every chain", stock tokens (selection and notices persist) and Trade search.
+- tests/v337-picker.test.ts, scripts/e2e/e2e-picker.mjs (touch events, mobile viewport; the quote request is checked to be for the picked token)
+
 ## v3.36 — scheduled sends verified end to end, and made honest about what's switched on
 Verified live (real Supabase, real pg_cron, throwaway wallets, a browser with an injected test wallet; nothing was ever signed or sent except the sign-in message). Report: **docs/verify-v336.md**.
 - **Scheduled sends:** create one-time and weekly (Fri 9:00 America/New_York), pause, resume, skip (+7 days), edit, cancel, and "another wallet can't see or touch yours" all pass against the live API. The Supabase cron (every 5 min) flagged a due one-time send 31 s after its time, and marking it done after a confirmed payment finished it with no further reminders.

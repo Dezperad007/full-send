@@ -87,7 +87,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
   };
   const openHit = (h: TokenHit) => {
     if (h.chain === "solana") return open({ amounts: sourceFor(null), toMint: { mint: h.address, symbol: h.symbol }, toSymbol: "USDC" });
-    open({ amounts: sourceFor(h.chain, h.address), toToken: { chain: h.chain, address: h.address as `0x${string}`, symbol: h.symbol, decimals: h.decimals, logoURI: h.logoURI, priceUSD: h.priceUSD ?? undefined } });
+    open({ amounts: sourceFor(h.chain, h.address), toToken: { chain: h.chain, address: h.address as `0x${string}`, symbol: h.symbol, decimals: h.decimals, logoURI: h.logoURI, priceUSD: h.priceUSD ?? undefined, name: h.name, liquidityUsd: h.liquidityUsd, verified: h.verified, flags: h.flags } });
   };
   const openStock = (s: StockToken) => {
     const dep = s.deployments.find((d) => d.chain === chain) ?? s.deployments.find((d) => d.chain !== "solana") ?? s.deployments[0];

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { listTargets } from "@/features/app/lib/plan";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
@@ -9,18 +9,51 @@ import { isEvmAddress } from "@/features/app/lib/market";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
 import { ChainBadge, Spinner, TokenLogo } from "@/features/app/components/ui";
 
-export type PickedToken = { chain: ChainKey; address: `0x${string}`; symbol: string; decimals: number; logoURI: string | null; priceUSD?: number };
+export type PickedToken = { chain: ChainKey; address: `0x${string}`; symbol: string; decimals: number; logoURI: string | null; priceUSD?: number;
+  /** from a search hit: shown on the selected-token chip so the warning stays visible after you pick it */
+  name?: string; liquidityUsd?: number | null; verified?: boolean; flags?: TokenHit["flags"] };
+
+/** Risk line for a picked token (never blocks the pick; only makes sure you see it). */
+export function pickWarning(t: Pick<PickedToken, "flags" | "priceUSD" | "liquidityUsd">): string | null {
+  const f = t.flags ?? [];
+  if (f.includes("look-alike")) return "Look-alike name: this may be copying a real token. Check the contract address.";
+  if (f.includes("unverified") || f.includes("low-liquidity")) return `${f.includes("unverified") ? "Unverified token" : "Low-liquidity token"}: anyone can create a token with any name. Check the contract address, and expect a worse price on small pools.`;
+  if (!t.priceUSD) return "No price found for this token, so it may have no real market.";
+  return null;
+}
 
 /** Swap target picker: popular coins with logos, plus search across EVERY token by name, symbol or contract address. */
-export function TokenPicker({ chain, value, onPick }: { chain: ChainKey; value: { symbol: string; address?: string | null }; onPick: (t: PickedToken) => void }) {
+export function TokenPicker({ chain, value, onPick, selected, onClear }: { chain: ChainKey; value: { symbol: string; address?: string | null }; onPick: (t: PickedToken) => void; selected?: PickedToken | null; onClear?: () => void }) {
   const [q, setQ] = useState("");
   const [everywhere, setEverywhere] = useState(false);
   const popular = useQuery({ queryKey: ["targets", chain], queryFn: () => listTargets(CHAINS[chain].id), staleTime: 3600_000 });
   const search = useTokenSearch(q, everywhere || isEvmAddress(q) ? null : chain);
   const hits = (search.data ?? []).filter((h): h is TokenHit & { chain: ChainKey } => h.chain !== "solana");
   const on = (sym: string, addr?: string | null) => value.address ? value.address.toLowerCase() === addr?.toLowerCase() : value.symbol.toUpperCase() === sym.toUpperCase();
+  // A token picked from search isn't in the popular chips, so without this the pick would seem to vanish when the list closes.
+  const chipOnly = !!selected && !(popular.data ?? []).some((t) => t.address.toLowerCase() === selected.address.toLowerCase());
+  const warn = selected ? pickWarning(selected) : null;
+  const pick = (h: TokenHit & { chain: ChainKey }) => {
+    onPick({ ...h, address: h.address as `0x${string}`, priceUSD: h.priceUSD ?? undefined, name: h.name, liquidityUsd: h.liquidityUsd, verified: h.verified, flags: h.flags });
+    setQ("");
+    (document.activeElement as HTMLElement | null)?.blur?.(); // close the phone keyboard so the chosen token is in view
+  };
   return (
     <div className="space-y-2">
+      {chipOnly && selected && (
+        <div data-testid="picked-token" className="space-y-1.5" aria-live="polite">
+          <div className="si-holo flex items-center gap-2.5 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line-strong)] px-2.5 py-2">
+            <TokenLogo src={selected.logoURI} symbol={selected.symbol} chain={selected.chain} address={selected.address} size={26} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-bold">{selected.symbol} {selected.name && selected.name !== selected.symbol && <span className="font-normal text-[var(--si-muted)]">{selected.name}</span>}</span>
+              <span className="si-num block text-[10px] text-[var(--si-dim)]">{shortAddr(selected.address, 5)} · Selected</span>
+            </span>
+            <ChainBadge chain={selected.chain} />
+            {onClear && <button type="button" onClick={onClear} aria-label={`Clear ${selected.symbol}`} className="si-focus -mr-1 grid size-7 place-items-center text-[var(--si-muted)]"><X className="size-4" aria-hidden /></button>}
+          </div>
+          {warn && <p role="note" className="text-[10px] text-[var(--si-amber)]">⚠ {warn}</p>}
+        </div>
+      )}
       <label className="flex items-center gap-2 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(4,10,24,.45)] px-2.5 py-2 focus-within:border-[var(--si-line-strong)]">
         <Search className="size-3.5 text-[var(--si-dim)]" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search any coin, or paste a contract address" aria-label="Search tokens" type="search" inputMode="search" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" enterKeyHint="search"
@@ -35,7 +68,7 @@ export function TokenPicker({ chain, value, onPick }: { chain: ChainKey; value: 
           <ul className="max-h-72 divide-y divide-[var(--si-line)] overflow-y-auto rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line)]" role="listbox" aria-label="Search results">
             {hits.map((h) => (
               <li key={`${h.chain}:${h.address}`}>
-                <button role="option" aria-selected={on(h.symbol, h.address)} onClick={() => { onPick({ ...h, address: h.address as `0x${string}`, priceUSD: h.priceUSD ?? undefined }); setQ(""); }}
+                <button type="button" role="option" aria-selected={on(h.symbol, h.address)} onClick={() => pick(h)}
                   className={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left hover:bg-white/5 ${on(h.symbol, h.address) ? "si-holo" : ""}`}>
                   <TokenLogo src={h.logoURI} symbol={h.symbol} chain={h.chain} address={h.address} size={26} />
                   <span className="min-w-0 flex-1">
