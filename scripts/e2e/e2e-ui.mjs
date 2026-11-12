@@ -77,8 +77,8 @@ await a.p.reload({ waitUntil: "networkidle2" }); await sleep(7000); await dismis
 t = await txt(a.p); await shot(a, "3-after-seed");
 chk("A: due card on the home screen", /due|overdue|missed|review/i.test(t) && /Open Plans|Review/i.test(t), (t.match(/[^\n]*(due|missed)[^\n]*/i) ?? [""])[0].slice(0, 80));
 // ───────── Device B (other domain, fresh storage)
-const b = await device("B", B);
 const sb = signed.length;
+const b = await device("B", B);
 await dismiss(b.p); t = await txt(b.p);
 await sleep(8000); await dismiss(b.p); t = await txt(b.p);
 chk("B (fresh browser, " + new URL(B).host + "): syncs by itself with one automatic signature, no card", signed.length === sb + 1 && !/Turn on sync/i.test(t));
