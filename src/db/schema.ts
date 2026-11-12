@@ -1,4 +1,4 @@
-import { pgTable, text , bigint, index, integer, jsonb, primaryKey, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text , bigint, boolean, index, integer, jsonb, primaryKey, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Key-Value Store Table
@@ -108,3 +108,16 @@ export const handoff = pgTable("si_handoff", {
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/** v3.35 per-wallet app data (history, scheduled sends, contacts, crews). Source of truth; devices only cache it.
+ *  RLS: fullsend_app can only touch rows where owner = current_setting('app.wallet') (set per transaction by the server after it verifies the wallet session). */
+export const walletData = pgTable("si_wallet_data", {
+  owner: text("owner").notNull(),
+  kind: text("kind").notNull(),
+  id: text("id").notNull(),
+  data: jsonb("data"),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  syncedAt: bigint("synced_at", { mode: "number" }).notNull(),
+  deleted: boolean("deleted").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.owner, t.kind, t.id] }), index("si_wallet_data_owner_synced").on(t.owner, t.syncedAt)]);

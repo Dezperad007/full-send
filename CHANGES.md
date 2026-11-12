@@ -2,6 +2,17 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.35 — history, scheduled sends, contacts and crews live in your account, not on the device
+**Why v3.33's move didn't reach you:** it needed you to open the *old* address, tap "Move", sign, then open the new address and tap "Import" — and the Farcaster app now opens full-send.tech, so the old address (where your data was saved) was never shown. Nothing had been uploaded (the bridge table has had 0 rows) and nothing had been deleted.
+- **Supabase is the source of truth.** New table `si_wallet_data` (RLS forced, one row per wallet + kind + id, tombstones for deletes). History, scheduled sends/reminders, contacts and crews sync through `/api/sync`; this device only keeps a cache. The server takes the wallet only from your signed session, never from the request.
+- **One signature, then it just works.** Sign in once with your wallet (not a transaction, no gas): a 14-day session is kept on the device, and on every visit — any domain, browser, phone, or Farcaster/Coinbase Wallet webview — it pulls what your account has and backs up what the device has that the account doesn't. Opening full-send.vercel.app once on the old device or app and tapping **Turn on sync** uploads everything that was stranded there.
+- **Edits, cancels and deletes follow you.** Last write wins, deletes propagate to every device, and an edit made while a sync is running is never overwritten.
+- **Due and missed sends can't hide.** A due scheduled send now shows on the home screen, not only in Plans. A one-time send whose time passed without being sent shows as **Missed** with Review & pay now / Dismiss. Nothing is ever sent automatically.
+- **Onchain activity** under History: ERC-20 transfers in and out of your wallet read straight from the chain (Base via free RPC logs for common tokens; other chains via Routescan), minus the transactions already in your history.
+- **Security:** the "is something waiting?" lookup on `/api/handoff` now needs your session (the last audit's minor leak is closed); the v3.33 importer stays as a fallback. RLS policy `fullsend_app_owner` only exposes rows where `owner = app.wallet`, which the server sets per transaction; anon/authenticated have no privileges; no security-definer functions or views. Negative tests: another wallet can't read, overwrite, delete or plant records.
+- Not synced on purpose: the Earn receipt ledger (Earned is now computed from the chain), preferences, and session tokens.
+- tests/v335-sync.test.ts
+
 ## v3.34 — security and functional audit
 - The full report, with each finding's severity, is in **docs/audit-v334.md**. It found 0 Critical issues. The 2 High findings (Earned, stranded device data) were fixed in v3.33.
 - **Crypto swaps now have a price-impact hold.** When price impact plus fees would take more than 5% of what you put in, you get an "I understand — continue" screen before review. Stock-token swaps already had this.

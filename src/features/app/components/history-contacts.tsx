@@ -5,28 +5,79 @@ import { Check, Download, Pencil, Repeat, Users, X } from "lucide-react";
 
 import { useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useAccount } from "wagmi";
+import type { ActivityItem } from "@/features/app/lib/activity";
 import { isAddress } from "viem";
 import { CHAINS, txUrl } from "@/features/app/lib/chains";
-import { fmtUsd, shortAddr, uid } from "@/features/app/lib/format";
+import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app/lib/format";
 import type { Address, HistoryEntry, ResolvedRecipient, TokenAsset } from "@/features/app/lib/types";
 import { chainStatuses, historyToCsv } from "@/features/app/lib/history-export";
 import { crewError, crewToLines, type Crew } from "@/features/app/lib/crews";
-import { addressBookAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
+import { addressBookAtom, crewsAtom, historyAtom, screenAtom, syncStateAtom } from "@/features/app/state/atoms";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
+
+type ActivityRes = { items: ActivityItem[]; sources: Record<string, boolean> };
+
+/** What the chain says this wallet sent and received (public data), minus the transactions already shown above. */
+function OnchainActivity({ history }: { history: HistoryEntry[] }) {
+  const { address } = useAccount();
+  const book = useAtomValue(addressBookAtom);
+  const q = useQuery({
+    queryKey: ["activity", address?.toLowerCase()],
+    enabled: !!address,
+    staleTime: 120_000,
+    queryFn: async () => {
+      const r = await fetch(`/api/activity?address=${address}`, { cache: "no-store" });
+      if (!r.ok) throw new Error("Onchain activity unavailable");
+      return (await r.json()) as ActivityRes;
+    },
+  });
+  if (!address) return null;
+  const seen = new Set(history.flatMap((h) => h.lines.map((l) => (l.hash ?? "").toLowerCase())));
+  const items = (q.data?.items ?? []).filter((x) => !seen.has(x.hash.toLowerCase())).slice(0, 40);
+  const name = (a: string) => book.find((b) => b.address.toLowerCase() === a.toLowerCase())?.label ?? shortAddr(a as Address);
+  const chain = (id: number) => Object.values(CHAINS).find((c) => c.id === id);
+  return (
+    <Panel title={`Onchain activity${items.length ? ` · ${items.length}` : ""}`}>
+      {q.isLoading ? <p className="p-3 text-xs text-[var(--si-dim)]">Reading the chain…</p>
+        : q.error ? <p className="p-3 text-xs text-[var(--si-amber)]">Couldn&apos;t read onchain activity right now.</p>
+        : items.length === 0 ? <p className="p-3 text-xs text-[var(--si-dim)]">No other token transfers found for this wallet in the last 60 days{q.data && !q.data.sources.base ? " (Base lookup is unavailable right now)" : ""}.</p>
+        : (
+          <ul className="divide-y divide-[var(--si-line)] text-xs">
+            {items.map((x) => {
+              const c = chain(x.chainId);
+              return (
+                <li key={`${x.hash}-${x.token}-${x.dir}-${x.amount}`} className="flex items-center gap-2 p-3">
+                  <span className={x.dir === "in" ? "text-[var(--si-ok)]" : "text-[var(--si-accent)]"} aria-label={x.dir === "in" ? "Received" : "Sent"}>{x.dir === "in" ? "↓" : "↑"}</span>
+                  <span className="min-w-0 flex-1 truncate"><b className="si-num">{fmtAmount(Number(fromBaseUnits(BigInt(x.amount), x.decimals)))} {x.symbol}</b> {x.dir === "in" ? "from" : "to"} {name(x.counterparty)}</span>
+                  <span className="text-[10px] text-[var(--si-dim)]">{x.ts ? new Date(x.ts).toLocaleDateString() : ""} {c?.short ?? ""}</span>
+                  {c && <a className="text-[var(--si-cyan)] underline" href={txUrl(c.key, x.hash as `0x${string}`)} target="_blank" rel="noreferrer">tx</a>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </Panel>
+  );
+}
 
 export function HistoryPanel() {
   const ask = useConfirm();
   const [history, setHistory] = useAtom(historyAtom);
+  const sync = useAtomValue(syncStateAtom);
   return (
-    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(history)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear local history?", body: "Removes the send history saved in this browser. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
+    <div className="space-y-4">
+    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(history)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
       {history.length === 0 ? (
-        <Empty title="No launches yet" body="Your sends and swaps show up here (stored on this device)." />
+        <Empty title="No launches yet" body={sync.state === "needs-signin" ? "Your sends and swaps show up here. Turn on sync (banner at the top) to load the history saved to your account on other devices." : "Your sends and swaps show up here, saved to your account so they follow you to any device."} />
       ) : (
         <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{history.map((h) => <HistoryRow key={h.id} h={h} />)}</ol>
       )}
     </Panel>
+    <OnchainActivity history={history} />
+    </div>
   );
 }
 

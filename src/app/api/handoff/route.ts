@@ -6,7 +6,6 @@ import { getHandoffStore } from "@/lib/server/handoff-store";
 import { sessionAddress } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
-const ADDR = /^0x[0-9a-fA-F]{40}$/;
 const noStore = { "cache-control": "no-store" };
 
 /** One-time move of this wallet's device data between our domains. Upload, download and delete all need the wallet's session. */
@@ -15,14 +14,10 @@ export async function GET(req: Request) {
   if (blocked) return blocked;
   const store = await getHandoffStore();
   const sp = new URL(req.url).searchParams;
-  // Public yes/no only (no contents), so the new site knows to offer the import.
-  if (sp.has("pending")) {
-    const a = sp.get("address") ?? "";
-    if (!ADDR.test(a)) return NextResponse.json({ error: "bad address" }, { status: 400 });
-    return NextResponse.json({ pending: !!(await store.get(a.toLowerCase())) }, { headers: noStore });
-  }
   const owner = sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
+  // v3.35: the yes/no "is something waiting?" lookup now needs the wallet's own session (it used to be public).
+  if (sp.has("pending")) return NextResponse.json({ pending: !!(await store.get(owner)) }, { headers: noStore });
   const h = await store.get(owner);
   return h ? NextResponse.json({ handoff: h }, { headers: noStore }) : NextResponse.json({ error: "Nothing to import" }, { status: 404, headers: noStore });
 }

@@ -16,11 +16,11 @@ describe("v3.34 audit fixes", () => {
     const r = await scanEarnFlows({ vault: "0xca81f84bcb764b41f97e336061c36fd7e1d91f70", owner: "0x659393e9bfc4c1bf723573604dae1a744073c700", fromBlock: 1, fetch: f, rpcs: [{ url: "https://one", span: 1000 }], retryMs: 1 });
     expect(r).toEqual({ flows: [], head: 100 });
   });
-  it("the wallet sign-in text matches on client and server and names both uses", () => {
+  it("the wallet sign-in text matches on client and server and names the sync use", () => {
     const m = sessionMessage({ domain: "full-send.tech", address: "0x1", chainId: 8453, nonce: "n" });
-    expect(m).toMatch(/manage scheduled sends and move your saved data/);
+    expect(m).toMatch(/sync your history, scheduled sends and contacts across your devices/);
     expect(m).toMatch(/NOT a transaction/);
-    expect(src("src/features/app/lib/schedule-api.ts")).toContain("Purpose: sign in to manage scheduled sends and move your saved data. This is NOT a transaction and costs no gas.");
+    expect(src("src/features/app/lib/schedule-api.ts")).toContain("Purpose: sign in to sync your history, scheduled sends and contacts across your devices. This is NOT a transaction and costs no gas.");
   });
   it("every state-changing API route is guarded or authenticated", () => {
     const routes: Record<string, RegExp> = {

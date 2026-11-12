@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { cn } from "@/lib/cn";
-import { demoModeAtom, environmentAtom, guideSeenAtom, onboardingOpenAtom, privyAuthAtom, privyBootAtom, screenAtom, schedulesAtom, selectionAtom, solanaReadyAtom, tabAtom } from "@/features/app/state/atoms";
+import { demoModeAtom, environmentAtom, guideSeenAtom, onboardingOpenAtom, privyAuthAtom, privyBootAtom, screenAtom, selectionAtom, solanaReadyAtom, tabAtom } from "@/features/app/state/atoms";
 import { useWalletAssets, type WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { Header } from "@/features/app/components/header";
 import { AssetList, PortfolioSummary, ScanErrors } from "@/features/app/components/portfolio";
@@ -17,9 +17,9 @@ import { BootSequence } from "@/features/app/components/hud";
 import { fmtUsd } from "@/features/app/lib/format";
 import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
-import { isDue } from "@/features/app/lib/schedule-local";
 import { usePayLink, useCastTip } from "@/features/app/components/request-links";
-import { HandoffBanner } from "@/features/app/components/handoff-banner";
+import { DueBanner, useAttentionCount } from "@/features/app/components/due-banner";
+import { SyncManager } from "@/features/app/components/sync-manager";
 
 const AddAppPrompt = dynamic(() => import("@/features/app/components/add-app-prompt").then((m) => m.AddAppPrompt), { ssr: false });
 const ConnectModal = dynamic(() => import("@/features/app/components/connect-modal").then((m) => m.ConnectModal), { ssr: false });
@@ -76,7 +76,7 @@ export function MiniApp() {
       <div className="relative z-10">
         <Header onConnect={connect} onAccount={() => setAccountOpen(true)} wide={wide} />
         <main id="main" className={cn("mx-auto w-full px-3 pb-28 pt-3", wide ? "max-w-[424px] lg:max-w-6xl lg:px-6" : "max-w-[424px]")}>
-          {!w.isDemo && !w.isWatch && <HandoffBanner account={w.account} />}
+          {!w.isDemo && !w.isWatch && <SyncManager account={w.account} />}
           {!w.account && !w.isWatch ? (
             <Landing onConnect={connect} signIn={Boolean(privy)} />
           ) : screen.name === "send" ? (
@@ -110,7 +110,7 @@ function Focus({ children, wide, k }: { children: React.ReactNode; wide: boolean
 function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
   const ws = useSpendable(w);
   const [tab, setTab] = useAtom(tabAtom);
-  const due = useAtomValue(schedulesAtom).filter((s) => isDue(s, Date.now())).length;
+  const due = useAttentionCount(w.account).total;
   const solanaReady = useAtomValue(solanaReadyAtom);
   const env = useAtomValue(environmentAtom);
   return (
@@ -118,6 +118,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
       {solanaReady ? <PrivySolanaSigner /> : env.isMiniApp && !w.isDemo ? <FarcasterSolanaSigner /> : null}
       <DeepLinks />
       <div className="min-w-0 space-y-4">
+        {!w.isDemo && <DueBanner account={w.account} />}
         <FirstRunGuide w={w} />
         {!env.isMiniApp && <InstallPrompt />}
         <PortfolioSummary w={w} />

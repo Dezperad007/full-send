@@ -109,7 +109,7 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
           batched: result.batched,
           demo: opts.isDemo || undefined,
         };
-        setHistory((h) => [entry, ...h].slice(0, 100));
+        setHistory((h) => [entry, ...h].slice(0, 500));
       }
       setOk(result.ok);
       setPhase("done");

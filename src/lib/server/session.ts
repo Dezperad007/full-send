@@ -6,10 +6,12 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  *   1. GET  /api/auth/nonce   → HMAC-signed, 5-minute nonce
  *   2. user signs `sessionMessage(...)` in their wallet (no tx, no gas)
  *   3. POST /api/auth/session → verifies the signature (EOA, ERC-1271, ERC-6492)
- *      and returns a 24h HMAC bearer token bound to the address.
+ *      and returns a 14-day HMAC bearer token bound to the address
+ *      (v3.35: the browser keeps it in localStorage so history/schedules sync without re-signing every day;
+ *      it only opens that wallet's own synced app data and schedule reminders, never funds).
  */
 
-export const SESSION_TTL = 24 * 3600;
+export const SESSION_TTL = 14 * 24 * 3600;
 const NONCE_TTL = 5 * 60;
 
 function mac(secret: string, data: string) {
@@ -38,7 +40,7 @@ export function sessionMessage(p: { domain: string; address: string; chainId: nu
   return [
     `${p.domain} wants you to sign in to Full Send with your wallet.`,
     `Address: ${p.address}`,
-    `Purpose: sign in to manage scheduled sends and move your saved data. This is NOT a transaction and costs no gas.`,
+    `Purpose: sign in to sync your history, scheduled sends and contacts across your devices. This is NOT a transaction and costs no gas.`,
     `Chain ID: ${p.chainId}`,
     `Nonce: ${p.nonce}`,
   ].join("\n");

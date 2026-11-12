@@ -117,7 +117,8 @@ describe("sessions + cron auth", () => {
   it("session tokens bind the address and expire", () => {
     const t = issueSession(SECRET, BOB, 0);
     expect(readSession(SECRET, t, 1000)).toBe(BOB);
-    expect(readSession(SECRET, t, 2 * 86400_000)).toBeNull();
+    expect(readSession(SECRET, t, 13 * 86400_000)).toBe(BOB); // v3.35: 14-day session
+    expect(readSession(SECRET, t, 15 * 86400_000)).toBeNull();
     expect(readSession(SECRET, t.replace("0x2222", "0x3333"), 1000)).toBeNull();
     expect(readSession("short", t, 1000)).toBeNull();
   });

@@ -6,7 +6,7 @@ import { CalendarClock, Pause, Pencil, Play, Repeat, Share2, Trash2, Users } fro
 import dynamic from "next/dynamic";
 import type { Cadence as ShareCadence, LaunchCard } from "@/features/app/lib/launch";
 import { useMemo, useState } from "react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useMutation } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
 import { useAccount, useSendTransaction, useSignMessage, useSignTypedData, useSwitchChain } from "wagmi";
@@ -18,8 +18,10 @@ import { buildSpendPermission, describeCadence, nextRun, SPEND_PERMISSION_MANAGE
 import { PushToggle } from "@/features/app/components/push-toggle";
 import { editSchedule, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
+import { overdueSchedules } from "@/features/app/lib/wallet-sync";
+import { ownedBy } from "@/features/app/components/due-banner";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
-import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
+import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom, syncStateAtom } from "@/features/app/state/atoms";
 import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
 
 const ShareSheet = dynamic(() => import("@/features/app/components/share-sheet").then((m) => m.ShareSheet), { ssr: false });
@@ -333,8 +335,10 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
   const [editing, setEditing] = useState<string | null>(null);
   const [sharing, setSharing] = useState<LaunchCard | null>(null);
   const now = Date.now();
-  const mine = all.filter((s) => s.status !== "revoked");
+  const mine = all.filter((s) => s.status !== "revoked" && ownedBy(s, account));
   const due = mine.filter((s) => isDue(s, now));
+  const missed = overdueSchedules(mine, now).missed;
+  const sync = useAtomValue(syncStateAtom);
   const groups = useMemo(() => groupSchedules(mine), [mine]);
   const patchLocal = (ids: string[], f: (s: LocalSchedule) => LocalSchedule) => setAll((xs) => xs.map((x) => (ids.includes(x.id) ? f(x) : x)));
   const remote = (s: LocalSchedule, action: string) => (s.remoteId && account ? api(account, `/api/schedules/${s.remoteId}`, { method: "PATCH", body: JSON.stringify({ action }) }).catch(() => undefined) : Promise.resolve(undefined));
@@ -378,7 +382,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
     },
   });
 
-  if (!mine.length) return <Panel title="Scheduled"><Empty icon={<CalendarClock className="size-5" />} title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
+  if (!mine.length) return <Panel title="Scheduled">{sync.state === "needs-signin" && <p className="px-3 pt-2 text-[11px] text-[var(--si-amber)]">Turn on sync (banner at the top) to load scheduled sends saved to your account on other devices.</p>}<Empty icon={<CalendarClock className="size-5" />} title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
 
   const err = toggle.error || cancel.error;
   return (
@@ -390,6 +394,16 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
           <div className="mt-2 flex gap-2">
             <Btn size="sm" onClick={() => sendDue(due)}>Review & pay now</Btn>
             <Btn size="sm" variant="ghost" onClick={() => { due.forEach((s) => void remote(s, "skip")); patchLocal(due.map((s) => s.id), (x) => skipRun(x, Date.now())); }}>Skip this time</Btn>
+          </div>
+        </div>
+      )}
+      {missed.length > 0 && (
+        <div className="m-2 rounded-xl border border-[var(--si-amber)]/60 bg-[rgba(255,190,40,.08)] p-3 text-xs" role="status">
+          <p className="font-bold text-[var(--si-amber)]">Missed: {missed.length} scheduled payment{missed.length === 1 ? "" : "s"} never sent</p>
+          <p className="mt-0.5 text-[var(--si-dim)]">{missed.slice(0, 3).map((s) => `${fmtAmount(Number(fromBaseUnits(BigInt(s.amount), s.decimals)))} ${s.symbol} → ${s.recipient.label} (was due ${fmtRun(s.nextRunAt, s.cadence.tz ?? "UTC")})`).join("; ")}{missed.length > 3 ? "…" : ""}. Nothing was sent automatically. Review it and pay now, or dismiss it.</p>
+          <div className="mt-2 flex gap-2">
+            <Btn size="sm" onClick={() => sendDue(missed)}>Review & pay now</Btn>
+            <Btn size="sm" variant="ghost" onClick={() => { missed.forEach((s) => void remote(s, "skip")); patchLocal(missed.map((s) => s.id), (x) => ({ ...skipRun(x, Date.now()), status: x.cadence.freq === "once" ? "done" : x.status })); }}>Dismiss</Btn>
           </div>
         </div>
       )}

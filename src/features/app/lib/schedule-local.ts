@@ -29,6 +29,8 @@ export type LocalSchedule = {
   groupId?: string;
   groupLabel?: string;
   updatedAt?: number;
+  /** v3.35: the wallet this reminder belongs to (set when synced to the account). */
+  owner?: `0x${string}`;
 };
 
 export type ScheduleGroup = { key: string; label: string; legs: LocalSchedule[]; cadence: Cadence; nextRunAt: number; status: LocalSchedule["status"]; mode: LocalSchedule["mode"] };

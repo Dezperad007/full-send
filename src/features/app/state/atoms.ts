@@ -105,3 +105,7 @@ export type FundWalletFn = (address: string, asset: "USDC" | "native-currency") 
 export const fundWalletAtom = atom<FundWalletFn | null>(null);
 /** Fund sheet: card / Apple Pay (when available) + free Receive fallback. */
 export const fundSheetAtom = atom(false);
+
+/** v3.35 account sync: "off" (no wallet / demo), "needs-signin", "syncing", "synced", "error". */
+export type SyncState = { state: "off" | "needs-signin" | "syncing" | "synced" | "error"; at?: number; error?: string };
+export const syncStateAtom = atom<SyncState>({ state: "off" });
