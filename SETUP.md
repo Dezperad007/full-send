@@ -34,7 +34,7 @@ No secrets are hardcoded. `NEXT_PUBLIC_*` values are shipped to the browser — 
 | `NEXT_PUBLIC_PRIVY_APP_ID` | browser | Enables Privy onboarding (email/Google/Apple/wallet, embedded + smart wallets) | Plain connect modal |
 | `NEXT_PUBLIC_PRIVY_CLIENT_ID` | browser | Optional Privy app client id | — |
 | `NEXT_PUBLIC_PRIVY_SPONSORED_CHAIN_IDS` | browser | Chains where your Privy paymaster sponsors gas (comma ids), shown as "gasless" on review | not shown as gasless |
-| `PRIVY_APP_SECRET` | server | Reserved for server-side token verification (reported by `/api/ai/status`) | — |
+| `PRIVY_APP_SECRET` | server | **Needed for silent sync (v3.38):** lets the server list the wallets linked to a verified Privy login. Without it Privy users fall back to one wallet signature | — |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | browser | WalletConnect (plain modal + Privy list) | WC hidden |
 | `NEXT_PUBLIC_PAYMASTER_URL` | browser | **Legacy/discouraged** — exposes the paymaster URL (often keyed) to the browser. Prefer `PAYMASTER_URL` + the `/api/paymaster` proxy | user pays gas |
 | `PAYMASTER_URL` | server | ERC-7677 paymaster (Pimlico/Coinbase CDP/etc.) kept server-side; proxied by `/api/paymaster` with a method/chain allowlist | no gasless / no pay-gas-in-token |

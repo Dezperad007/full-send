@@ -2,6 +2,18 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.38 — sync is automatic: no card, no button, no extra step
+The "Turn on sync" card is gone. History, scheduled sends, contacts and crews save to your account and appear on every device and connection by themselves. Details: **docs/sync-v338.md**.
+- **Signed in with Privy (email, Google, X, passkey, a linked wallet …):** the Privy access token you already have is sent to the new `POST /api/auth/link`; the server verifies it against Privy's JWKS (ES256, issuer `privy.io`, audience = our app id, `did:privy:` subject), asks Privy which wallets belong to that user (`PRIVY_APP_SECRET`, cached 5 min), and — only if the active wallet is one of them — issues the same 14-day wallet session as before. **No signature.** Embedded, linked external and smart wallets of one Privy user all work, on any device or domain.
+- **Inside Farcaster / Base App (no Privy there):** Farcaster Quick Auth. The server verifies the token (audience = the host it was sent to) and the wallet must be verified on that FID. **No signature.**
+- **Everything else** (an external wallet in the Coinbase browser / a normal browser with no Privy or Farcaster identity, a wallet that isn't linked to your login): one wallet signature, requested automatically **once per wallet per device**. If declined, the History and Plans panels show a single line of text "Not synced on this device yet. Sync this wallet" — no card. After the 14-day session lapses it renews itself the same way.
+- Starts on login and on wallet switch; silently uploads anything that only exists on this device; one silent re-link if the server answers 401; waits for Privy / the host to finish loading (gives up after 15 s). Logged-out, demo and watch modes never start it and nothing breaks.
+- Server guarantees unchanged: `/api/sync` and RLS take the owner only from the verified session; the new route can only ever mint a session for a wallet the proof says the user owns.
+- Data is still keyed by wallet: any wallet linked to your Privy user opens its own data on any device (it does not merge different wallets' data).
+- Push toggle no longer says "sync a schedule first"; it signs in the same way.
+- tests/v338-link-auth.test.ts (10): real ES256 JWT checks (expired / wrong audience / wrong issuer / wrong key / tampered / non-Privy subject), wallet extraction, route tests incl. negatives (other user's wallet 403, forged 401, cross-user sync isolation, Quick Auth audience bound to host). scripts/e2e updated (no banner; one automatic signature; inline hint; renewal; link-route negatives).
+- New dependency: `jose`.
+
 ## v3.37 — a token you pick from search now stays picked
 **Bug:** in Swap → Crypto, tapping a search result (e.g. an unverified token like bushidotoadz7) cleared the search box and closed the list, and since a searched token isn't one of the popular chips, nothing in the picker showed it as chosen. It looked like the pick had vanished (the only trace was a small "You get" line further down).
 - **Selected-token chip.** The pick now shows as a highlighted chip above the search bar: logo, symbol, name, short contract address, chain and "Selected", with a ✕ to clear it (back to USDC). The result list collapses and the phone keyboard closes so you see the chip.

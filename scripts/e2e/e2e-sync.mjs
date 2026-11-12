@@ -47,6 +47,11 @@ await api(t1, "/api/sync", { method: "POST", body: JSON.stringify({ records: [{ 
 const delta = await api(t1, `/api/sync?since=${cur}`);
 chk("tombstone arrives in incremental pull", delta.body.records.length === 1 && delta.body.records[0].data === null, JSON.stringify(delta.body.records.map((r) => r.id)));
 chk("oversize body refused", (await api(t1, "/api/sync", { method: "POST", body: JSON.stringify({ records: [{ kind: "history", id: "x", u: 1, data: { pad: "x".repeat(950000) } }] }) })).status === 413);
+const link = (b) => api(null, "/api/auth/link", { method: "POST", body: JSON.stringify(b) });
+chk("v3.38 link: forged Privy token → 401 (no session issued)", (await link({ kind: "privy", token: "x".repeat(40), address: k1.address })).status === 401);
+chk("v3.38 link: forged Quick Auth token → 401", (await link({ kind: "farcaster", token: "y".repeat(40), address: k1.address })).status === 401);
+chk("v3.38 link: a real wallet session is NOT accepted as proof → 401", (await link({ kind: "privy", token: t1, address: k1.address })).status === 401);
+chk("v3.38 link: bad body → 400", (await link({ kind: "privy", token: "z", address: "nope" })).status === 400);
 const act = await fetch(P + "/api/activity?address=0x659393e9bfc4c1bf723573604dae1a744073c700", { headers: { origin: P } }).then(j);
 chk("activity feed responds", act.status === 200 && Array.isArray(act.body.items), `items=${act.body.items?.length} sources=${JSON.stringify(act.body.sources)} newest=${act.body.items?.[0] && new Date(act.body.items[0].ts).toISOString()}`);
 console.log(out.join("\n"));

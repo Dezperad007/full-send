@@ -49,18 +49,17 @@ const dismiss = async (p) => { for (const r of ["^Look around first", "^GOT IT$"
 const ls = (p, k) => p.evaluate((k) => localStorage.getItem(k), k);
 
 // ───────── Device A (canonical host)
+const before0 = signed.length;
 const a = await device("A", A);
 await dismiss(a.p); await shot(a, "1-home");
 let t = await txt(a.p);
 chk("A auto-connects the injected wallet", t.toLowerCase().includes(me.slice(2, 6).toLowerCase()) || /sync/i.test(t), me.slice(0, 8));
-chk("A shows 'Turn on sync' banner", /Turn on sync/i.test(t));
-chk("sync banner says it's a signature, not a transaction", /signature, not a transaction/i.test(t));
-const before = signed.length;
-await click(a.p, "^Turn on sync$", 6000);
-chk("A: sync sign-in asks for exactly one message signature", signed.length === before + 1, signed.at(-1));
+await sleep(6000); t = await txt(a.p);
+chk("A: NO 'Turn on sync' card/banner anywhere (v3.38)", !/Turn on sync/i.test(t) && !/signature, not a transaction/i.test(t));
+chk("A: wallet with no Privy/Farcaster identity gets exactly ONE automatic sign-in signature (message only)", signed.length === before0 + 1, signed.at(-1));
 chk("A: signed text states it is NOT a transaction", /NOT a transaction/.test(signed.at(-1) ?? ""));
 t = await txt(a.p); await shot(a, "2-synced");
-chk("A: banner gone after sign-in", !/Turn on sync/i.test(t));
+chk("A: no hint left after the automatic sign-in", !/Not synced on this device yet/i.test(t));
 chk("A: session stored (14d)", !!(await ls(a.p, `sendit:sess:${me.toLowerCase()}`)) || !!(await ls(a.p, `sendit:sess:${me}`)));
 // seed device A with a history entry, a due schedule (9:00 ET yesterday-ish), a future recurring schedule, a contact
 const now = Date.now();
@@ -79,11 +78,10 @@ t = await txt(a.p); await shot(a, "3-after-seed");
 chk("A: due card on the home screen", /due|overdue|missed|review/i.test(t) && /Open Plans|Review/i.test(t), (t.match(/[^\n]*(due|missed)[^\n]*/i) ?? [""])[0].slice(0, 80));
 // ───────── Device B (other domain, fresh storage)
 const b = await device("B", B);
-await dismiss(b.p); t = await txt(b.p);
-chk("B (fresh browser, " + new URL(B).host + ") asks for sign-in, not auto-synced", /Turn on sync/i.test(t));
 const sb = signed.length;
-await click(b.p, "^Turn on sync$", 8000); await dismiss(b.p);
-chk("B: one signature, then synced", signed.length === sb + 1);
+await dismiss(b.p); t = await txt(b.p);
+await sleep(8000); await dismiss(b.p); t = await txt(b.p);
+chk("B (fresh browser, " + new URL(B).host + "): syncs by itself with one automatic signature, no card", signed.length === sb + 1 && !/Turn on sync/i.test(t));
 t = await txt(b.p); await shot(b, "4-home");
 chk("B: due/missed card appears from device A's schedule", /due|overdue|missed/i.test(t), (t.match(/[^\n]*(due|missed)[^\n]*/i) ?? [""])[0].slice(0, 90));
 await click(b.p, "^HISTORY$", 2000); t = await txt(b.p); await shot(b, "5-history");
@@ -115,8 +113,18 @@ console.log("session key present:", !!key);
 await b.p.evaluate((key) => { const parts = localStorage.getItem(key).split("."); parts[1] = String(Math.floor(Date.now() / 1000) - 5); localStorage.setItem(key, parts.join(".")); }, key).catch((e) => console.log("tamper failed", String(e).slice(0, 80)));
 const sb2 = signed.length;
 await b.p.reload({ waitUntil: "networkidle2" }); await sleep(8000); await dismiss(b.p);
-t = await txt(b.p); await shot(b, "8-renewed");
-chk("B: expired session → exactly one renewal signature (message-only), then synced again", signed.length === sb2 + 1 && !/Turn on sync/i.test(t), `sigs=${signed.length - sb2}`);
+t = await txt(b.p); await shot(b, "8-expired");
+chk("B: expired session → NO surprise prompt; a one-line inline hint offers it (not a card)", signed.length === sb2);
+await click(b.p, "^HISTORY$", 2000); t = await txt(b.p);
+chk("B: History shows the inline 'Sync this wallet' text link", /Not synced on this device yet/i.test(t) && /Sync this wallet/i.test(t));
+await click(b.p, "^Sync this wallet$", 7000); t = await txt(b.p); await shot(b, "8-renewed");
+chk("B: tapping it = exactly one message-only signature, then synced and the hint disappears", signed.length === sb2 + 1 && !/Not synced on this device yet/i.test(t), `sigs=${signed.length - sb2}`);
+// ≥13 days since we asked → the renewal is automatic again (still one message-only signature)
+await b.p.evaluate((key, me) => { const parts = localStorage.getItem(key).split("."); parts[1] = String(Math.floor(Date.now() / 1000) - 5); localStorage.setItem(key, parts.join(".")); localStorage.setItem("sendit:sync:asked:" + me.toLowerCase(), String(Date.now() - 14 * 86400000)); }, key, me);
+const sb3 = signed.length;
+await b.p.reload({ waitUntil: "networkidle2" }); await sleep(9000); await dismiss(b.p);
+chk("B: after the 14-day session lapses it renews itself with one message-only signature", signed.length === sb3 + 1, `sigs=${signed.length - sb3}`);
+t = await txt(b.p);
 chk("B: data still visible after renewal", /1 scheduled payment due|PLANS/i.test(t));
 chk("page errors", a.errs.length + b.errs.length === 0, JSON.stringify([...a.errs, ...b.errs].slice(0, 3)));
 console.log("TEST_OWNER", me.toLowerCase());

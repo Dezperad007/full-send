@@ -82,6 +82,8 @@ export type PrivyAuth = {
   identity: string | null;
   /** True once Privy has an embedded (or linked) wallet for the user. */
   hasWallet: boolean;
+  /** v3.38: the user's Privy access token (the server verifies it and opens their synced data — no wallet signature). */
+  getToken: () => Promise<string | null>;
 };
 /** null = Privy not active (no app id, or inside Farcaster / Coinbase Wallet). */
 export const privyAuthAtom = atom<PrivyAuth | null>(null);
@@ -106,6 +108,9 @@ export const fundWalletAtom = atom<FundWalletFn | null>(null);
 /** Fund sheet: card / Apple Pay (when available) + free Receive fallback. */
 export const fundSheetAtom = atom(false);
 
-/** v3.35 account sync: "off" (no wallet / demo), "needs-signin", "syncing", "synced", "error". */
+/** v3.38: lets small inline hints ask SyncManager to sign in (one wallet signature) for a wallet that has no silent route. */
+export const syncActionsAtom = atom<{ enable: () => Promise<boolean> } | null>(null);
+
+/** v3.35 account sync: "off" (no wallet / demo), "needs-signin" (no silent route and not signed yet), "syncing", "synced", "error". */
 export type SyncState = { state: "off" | "needs-signin" | "syncing" | "synced" | "error"; at?: number; error?: string };
 export const syncStateAtom = atom<SyncState>({ state: "off" });

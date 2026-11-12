@@ -21,6 +21,20 @@ export function clearSession(address: string) {
   try { sessionStorage.removeItem(key(address)); } catch { /* */ }
 }
 
+function save(address: string, token: string) {
+  try { localStorage.setItem(key(address), token); } catch { try { sessionStorage.setItem(key(address), token); } catch { /* private mode */ } }
+}
+
+/** v3.38 silent sign-in: trade a Privy access token / Farcaster Quick Auth token for the wallet session (no wallet prompt). */
+export async function linkSession(address: string, kind: "privy" | "farcaster", token: string): Promise<{ ok: true } | { ok: false; status: number }> {
+  const r = await fetch("/api/auth/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, token, address }) }).catch(() => null);
+  if (!r) return { ok: false, status: 0 };
+  const j = (await r.json().catch(() => ({}))) as { token?: string };
+  if (!r.ok || !j.token) return { ok: false, status: r.status };
+  save(address, j.token);
+  return { ok: true };
+}
+
 export async function signIn(address: Address, chainId: number, signMessage: (m: string) => Promise<`0x${string}`>): Promise<string> {
   const n = await fetch("/api/auth/nonce", { cache: "no-store" });
   if (!n.ok) throw new Error(((await n.json().catch(() => ({}))) as { error?: string }).error ?? "Sign-in unavailable");
@@ -36,7 +50,7 @@ export async function signIn(address: Address, chainId: number, signMessage: (m:
   const r = await fetch("/api/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, chainId, nonce, signature }) });
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
   if (!r.ok || !j.token) throw new Error(j.error ?? "Sign-in failed");
-  try { localStorage.setItem(key(address), j.token); } catch { try { sessionStorage.setItem(key(address), j.token); } catch { /* private mode */ } }
+  save(address, j.token);
   return j.token;
 }
 

@@ -25,7 +25,7 @@ function privyWagmiConfig(): AppWagmiConfig {
 
 /** Publishes Privy auth + the user's smart wallet into app state (jotai). */
 function PrivyBridge() {
-  const { ready, authenticated, login, logout, user } = usePrivy();
+  const { ready, authenticated, login, logout, user, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
   const { client, getClientForChain } = useSmartWallets();
   const setAuth = useSetAtom(privyAuthAtom);
@@ -53,9 +53,10 @@ function PrivyBridge() {
       hasWallet: wallets.length > 0 || Boolean(user?.wallet),
       login: (methods) => login(methods ? { loginMethods: methods } : undefined),
       logout,
+      getToken: () => getAccessToken().catch(() => null),
     };
     setAuth(auth);
-  }, [ready, authenticated, identity, wallets.length, user?.wallet, login, logout, setAuth]);
+  }, [ready, authenticated, identity, wallets.length, user?.wallet, login, logout, getAccessToken, setAuth]);
 
   const smartAddress = user?.smartWallet?.address as Address | undefined;
   const smartKind = user?.smartWallet?.smartWalletType ?? "smart";

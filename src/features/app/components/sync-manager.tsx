@@ -5,12 +5,12 @@ import { useAccount, useSignMessage } from "wagmi";
 import { toast } from "sonner";
 import { clientEnv } from "@/config/client-env";
 import { needsRemote, remoteBody } from "@/features/app/lib/schedule-local";
-import { Btn } from "@/features/app/components/ui";
-import { CANONICAL_HOST, LEGACY_HOSTS } from "@/config/domains";
-import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
+import { CANONICAL_HOST } from "@/config/domains";
+import { api, linkSession, sessionToken, signIn } from "@/features/app/lib/schedule-api";
+import { loadFcSdk } from "@/features/app/lib/fc-sdk";
 import { applyBack, reconcile, stableHash, syncSummary, type Item, type Lists, type Meta, type Remote, type SyncKind } from "@/features/app/lib/wallet-sync";
-import { collectHandoff, handoffSummary, mergeHandoff, HANDOFF_DONE_KEY, type Handoff } from "@/features/app/lib/handoff";
-import { addressBookAtom, crewsAtom, historyAtom, schedulesAtom, syncStateAtom, type SyncState } from "@/features/app/state/atoms";
+import { handoffSummary, mergeHandoff, HANDOFF_DONE_KEY, type Handoff } from "@/features/app/lib/handoff";
+import { addressBookAtom, crewsAtom, environmentAtom, environmentReadyAtom, historyAtom, privyAuthAtom, privyBootAtom, schedulesAtom, syncActionsAtom, syncStateAtom, type SyncState } from "@/features/app/state/atoms";
 import type { Address } from "@/features/app/lib/types";
 
 // the four device lists, typed loosely on purpose: the sync logic only cares about `id` + JSON
@@ -18,7 +18,9 @@ const ATOMS = { history: historyAtom, schedule: schedulesAtom, contact: addressB
 const KINDS = Object.keys(ATOMS) as SyncKind[];
 const metaKey = (o: string) => `sendit:sync:meta:${o}`;
 const curKey = (o: string) => `sendit:sync:cursor:${o}`;
-const onKey = (o: string) => `sendit:sync:on:${o}`;
+/** When we last asked this wallet for the signature on this device (only wallets with no silent route are ever asked; re-asked only once the 14-day session has surely lapsed). */
+const ASK_AGAIN_AFTER = 13 * 86_400_000;
+const askedKey = (o: string) => `sendit:sync:asked:${o}`;
 const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const isCanonical = () => typeof location !== "undefined" && location.hostname === CANONICAL_HOST;
@@ -34,26 +36,54 @@ function managed(kind: SyncKind, owner: string) {
 const stamp = (kind: SyncKind, owner: string, it: Item): Item => (kind === "schedule" && !it.owner ? { ...it, owner } : it);
 
 /**
- * v3.35: Supabase is the source of truth for a wallet's history, scheduled sends, contacts and crews. This device only caches them.
- * One wallet signature (no transaction, no gas) opens a 14-day session; after that every visit — on any domain, browser, phone or
- * in-app webview — pulls what the account has and pushes what this device has that the account doesn't (so nothing stays stranded).
- * Nothing here signs or sends a transaction.
+ * Supabase is the source of truth for a wallet's history, scheduled sends, contacts and crews; this device only caches them.
+ * v3.38: sync starts by itself — no card, no button. How the wallet is proven, in order:
+ *   1. an existing 14-day session on this device;
+ *   2. the user's Privy login (access token → server verifies it and checks the wallet is linked to that user) — no signature;
+ *   3. inside Farcaster / Base App: Quick Auth (server checks the wallet is verified on that FID) — no signature;
+ *   4. otherwise (an external wallet with no Privy/Farcaster identity): ONE wallet signature, asked once per wallet per device.
+ * It then pulls what the account has and pushes whatever this device has that the account doesn't. Never signs a transaction.
  */
 export function SyncManager({ account }: { account: Address | null | undefined }) {
   const store = useStore();
   const { chainId } = useAccount();
   const { signMessageAsync } = useSignMessage();
-  const sync = useAtomValue(syncStateAtom);
-  const [busy, setBusy] = useState(false);
+  const boot = useAtomValue(privyBootAtom);
+  const pa = useAtomValue(privyAuthAtom);
+  const envReady = useAtomValue(environmentReadyAtom);
   const running = useRef(false);
   const queued = useRef<"full" | "inc" | null>(null);
   const attempted = useRef<Set<string>>(new Set());
   const owner = account?.toLowerCase();
   const setSync = useCallback((v: SyncState) => store.set(syncStateAtom, v), [store]);
+  const retried401 = useRef(false);
+  const [giveUp, setGiveUp] = useState(false);
+  const live = useRef({ boot, pa, envReady, giveUp });
+  live.current = { boot, pa, envReady, giveUp };
+
+  /** Silent route (no wallet prompt). "wait" = the identity provider hasn't finished loading yet. */
+  const tryLink = useCallback(async (): Promise<"ok" | "wait" | "none"> => {
+    if (!owner) return "none";
+    if (sessionToken(owner)) return "ok";
+    const { boot, pa, envReady, giveUp } = live.current;
+    if (!giveUp && ((boot !== "off" && !pa?.ready) || !envReady)) return "wait";
+    if (pa?.ready && pa.authenticated) {
+      const t = await pa.getToken();
+      if (t && (await linkSession(owner, "privy", t)).ok) return "ok";
+    }
+    if (store.get(environmentAtom).isMiniApp) {
+      try {
+        const sdk = await loadFcSdk();
+        const { token } = await sdk.quickAuth.getToken();
+        if (token && (await linkSession(owner, "farcaster", token)).ok) return "ok";
+      } catch { /* host without Quick Auth, or the user isn't signed in there */ }
+    }
+    return "none";
+  }, [owner, store]);
 
   const run = useCallback(async (full: boolean) => {
     if (!owner) return;
-    if (!sessionToken(owner)) { setSync({ state: "needs-signin" }); return; }
+    if (!sessionToken(owner) && (await tryLink()) !== "ok") { setSync({ state: "needs-signin" }); return; }
     if (running.current) { queued.current = full || queued.current === "full" ? "full" : "inc"; return; }
     running.current = true;
     try {
@@ -87,6 +117,7 @@ export function SyncManager({ account }: { account: Address | null | undefined }
       }
       wr(metaKey(owner), JSON.stringify(r.meta));
       wr(curKey(owner), String(cursor));
+      retried401.current = false;
       setSync({ state: "synced", at: Date.now() });
       // Push on: a reminder made before sign-in only exists on this device, so the server could never nudge for it. Register it (once per id).
       if (clientEnv.vapidPublicKey) {
@@ -101,13 +132,15 @@ export function SyncManager({ account }: { account: Address | null | undefined }
       if (msg && (firstTime || r.applied.history + r.applied.schedule + r.applied.contact + r.applied.crew > 0)) toast.success(msg);
     } catch (e) {
       const status = (e as { status?: number }).status;
+      // 401 = the session ran out or was rejected: get a fresh one the same silent way and try once more.
+      if (status === 401 && !retried401.current) { retried401.current = true; queued.current = "full"; }
       setSync(status === 401 ? { state: "needs-signin" } : { state: "error", error: e instanceof Error ? e.message : "Sync failed" });
     } finally {
       running.current = false;
       const q = queued.current; queued.current = null;
       if (q) setTimeout(() => void run(q === "full"), 300);
     }
-  }, [owner, store, setSync]);
+  }, [owner, store, setSync, tryLink]);
 
   /** Canonical host only: pull in anything a v3.33 "move" parked for this wallet, then refresh. */
   const importParked = useCallback(async () => {
@@ -124,30 +157,49 @@ export function SyncManager({ account }: { account: Address | null | undefined }
     } catch { /* nothing parked, or not signed in */ }
   }, [owner]);
 
-  const enable = useCallback(async () => {
-    if (!account || !owner) return;
-    setBusy(true);
+  /** The one-time signature for wallets with no silent route. `quiet` = automatic ask: a refusal is not an error. */
+  const enable = useCallback(async (quiet = false): Promise<boolean> => {
+    if (!account || !owner) return false;
     try {
-      if (!sessionToken(owner)) await signIn(account, chainId ?? 8453, (m) => signMessageAsync({ message: m }));
-      wr(onKey(owner), "1");
+      if (!sessionToken(owner) && (await tryLink()) !== "ok") await signIn(account, chainId ?? 8453, (m) => signMessageAsync({ message: m }));
       await run(true);
       await importParked();
+      return true;
     } catch (e) {
-      setSync({ state: "needs-signin", error: e instanceof Error ? e.message : undefined });
-      toast.error(e instanceof Error ? e.message : "Couldn't turn on sync");
-    } finally { setBusy(false); }
-  }, [account, owner, chainId, signMessageAsync, run, importParked, setSync]);
+      setSync({ state: "needs-signin" });
+      if (!quiet) toast.error(e instanceof Error ? e.message : "Couldn't turn on sync");
+      return false;
+    }
+  }, [account, owner, chainId, signMessageAsync, run, importParked, setSync, tryLink]);
 
-  // first run per wallet: sync if we already have a session, or ask once more if the user turned sync on before on this device
+  useEffect(() => {
+    store.set(syncActionsAtom, { enable: () => enable(false) });
+    return () => store.set(syncActionsAtom, null);
+  }, [enable, store]);
+
+  // If the identity provider never shows up (blocked script, offline), stop waiting for it after a while.
+  useEffect(() => {
+    if (!owner) { setGiveUp(false); return; }
+    const t = setTimeout(() => setGiveUp(true), 15_000);
+    return () => clearTimeout(t);
+  }, [owner]);
+
+  // Start by itself on login and on wallet switch (this effect re-runs for every new `owner`).
   const tried = useRef<string | null>(null);
   useEffect(() => {
-    if (!owner) { setSync({ state: "off" }); return; }
+    if (!owner) { tried.current = null; setSync({ state: "off" }); return; }
     if (tried.current === owner) return;
-    tried.current = owner;
-    if (sessionToken(owner)) { void run(true).then(importParked); return; }
-    setSync({ state: "needs-signin" });
-    if (rd(onKey(owner))) void enable();
-  }, [owner, run, enable, importParked, setSync]);
+    let cancelled = false;
+    void (async () => {
+      const r = await tryLink();
+      if (cancelled || r === "wait") return; // re-runs when Privy / the host finishes loading
+      tried.current = owner;
+      if (r === "ok") { await run(true); await importParked(); return; }
+      // No silent route for this wallet: ask for the signature once; after that only an inline hint offers it again.
+      if (Date.now() - (Number(rd(askedKey(owner))) || 0) > ASK_AGAIN_AFTER) { wr(askedKey(owner), String(Date.now())); await enable(true); } else setSync({ state: "needs-signin" });
+    })();
+    return () => { cancelled = true; };
+  }, [owner, boot, pa?.ready, pa?.authenticated, envReady, giveUp, run, enable, importParked, tryLink, setSync]);
 
   // keep it live: edits push within seconds; other devices' changes arrive on focus and every minute
   useEffect(() => {
@@ -161,19 +213,5 @@ export function SyncManager({ account }: { account: Address | null | undefined }
     return () => { clearTimeout(t); unsubs.forEach((u) => u()); document.removeEventListener("visibilitychange", vis); clearInterval(iv); };
   }, [owner, store, run]);
 
-  if (!account || sync.state !== "needs-signin") return null;
-  const hasLocal = !!collectHandoff(typeof localStorage !== "undefined" ? localStorage : { length: 0, key: () => null, getItem: () => null, setItem: () => {} });
-  return (
-    <div role="region" aria-label="Sync your account data" className="si-panel mb-3 p-3 text-[12px]">
-      <p className="font-semibold text-[var(--si-text)]">Keep your history and scheduled sends on every device</p>
-      <p className="mt-1 text-[var(--si-muted)]">
-        Sign in once with your wallet and your history, scheduled sends and contacts are saved to your account, so they show up on any browser, phone or wallet app you open Full Send in. It&apos;s a signature, not a transaction, and costs no gas.
-        {hasLocal ? " What's already saved on this device will be backed up too." : isCanonical() ? ` Used the old address before? Open ${LEGACY_HOSTS[0]} once on that device or app and turn sync on there.` : ""}
-      </p>
-      {sync.error && <p className="mt-1 text-[var(--si-red)]">{sync.error}</p>}
-      <div className="mt-2 flex gap-2">
-        <Btn size="sm" loading={busy} onClick={() => void enable()}>Turn on sync</Btn>
-      </div>
-    </div>
-  );
+  return null;
 }

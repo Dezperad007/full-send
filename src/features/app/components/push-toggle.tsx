@@ -1,10 +1,12 @@
 "use client";
 
 import { Bell, BellOff } from "lucide-react";
+import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { clientEnv } from "@/config/client-env";
 import { api, sessionToken } from "@/features/app/lib/schedule-api";
 import { Btn, Notice } from "@/features/app/components/ui";
+import { syncActionsAtom } from "@/features/app/state/atoms";
 
 const b64ToBytes = (b64: string) => {
   const s = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
@@ -24,6 +26,7 @@ export const pushSupported = () =>
 
 /** Opt-in Web Push for synced schedules. Notifications only nudge you to open + review; nothing is ever signed from them. */
 export function PushToggle({ account, synced, dueCount }: { account?: string; synced: boolean; dueCount: number }) {
+  const actions = useAtomValue(syncActionsAtom);
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export function PushToggle({ account, synced, dueCount }: { account?: string; sy
   const toggle = async () => {
     setBusy(true); setErr(null);
     try {
-      if (!sessionToken(account)) throw new Error("Sync a schedule first (signs you in) to turn on push.");
+      if (!sessionToken(account) && !(await actions?.enable())) throw new Error("Couldn't sign you in to your account — try again.");
       const reg = await navigator.serviceWorker.ready;
       let existing = await reg.pushManager.getSubscription();
       if (existing && keyMismatch(existing, clientEnv.vapidPublicKey)) { await existing.unsubscribe().catch(() => undefined); existing = null; }

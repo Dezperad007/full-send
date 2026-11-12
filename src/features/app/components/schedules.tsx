@@ -6,7 +6,7 @@ import { CalendarClock, Pause, Pencil, Play, Repeat, Share2, Trash2, Users } fro
 import dynamic from "next/dynamic";
 import type { Cadence as ShareCadence, LaunchCard } from "@/features/app/lib/launch";
 import { useMemo, useState } from "react";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
 import { useAccount, useSendTransaction, useSignMessage, useSignTypedData, useSwitchChain } from "wagmi";
@@ -21,7 +21,8 @@ import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
 import { overdueSchedules } from "@/features/app/lib/wallet-sync";
 import { ownedBy } from "@/features/app/components/due-banner";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
-import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom, syncStateAtom } from "@/features/app/state/atoms";
+import { SyncHint } from "@/features/app/components/sync-hint";
+import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
 import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
 
 const ShareSheet = dynamic(() => import("@/features/app/components/share-sheet").then((m) => m.ShareSheet), { ssr: false });
@@ -335,7 +336,6 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
   const mine = all.filter((s) => s.status !== "revoked" && ownedBy(s, account));
   const due = mine.filter((s) => isDue(s, now));
   const missed = overdueSchedules(mine, now).missed;
-  const sync = useAtomValue(syncStateAtom);
   const groups = useMemo(() => groupSchedules(mine), [mine]);
   const patchLocal = (ids: string[], f: (s: LocalSchedule) => LocalSchedule) => setAll((xs) => xs.map((x) => (ids.includes(x.id) ? f(x) : x)));
   const remote = (s: LocalSchedule, action: string) => (s.remoteId && account ? api(account, `/api/schedules/${s.remoteId}`, { method: "PATCH", body: JSON.stringify({ action }) }).catch(() => undefined) : Promise.resolve(undefined));
@@ -379,11 +379,12 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
     },
   });
 
-  if (!mine.length) return <Panel title="Scheduled">{sync.state === "needs-signin" && <p className="px-3 pt-2 text-[11px] text-[var(--si-amber)]">Turn on sync (banner at the top) to load scheduled sends saved to your account on other devices.</p>}<Empty icon={<CalendarClock className="size-5" />} title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
+  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><Empty icon={<CalendarClock className="size-5" />} title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
 
   const err = toggle.error || cancel.error;
   return (
     <Panel title={`Scheduled · ${scheduledCount(groups)}`}>
+      <SyncHint />
       {due.length > 0 && (
         <div className="m-2 rounded-xl border border-[var(--si-accent)]/50 bg-[rgba(255,90,40,.08)] p-3 text-xs" role="status">
           <p className="font-bold">{due.length} payment{due.length === 1 ? "" : "s"} due</p>

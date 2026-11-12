@@ -14,7 +14,8 @@ import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app
 import type { Address, HistoryEntry, ResolvedRecipient, TokenAsset } from "@/features/app/lib/types";
 import { chainStatuses, historyToCsv } from "@/features/app/lib/history-export";
 import { crewError, crewToLines, type Crew } from "@/features/app/lib/crews";
-import { addressBookAtom, crewsAtom, historyAtom, screenAtom, syncStateAtom } from "@/features/app/state/atoms";
+import { SyncHint } from "@/features/app/components/sync-hint";
+import { addressBookAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
 
@@ -66,12 +67,12 @@ function OnchainActivity({ history }: { history: HistoryEntry[] }) {
 export function HistoryPanel() {
   const ask = useConfirm();
   const [history, setHistory] = useAtom(historyAtom);
-  const sync = useAtomValue(syncStateAtom);
   return (
     <div className="space-y-4">
+    <SyncHint />
     <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(history)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
       {history.length === 0 ? (
-        <Empty title="No launches yet" body={sync.state === "needs-signin" ? "Your sends and swaps show up here. Turn on sync (banner at the top) to load the history saved to your account on other devices." : "Your sends and swaps show up here, saved to your account so they follow you to any device."} />
+        <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
         <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{history.map((h) => <HistoryRow key={h.id} h={h} />)}</ol>
       )}

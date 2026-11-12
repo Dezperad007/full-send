@@ -87,6 +87,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(postgres@3.4.9)
+      jose:
+        specifier: ^6.2.14
+        version: 6.2.14
       jotai:
         specifier: 2.15.0
         version: 2.15.0(@babel/core@7.29.7)(@babel/template@7.29.7)(@types/react@19.2.2)(react@19.2.3)
