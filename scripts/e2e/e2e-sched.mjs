@@ -30,7 +30,7 @@ let rows = await list();
 const w = rows.find((r) => r.id === weekly.body.id);
 const nxt = new Date(w.nextRunAt);
 const nyParts = new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(nxt);
-chk("weekly next run is a Friday 09:00 New York", /^Fri, 09:00/.test(nyParts), nyParts);
+chk("weekly next run is a Friday 09:00 New York", /^Fri 09:00/.test(nyParts), nyParts);
 chk("create permission w/o valid signature refused", [400, 503].includes((await api(t, "/api/schedules", { method: "POST", body: JSON.stringify({ ...base, mode: "permission", cadence: { freq: "weekly", weekday: 5, hourUtc: 15, tz: NY, hour: 9, minute: 0, count: 3 }, expiresAt: Math.floor(now / 1000) + 60 * 86400, permission: { signature: "0x00", data: { account: k.address, spender: other.address, token: USDC, allowance: "1000000", period: 604800, start: Math.floor(now / 1000), end: Math.floor(now / 1000) + 3600, salt: "1", extraData: "0x" } } }) })).status));
 chk("pause", (await api(t, `/api/schedules/${weekly.body.id}`, { method: "PATCH", body: JSON.stringify({ action: "pause" }) })).status === 200 && (await list()).find((r) => r.id === weekly.body.id).status === "paused");
 chk("resume", (await api(t, `/api/schedules/${weekly.body.id}`, { method: "PATCH", body: JSON.stringify({ action: "resume" }) })).status === 200 && (await list()).find((r) => r.id === weekly.body.id).status === "active");
