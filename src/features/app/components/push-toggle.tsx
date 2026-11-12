@@ -77,6 +77,9 @@ export function PushToggle({ account, synced, dueCount }: { account?: string; sy
       setBusy(false);
     }
   };
+  // Never show a button that can't work: say plainly where due payments will appear instead.
+  if (!clientEnv.vapidPublicKey) return <p className="px-3 pb-2 text-[11px] text-[var(--si-muted)]">Due payments appear on your home screen and as a badge on Plans when you open Full Send. Phone alerts aren&apos;t switched on for this app yet.</p>;
+  if (!can) return <p className="px-3 pb-2 text-[11px] text-[var(--si-muted)]">Alerts aren&apos;t available in this browser or in-app view. Due payments appear on your home screen and as a badge on Plans.</p>;
   return (
     <div className="px-3 pb-2">
       <Btn size="sm" variant="ghost" loading={busy} onClick={toggle} aria-pressed={on}>

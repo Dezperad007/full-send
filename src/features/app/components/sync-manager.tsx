@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAtomValue, useStore, type PrimitiveAtom } from "jotai";
 import { useAccount, useSignMessage } from "wagmi";
 import { toast } from "sonner";
+import { clientEnv } from "@/config/client-env";
+import { needsRemote, remoteBody } from "@/features/app/lib/schedule-local";
 import { Btn } from "@/features/app/components/ui";
 import { CANONICAL_HOST, LEGACY_HOSTS } from "@/config/domains";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
@@ -45,6 +47,7 @@ export function SyncManager({ account }: { account: Address | null | undefined }
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const queued = useRef<"full" | "inc" | null>(null);
+  const attempted = useRef<Set<string>>(new Set());
   const owner = account?.toLowerCase();
   const setSync = useCallback((v: SyncState) => store.set(syncStateAtom, v), [store]);
 
@@ -85,6 +88,15 @@ export function SyncManager({ account }: { account: Address | null | undefined }
       wr(metaKey(owner), JSON.stringify(r.meta));
       wr(curKey(owner), String(cursor));
       setSync({ state: "synced", at: Date.now() });
+      // Push on: a reminder made before sign-in only exists on this device, so the server could never nudge for it. Register it (once per id).
+      if (clientEnv.vapidPublicKey) {
+        const todo = needsRemote(store.get(schedulesAtom), owner, Date.now()).filter((s) => !attempted.current.has(s.id));
+        for (const s of todo) {
+          attempted.current.add(s.id);
+          const id = await api<{ id: string }>(owner, "/api/schedules", { method: "POST", body: JSON.stringify(remoteBody(s)) }).then((x) => x.id, () => undefined);
+          if (id) store.set(schedulesAtom, (all) => all.map((x) => (x.id === s.id ? { ...x, remoteId: id, owner: x.owner ?? (owner as Address) } : x)));
+        }
+      }
       const msg = syncSummary(r);
       if (msg && (firstTime || r.applied.history + r.applied.schedule + r.applied.contact + r.applied.crew > 0)) toast.success(msg);
     } catch (e) {

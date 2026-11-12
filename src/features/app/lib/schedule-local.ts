@@ -112,3 +112,28 @@ export function groupUpcoming(g: ScheduleGroup, now: number, n = 5): number[] {
   const leg = g.legs.find((l) => l.status === "active") ?? g.legs[0];
   return upcomingRuns(leg.cadence, Math.max(now, leg.nextRunAt - 1), n, { expiresAt: Math.floor(leg.expiresAt / 1000), runsDone: leg.runs });
 }
+
+/** The server (si_schedules) copy of a local reminder: what push and the cron job need to nudge on time. */
+export function remoteBody(s: LocalSchedule, extra: object = {}) {
+  return {
+    mode: s.mode, label: "", groupId: s.groupId ?? null, groupLabel: s.groupLabel ?? null, chainId: s.chainId, token: s.token ?? "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+    tokenSymbol: s.symbol, decimals: s.decimals, amount: s.amount, recipient: s.recipient.address, recipientLabel: s.recipient.label.slice(0, 80),
+    cadence: s.cadence, expiresAt: Math.floor(s.expiresAt / 1000), ...extra,
+  };
+}
+
+/** Live reminders of this wallet that never reached the server (made before sign-in), so no push could ever fire for them. */
+export function needsRemote(list: LocalSchedule[], owner: string, now: number): LocalSchedule[] {
+  return list.filter((s) => s.mode === "reminder" && !s.remoteId && s.status === "active" && s.nextRunAt !== NEVER && s.expiresAt > now && (!s.owner || s.owner.toLowerCase() === owner.toLowerCase()));
+}
+
+/**
+ * Which due legs the user actually paid. A fully successful run pays every leg; a partly failed batch only counts the legs whose
+ * transfer landed (matched by recipient), so a leg that failed stays due and a leg that landed isn't asked for twice.
+ */
+export function paidLegIds(legs: LocalSchedule[], ids: Set<string>, run: { ok: boolean; lines: { to?: string; status: string; hash?: string }[] }): Set<string> {
+  const due = legs.filter((l) => ids.has(l.id));
+  if (run.ok) return new Set(due.map((l) => l.id));
+  const landed = new Set(run.lines.filter((l) => l.status === "success" && l.to).map((l) => String(l.to).toLowerCase()));
+  return new Set(due.filter((l) => landed.has(l.recipient.address.toLowerCase())).map((l) => l.id));
+}

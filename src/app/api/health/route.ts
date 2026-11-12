@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
-import { features } from "@/config/private-config";
+import { features, privateConfig } from "@/config/private-config";
+import { spenderAddress } from "@/lib/server/schedule-runner";
 import { guard } from "@/lib/server/guard";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +26,5 @@ export async function GET(req: Request) {
     }
     dbMs = Date.now() - t;
   }
-  return NextResponse.json({ ok: true, app: "Full Send", db, dbMs, schedules: features.schedules }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ ok: true, app: "Full Send", db, dbMs, schedules: features.schedules, autopay: features.schedules && privateConfig.scheduleExecutorEnabled && !!spenderAddress() }, { headers: { "cache-control": "no-store" } });
 }

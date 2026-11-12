@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import type { Cadence as ShareCadence, LaunchCard } from "@/features/app/lib/launch";
 import { useMemo, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
 import { useAccount, useSendTransaction, useSignMessage, useSignTypedData, useSwitchChain } from "wagmi";
 import { cn } from "@/lib/cn";
@@ -16,7 +16,7 @@ import { fromBaseUnits, fmtAmount, shortAddr, toBaseUnits } from "@/features/app
 import { crewToLines } from "@/features/app/lib/crews";
 import { buildSpendPermission, describeCadence, nextRun, SPEND_PERMISSION_MANAGER, spendPermissionAbi, spendPermissionDomain, spendPermissionTypes, upcomingRuns, WEEKDAYS, zonedParts, zonedToUtc, type Cadence, type Freq } from "@/features/app/lib/schedule";
 import { PushToggle } from "@/features/app/components/push-toggle";
-import { editSchedule, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
+import { editSchedule, remoteBody, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
 import { overdueSchedules } from "@/features/app/lib/wallet-sync";
 import { ownedBy } from "@/features/app/components/due-banner";
@@ -149,7 +149,10 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
   const { connector } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const { signTypedDataAsync } = useSignTypedData();
-  const autoPayEligible = !props.isDemo && cad.freq !== "once" && /coinbase/i.test(connector?.id ?? "") && props.lines.every((l) => AUTO_PAY_CHAINS.includes(l.asset.chainId));
+  // Auto-pay needs the server-side executor; only offer it where this deployment really has it (never promise what can't run).
+  const { data: health } = useQuery({ queryKey: ["health-autopay"], staleTime: 5 * 60_000, retry: false, queryFn: async () => (await (await fetch("/api/health")).json()) as { autopay?: boolean } });
+  const autoPayOn = health?.autopay === true;
+  const autoPayEligible = autoPayOn && !props.isDemo && cad.freq !== "once" && /coinbase/i.test(connector?.id ?? "") && props.lines.every((l) => AUTO_PAY_CHAINS.includes(l.asset.chainId));
   const effMode = autoPayEligible ? mode : "reminder";
   const tz = cad.tz ?? "UTC";
 
@@ -170,13 +173,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
       const { schedules, errors } = preview;
       if (errors.length) throw new Error(errors[0]);
       const account = props.account;
-      const post = (s: LocalSchedule, extra: object) => api<{ id: string }>(account!, "/api/schedules", {
-        method: "POST",
-        body: JSON.stringify({
-          mode: s.mode, label: "", groupId: s.groupId ?? null, groupLabel: s.groupLabel ?? null, chainId: s.chainId, token: s.token ?? NATIVE_SP, tokenSymbol: s.symbol, decimals: s.decimals, amount: s.amount,
-          recipient: s.recipient.address, recipientLabel: s.recipient.label.slice(0, 80), cadence: s.cadence, expiresAt: Math.floor(s.expiresAt / 1000), ...extra,
-        }),
-      });
+      const post = (s: LocalSchedule, extra: object) => api<{ id: string }>(account!, "/api/schedules", { method: "POST", body: JSON.stringify(remoteBody(s, extra)) });
       if (effMode === "permission") {
         if (!sessionToken(account!)) await signIn(account!, schedules[0].chainId, (m) => signMessageAsync({ message: m }));
         const { spender } = await api<{ spender: Address | null }>(account!, "/api/schedules");
@@ -252,11 +249,11 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
           <legend className="si-label mb-1">When it&apos;s due…</legend>
           <label className="flex cursor-pointer items-start gap-2">
             <input type="radio" name="sched-mode" checked={effMode === "reminder"} onChange={() => setMode("reminder")} className="mt-0.5 accent-[var(--si-accent)]" />
-            <span><b>Remind me</b> (recommended) — when it&apos;s due you get a notification and a ready-made payment to review and approve. Works with any wallet. Nothing moves on its own.</span>
+            <span><b>Remind me</b> (recommended) — when it&apos;s due it shows on your home screen with a ready-made payment to review and approve (plus a notification where alerts are on). Works with any wallet. Nothing moves on its own.</span>
           </label>
           <label className={cn("flex items-start gap-2", autoPayEligible ? "cursor-pointer" : "opacity-50")}>
             <input type="radio" name="sched-mode" disabled={!autoPayEligible} checked={effMode === "permission"} onChange={() => setMode("permission")} className="mt-0.5 accent-[var(--si-accent)]" />
-            <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only up to this amount each time, and stops on the end date. Cancel any time. {!autoPayEligible && <i>(needs a Coinbase Smart Wallet on Base and a repeating schedule)</i>}</span>
+            <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only up to this amount each time, and stops on the end date. Cancel any time. {!autoPayEligible && <i>{autoPayOn ? "(needs a Coinbase Smart Wallet on Base and a repeating schedule)" : "(not available yet — schedules are reminders you confirm and pay yourself)"}</i>}</span>
           </label>
         </fieldset>
         <div className="rounded-lg border border-[var(--si-line)] bg-[rgba(120,170,255,.05)] p-2">

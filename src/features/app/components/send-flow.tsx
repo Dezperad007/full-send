@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useSetAtom, useStore } from "jotai";
 import { useMutation } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { ALL_CHAINS, CHAINS, type ChainKey } from "@/features/app/lib/chains";
@@ -18,7 +18,7 @@ import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import type { ResolvedRecipient, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { schedulesAtom, screenAtom, selectionAtom, tabAtom } from "@/features/app/state/atoms";
 import type { Cadence } from "@/features/app/lib/schedule";
-import { markRun } from "@/features/app/lib/schedule-local";
+import { markRun, paidLegIds } from "@/features/app/lib/schedule-local";
 import { api } from "@/features/app/lib/schedule-api";
 import { ScheduleComposer } from "@/features/app/components/schedules";
 import { dockMode, SCHED_SAVE_ID } from "@/features/app/lib/send-dock";
@@ -54,6 +54,7 @@ export function DestChainSelect({ value, onChange, allowSame = true, label = "Re
 export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: WalletAssets; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string }) {
   const setScreen = useSetAtom(screenAtom);
   const setSchedules = useSetAtom(schedulesAtom);
+  const store = useStore();
   const setTab = useSetAtom(tabAtom);
   const config = useConfig() as AppWagmiConfig;
   const [repeat, setRepeat] = useState(Boolean(schedule));
@@ -126,17 +127,19 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
   // A due scheduled payment the user just reviewed + signed → advance that schedule.
   const marked = useRef(false);
   useEffect(() => {
-    if (runner.phase !== "done" || !runner.ok || !fromSchedule || marked.current || w.isDemo) return;
+    if (runner.phase !== "done" || !fromSchedule || marked.current || w.isDemo) return;
     marked.current = true;
     const ids = new Set(fromSchedule.split(","));
-    const tx = runner.lines.find((l) => l.hash)?.hash;
-    setSchedules((all) => all.map((s) => {
-      if (!ids.has(s.id)) return s;
+    const tx = runner.lines.find((l) => l.hash && l.status === "success")?.hash;
+    // Partly failed batch: only the legs that landed advance; a failed leg stays due. (Side effects stay out of the state updater.)
+    const paid = paidLegIds(store.get(schedulesAtom), ids, { ok: runner.ok, lines: runner.lines });
+    for (const s of store.get(schedulesAtom)) {
       // Synced reminder: tell the server this run was paid by the user (it never pays reminders itself).
-      if (s.remoteId && s.mode === "reminder" && w.account) void api(w.account, `/api/schedules/${s.remoteId}`, { method: "PATCH", body: JSON.stringify({ action: "done", ...(tx ? { tx } : {}) }) }).catch(() => undefined);
-      return markRun(s, Date.now(), tx);
-    }));
-  }, [runner.phase, runner.ok, runner.lines, fromSchedule, setSchedules, w.isDemo, w.account]);
+      if (paid.has(s.id) && s.remoteId && s.mode === "reminder" && w.account) void api(w.account, `/api/schedules/${s.remoteId}`, { method: "PATCH", body: JSON.stringify({ action: "done", ...(tx ? { tx } : {}) }) }).catch(() => undefined);
+    }
+    const at = Date.now();
+    setSchedules((all) => all.map((s) => (paid.has(s.id) ? markRun(s, at, tx) : s)));
+  }, [runner.phase, runner.ok, runner.lines, fromSchedule, setSchedules, store, w.isDemo, w.account]);
 
   const exit = () => {
     setSel({});

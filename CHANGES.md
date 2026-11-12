@@ -2,6 +2,15 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.36 — scheduled sends verified end to end, and made honest about what's switched on
+Verified live (real Supabase, real pg_cron, throwaway wallets, a browser with an injected test wallet; nothing was ever signed or sent except the sign-in message). Report: **docs/verify-v336.md**.
+- **Scheduled sends:** create one-time and weekly (Fri 9:00 America/New_York), pause, resume, skip (+7 days), edit, cancel, and "another wallet can't see or touch yours" all pass against the live API. The Supabase cron (every 5 min) flagged a due one-time send 31 s after its time, and marking it done after a confirmed payment finished it with no further reminders.
+- **No empty promises:** this deployment has no auto-pay executor and no web-push keys. The Auto-pay option is now disabled with a plain "not available yet" (it used to be selectable and fail at the end), the Remind-me text says where reminders show (home card + Plans badge), and the "Alert me" button only appears where alerts can work.
+- **Partly failed batch:** a due multi-recipient plan where one transfer fails now advances only the legs that landed. Before, nothing advanced, so the paid legs would be asked for again.
+- **Reminders made before sign-in reach the server** (only matters once push keys are set): the sync registers them once, so the server can notify for them.
+- Tests: NY time (EST/EDT both directions), rollover after a late payment, run counts, skip/edit, prefill, done-after-tx, partial batches. Browser e2e: two devices on two domains, sign-in banner, history/schedule/pause sync, due card, Review & pay prefill, session expiry and renewal.
+- tests/v336-lifecycle.test.ts, scripts/e2e/
+
 ## v3.35 — history, scheduled sends, contacts and crews live in your account, not on the device
 **Why v3.33's move didn't reach you:** it needed you to open the *old* address, tap "Move", sign, then open the new address and tap "Import" — and the Farcaster app now opens full-send.tech, so the old address (where your data was saved) was never shown. Nothing had been uploaded (the bridge table has had 0 rows) and nothing had been deleted.
 - **Supabase is the source of truth.** New table `si_wallet_data` (RLS forced, one row per wallet + kind + id, tombstones for deletes). History, scheduled sends/reminders, contacts and crews sync through `/api/sync`; this device only keeps a cache. The server takes the wallet only from your signed session, never from the request.
