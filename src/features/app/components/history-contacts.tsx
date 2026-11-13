@@ -192,7 +192,6 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   const [tagsIn, setTagsIn] = useState("");
   const [defCoin, setDefCoin] = useState("");
   const [defAmt, setDefAmt] = useState("");
-  const [showFc, setShowFc] = useState(false);
   const resetExtras = () => { setTagsIn(""); setDefCoin(""); setDefAmt(""); };
   const tags = allTags(book);
   const shownBook = tagF ? book.filter((c) => c.tags?.includes(tagF)) : book;
@@ -286,10 +285,6 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
             </ul>
           </div>
         )}
-        <div className="px-3 pb-2">
-          <button type="button" className="text-[11px] uppercase tracking-wide underline text-[var(--si-dim)]" onClick={() => setShowFc(!showFc)} aria-expanded={showFc}>{showFc ? "Hide" : "Import"} from Farcaster follows</button>
-          {showFc && <FollowsImport />}
-        </div>
         {book.length === 0 ? (
           <Empty title="No contacts" body='Save people once, then just say "send 10 USDC to mom".' />
         ) : (
@@ -319,140 +314,98 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   );
 }
 
+/** Create or edit a crew. A contact is "in" the crew when it has an amount; clear the amount to remove them. */
+function CrewForm({ initial, assets, onSave, onCancel }: { initial?: Crew; assets: TokenAsset[]; onSave: (c: Omit<Crew, "id" | "createdAt">) => void; onCancel: () => void }) {
+  const book = useAtomValue(addressBookAtom);
+  const held = assets.filter((a) => a.balanceNum > 0);
+  const sameAsset = (a: TokenAsset, c: Crew) => a.chainId === c.chainId && (c.token ? a.contractAddress?.toLowerCase() === c.token.toLowerCase() : !!a.isNative);
+  const keep = initial && !held.some((a) => sameAsset(a, initial));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [assetId, setAssetId] = useState(() => (initial ? (held.find((a) => sameAsset(a, initial))?.id ?? "keep") : (held[0]?.id ?? "")));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries((initial?.members ?? []).map((m) => [m.contactId, m.amount])));
+  const [err, setErr] = useState<string | null>(null);
+  const gone = (initial?.members ?? []).filter((m) => !book.some((b) => b.id === m.contactId)).length;
+  const count = book.filter((b) => (amounts[b.id] ?? "").trim()).length;
+  const save = () => {
+    const a = held.find((x) => x.id === assetId);
+    if (!a && !(initial && assetId === "keep")) return setErr("Load a wallet with a balance first");
+    const members = book.filter((b) => (amounts[b.id] ?? "").trim()).map((b) => ({ contactId: b.id, amount: amounts[b.id].trim() }));
+    const e = crewError({ name, members }, book);
+    if (e) return setErr(e);
+    const tok = a ? { chainId: a.chainId, token: a.isNative ? null : (a.contractAddress as `0x${string}`), symbol: a.symbol } : { chainId: initial!.chainId, token: initial!.token, symbol: initial!.symbol };
+    onSave({ name: name.trim(), ...tok, members, lastRunAt: initial?.lastRunAt });
+  };
+  return (
+    <div className="space-y-2 p-3 text-xs" role="group" aria-label={initial ? `Edit crew ${initial.name}` : "New crew"}>
+      <div className="grid grid-cols-2 gap-2">
+        <input aria-label="Crew name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="crew name (e.g. rent)" className="h-9 si-input px-2 text-sm" />
+        <select aria-label="Token" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-9 si-input px-2 text-sm">
+          {keep && <option value="keep">{initial!.symbol} (not in your wallet now)</option>}
+          {held.map((a) => <option key={a.id} value={a.id}>{a.symbol} · {CHAINS[a.chain]?.short}</option>)}
+        </select>
+      </div>
+      <p className="text-[var(--si-dim)]">Type an amount for each person who&apos;s in this crew. Leave it blank (or clear it) to leave them out. <b>{count} in crew</b>.</p>
+      {gone > 0 && <Notice tone="warn">{gone} saved member{gone === 1 ? " is" : "s are"} no longer in your contacts and will be dropped when you save.</Notice>}
+      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+        {book.map((b) => (
+          <label key={b.id} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate">{b.label} <span className="font-mono text-[var(--si-dim)]">{shortAddr(b.address)}</span></span>
+            <input aria-label={`Amount for ${b.label}`} inputMode="decimal" value={amounts[b.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [b.id]: e.target.value.replace(/[^0-9.]/g, "") })} placeholder="—" className="si-num h-8 w-24 si-input px-2 text-right" />
+          </label>
+        ))}
+      </div>
+      {err && <Notice tone="error">{err}</Notice>}
+      <div className="flex gap-2"><Btn size="sm" variant="ghost" onClick={onCancel}>Cancel</Btn><Btn size="sm" className="flex-1" onClick={save}>{initial ? "Save changes" : "Save crew"}</Btn></div>
+    </div>
+  );
+}
+
 function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
+  const ask = useConfirm();
   const book = useAtomValue(addressBookAtom);
   const [crews, setCrews] = useAtom(crewsAtom);
   const setScreen = useSetAtom(screenAtom);
   const setCsel = useSetAtom(contactSelectionAtom);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [assetId, setAssetId] = useState("");
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null); // "new" | crew id
   const [err, setErr] = useState<string | null>(null);
-  const held = assets.filter((a) => a.balanceNum > 0);
-  const save = () => {
-    const a = held.find((x) => x.id === assetId) ?? held[0];
-    if (!a) return setErr("Load a wallet with a balance first");
-    const members = Object.entries(amounts).filter(([, v]) => v.trim()).map(([contactId, amount]) => ({ contactId, amount: amount.trim() }));
-    const e = crewError({ name, members }, book);
-    if (e) return setErr(e);
-    setCrews([...crews, { id: uid(), name: name.trim(), chainId: a.chainId, token: a.isNative ? null : (a.contractAddress as `0x${string}`), symbol: a.symbol, members, createdAt: Date.now() }]);
-    setEditing(false); setName(""); setAmounts({}); setErr(null);
-  };
   const repeat = (c: Crew) => {
     const { lines, errors } = crewToLines(c, book, assets);
     if (!lines.length) return setErr(errors[0] ?? "Nothing to send");
+    setErr(null);
     setCrews(crews.map((x) => (x.id === c.id ? { ...x, lastRunAt: Date.now() } : x)));
     setScreen({ name: "send", prefill: lines, note: `Crew "${c.name}" · ${lines.length} payment${lines.length === 1 ? "" : "s"}${errors.length ? ` · ${errors.length} skipped` : ""}. Review before you sign.` });
   };
   return (
-    <Panel title={`Crews · ${crews.length}`} action={book.length ? <Btn size="sm" variant="ghost" onClick={() => setEditing(!editing)}>{editing ? "Cancel" : "New crew"}</Btn> : null}>
-      {editing && (
-        <div className="space-y-2 p-3 text-xs">
-          <div className="grid grid-cols-2 gap-2">
-            <input aria-label="Crew name" value={name} onChange={(e) => setName(e.target.value)} placeholder="crew name (e.g. rent)" className="h-9 si-input px-2 text-sm" />
-            <select aria-label="Token" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-9 si-input px-2 text-sm">
-              {held.map((a) => <option key={a.id} value={a.id}>{a.symbol} · {CHAINS[a.chain]?.short}</option>)}
-            </select>
-          </div>
-          {book.map((b) => (
-            <label key={b.id} className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate">{b.label} <span className="font-mono text-[var(--si-dim)]">{shortAddr(b.address)}</span></span>
-              <input aria-label={`Amount for ${b.label}`} inputMode="decimal" value={amounts[b.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [b.id]: e.target.value })} placeholder="0" className="si-num h-8 w-24 si-input px-2 text-right" />
-            </label>
-          ))}
-          <Btn size="sm" onClick={save}>Save crew</Btn>
-        </div>
-      )}
+    <Panel title={`Crews · ${crews.length}`} action={book.length ? <Btn size="sm" variant="ghost" onClick={() => { setErr(null); setEditing(editing === "new" ? null : "new"); }}>{editing === "new" ? "Cancel" : "New crew"}</Btn> : null}>
+      {editing === "new" && <CrewForm assets={assets} onCancel={() => setEditing(null)} onSave={(c) => { setCrews([...crews, { ...c, id: uid(), createdAt: Date.now() }]); setEditing(null); }} />}
       {err && <div className="px-3 pb-2"><Notice tone="error">{err}</Notice></div>}
       {crews.length === 0 ? (
-        <Empty title="No crews" body="Group contacts with set amounts, then repeat the whole batch in one tap (you still review & sign)." />
+        <Empty title="No crews" body={book.length ? "Group contacts with set amounts, then repeat the whole batch in one tap (you still review & sign). Tap New crew to start." : "A crew is a group of saved contacts with set amounts. Save a contact first, then you can build a crew here."} />
       ) : (
         <ul className="divide-y divide-[var(--si-line)]">
           {crews.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-              <Users className="size-3.5 text-[var(--si-cyan)]" />
-              <span className="font-bold">{c.name}</span>
-              <span className="text-[var(--si-dim)]">{c.members.length} · {c.symbol}{c.lastRunAt ? ` · last ${new Date(c.lastRunAt).toLocaleDateString()}` : ""}</span>
-              <Btn size="sm" variant="ghost" className="ml-auto" aria-label={`Select the members of ${c.name} in Contacts`} title="Select these people in Contacts, then Send to N with your own amounts" onClick={() => setCsel(c.members.map((m) => m.contactId).filter((id) => book.some((b) => b.id === id)))}>Select</Btn>
-              <Btn size="sm" onClick={() => repeat(c)}><Repeat className="size-3.5" /> Repeat</Btn>
-              <button className="text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete crew ${c.name}`} onClick={() => setCrews(crews.filter((x) => x.id !== c.id))}><X className="size-3.5" /></button>
+            <li key={c.id} className="text-xs">
+              {editing === c.id ? (
+                <CrewForm initial={c} assets={assets} onCancel={() => setEditing(null)} onSave={(n) => { setCrews(crews.map((x) => (x.id === c.id ? { ...x, ...n } : x))); setEditing(null); }} />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <Users className="size-3.5 text-[var(--si-cyan)]" aria-hidden />
+                  <span className="min-w-0 max-w-full truncate font-bold">{c.name}</span>
+                  <span className="text-[var(--si-dim)]">{c.members.length} {c.members.length === 1 ? "person" : "people"} · {c.symbol}{c.lastRunAt ? ` · last used ${new Date(c.lastRunAt).toLocaleDateString()}` : ""}</span>
+                  {c.members.some((m) => !book.some((b) => b.id === m.contactId)) && <span className="text-[var(--si-amber)]">· {c.members.filter((m) => !book.some((b) => b.id === m.contactId)).length} removed from contacts — Edit to fix</span>}
+                  <span className="ml-auto flex flex-wrap items-center gap-1.5">
+                    <Btn size="sm" variant="ghost" aria-label={`Edit crew ${c.name}`} onClick={() => { setErr(null); setEditing(c.id); }}><Pencil className="size-3.5" aria-hidden /> Edit</Btn>
+                    <Btn size="sm" variant="ghost" aria-label={`Select the members of ${c.name} in Contacts`} title="Select these people in Contacts, then Send to N with your own amounts" onClick={() => setCsel(c.members.map((m) => m.contactId).filter((id) => book.some((b) => b.id === id)))}>Select</Btn>
+                    <Btn size="sm" onClick={() => repeat(c)}><Repeat className="size-3.5" aria-hidden /> Repeat</Btn>
+                    <button type="button" className="si-focus grid size-8 place-items-center rounded-lg text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete crew ${c.name}`}
+                      onClick={async () => { if (await ask({ title: `Delete crew "${c.name}"?`, body: "Your contacts stay. Only this saved group and its amounts are removed.", confirm: "Delete", cancel: "Keep", danger: true })) setCrews(crews.filter((x) => x.id !== c.id)); }}><X className="size-3.5" /></button>
+                  </span>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
     </Panel>
-  );
-}
-
-type FollowUser = { fid: number; username: string; displayName: string; pfp: string | null; address: Address | null };
-type FollowRes = { fid: number; username: string | null; users: FollowUser[]; next: string | null; error?: string };
-
-/** Pick contacts from who an account follows on Farcaster (public data, no sign-in). Only adds names + wallets; nothing is sent. */
-function FollowsImport() {
-  const [book, setBook] = useAtom(addressBookAtom);
-  const [q, setQ] = useState("");
-  const [users, setUsers] = useState<FollowUser[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const [pick, setPick] = useState<Record<number, boolean>>({});
-  const [msg, setMsg] = useState<string | null>(null);
-  const load = useMutation({
-    mutationFn: async (more: boolean) => {
-      const r = await fetch(`/api/fc/following?q=${encodeURIComponent(q.trim())}${more && next ? `&cursor=${encodeURIComponent(next)}` : ""}`);
-      const j = (await r.json()) as FollowRes;
-      if (!r.ok) throw new Error(j.error ?? "Couldn't load follows");
-      setUsers((u) => (more ? [...u, ...j.users] : j.users));
-      setNext(j.next);
-      if (!more) setPick({});
-      setMsg(null);
-    },
-  });
-  const have = new Set(book.map((b) => b.address.toLowerCase()));
-  const chosen = users.filter((u) => pick[u.fid] && u.address && !have.has(u.address.toLowerCase()));
-  const doImport = () => {
-    const labels = new Set(book.map((b) => b.label.toLowerCase()));
-    const add = chosen.map((u) => {
-      let label = u.username.slice(0, 60);
-      if (labels.has(label.toLowerCase())) label = `${label.slice(0, 50)}-fc${u.fid}`;
-      labels.add(label.toLowerCase());
-      return { id: uid(), label, address: u.address!, createdAt: Date.now(), name: `@${u.username}`, source: "farcaster" as const, fid: u.fid, tags: ["farcaster"] };
-    });
-    setBook([...book, ...add]);
-    setPick({});
-    setMsg(`Added ${add.length} contact${add.length === 1 ? "" : "s"} (tagged #farcaster).`);
-  };
-  return (
-    <div className="mt-2 space-y-2 rounded-lg border border-[var(--si-line)] p-2 text-xs">
-      <p className="text-[11px] text-[var(--si-dim)]">Type a Farcaster name or FID (yours, or anyone you follow along with). We read their public follow list and each person&apos;s verified wallet — free, no sign-in.</p>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) load.mutate(false); }}>
-        <input aria-label="Farcaster username or FID" value={q} onChange={(e) => setQ(e.target.value)} placeholder="@username or FID" className="h-8 min-w-0 flex-1 si-input px-2 text-xs" />
-        <Btn type="submit" size="sm" loading={load.isPending}>Load</Btn>
-      </form>
-      {load.error && <Notice tone="error">{load.error.message}</Notice>}
-      {msg && <p role="status" className="text-[var(--si-ok)]">{msg}</p>}
-      {users.length > 0 && (
-        <>
-          <ul className="max-h-56 divide-y divide-[var(--si-line)] overflow-y-auto">
-            {users.map((u) => {
-              const dup = !!u.address && have.has(u.address.toLowerCase());
-              const off = !u.address || dup;
-              return (
-                <li key={u.fid}>
-                  <label className={cn("flex items-center gap-2 py-1.5", off && "opacity-50")}>
-                    <input type="checkbox" disabled={off} checked={!!pick[u.fid] && !off} onChange={(e) => setPick((p) => ({ ...p, [u.fid]: e.target.checked }))} aria-label={`Import ${u.username}`} />
-                    <span className="min-w-0 flex-1 truncate"><b>{u.displayName}</b> <span className="text-[var(--si-cyan)]">@{u.username}</span></span>
-                    <span className="font-mono text-[10px] text-[var(--si-dim)]">{dup ? "saved" : u.address ? shortAddr(u.address) : "no wallet"}</span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex items-center gap-2">
-            <Btn size="sm" disabled={!chosen.length} onClick={doImport}>Add {chosen.length || ""} selected</Btn>
-            {next && <Btn size="sm" variant="ghost" loading={load.isPending} onClick={() => load.mutate(true)}>Load more</Btn>}
-          </div>
-        </>
-      )}
-    </div>
   );
 }

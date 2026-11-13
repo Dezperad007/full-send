@@ -144,13 +144,3 @@ describe("smarter contacts", () => {
     expect(dataSchema("contact", ME).safeParse({ ...c, tags: Array(9).fill("x") }).success).toBe(false);
   });
 });
-
-describe("farcaster follows import is keyless and guarded", () => {
-  it("route is rate limited, uses the public API, never a key", () => {
-    const route = readFileSync("src/app/api/fc/following/route.ts", "utf8");
-    const lib = readFileSync("src/lib/server/farcaster-following.ts", "utf8");
-    expect(route).toMatch(/guard\(req, "fc-following"/);
-    expect(lib).toMatch(/api\.farcaster\.xyz/);
-    expect(lib).not.toMatch(/neynar|api[-_]?key/i);
-  });
-});

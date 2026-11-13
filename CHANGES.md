@@ -2,6 +2,16 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.43 — Contacts: Farcaster import removed; Crews gets Edit
+- **Removed "Import from Farcaster follows"** from Contacts: the UI, `/api/fc/following`, `farcaster-following.ts` and their tests. Contacts you already saved — including ones imported earlier (source `farcaster`, `#farcaster` tag, fid) — are untouched and keep syncing. Tags, defaults, recent recipients and Send again are unchanged.
+- **Crews (verified end to end in a browser with a throwaway wallet, two sessions, 390px mobile):**
+  - New: **Edit crew** (rename, change coin, add/remove members by amount, amounts prefilled; Cancel discards). One form is used for create and edit with a live "N in crew" count.
+  - New: **Delete asks first** ("your contacts stay"). Delete button is now a proper 32px tap target.
+  - New: clearer empty states (no contacts → "Save a contact first"; contacts but no crews → "Tap New crew"). A crew whose contact was deleted shows an amber "N removed from contacts — Edit to fix", and Edit drops them on save.
+  - "last used" (was "last"): Repeat only prefills a draft.
+  - Verified working: create (name/amount validation), Repeat (prefills saved amounts, nothing signs), Select → "Send to N", sync of create/rename/delete between two sessions, no horizontal overflow with long names and 28 contacts.
+- tests/v343-contacts-crews.test.ts (5); browser e2e: scripts/e2e/e2e-crews.mjs. Auto-pay stays OFF; no spender changes.
+
 ## v3.42 — Auto-pay (built, tested, **OFF in production**)
 - **Auto-pay approval screen:** token, cap per period, every recipient + amount, schedule, end date and how to revoke — shown before anything is signed. **Auto-pay badge**, last-failure notice, **Revoke Auto-pay** (onchain `revoke`), Pause as the instant off switch, and an **execution history** (new `/api/schedules/runs`, table `si_autopay_runs`, FORCE RLS, server-only; applied + advisors clean). The Scheduled tab folds server results (runs, status, next run) back into this device.
 - **Recipient bound into the signature:** `extraData` = the one recipient. The executor refuses unless the stored recipient equals what the user signed; amounts may be lowered but never exceed the signed allowance.
