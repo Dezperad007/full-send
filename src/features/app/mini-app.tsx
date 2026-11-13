@@ -139,7 +139,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
           <AssetList w={w} />
           {!w.isWatch && !w.isDemo && <div className="mt-4"><EarnPanel /></div>}
         </div>
-        <div className={cn(tab !== "scheduled" && "hidden", wide && "lg:hidden")}><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
+        <div data-plans-anchor className={cn("scroll-mt-16", tab !== "scheduled" && "hidden", wide && "lg:hidden")}><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
         <div className={cn(tab !== "scheduled" && "hidden", wide && "lg:hidden")}>{w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}<SolanaPanel /></div>
         <div className={cn(tab !== "history" && "hidden", wide && "lg:hidden")}><HistoryPanel assets={ws.assets} /></div>
         <div className={cn(tab !== "contacts" && "hidden", wide && "lg:hidden")}><ContactsPanel assets={ws.assets} /></div>
@@ -147,7 +147,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
       </div>
       {wide && (
         <div className="hidden space-y-3 lg:block">
-          <SchedulesPanel assets={ws.assets} account={w.account ?? undefined} />
+          <div data-plans-anchor className="scroll-mt-16"><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
           {w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}
           <SolanaPanel />
           <HistoryPanel assets={ws.assets} />

@@ -2,6 +2,11 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.44 — Fix: send review crash ("This page couldn't load") and the dead-looking "Payments due" card
+- **Review crash (any send, not only multi-recipient schedules):** the send review and the History tab both read the same cached query (`["activity", address]`) but expected different shapes (the review wanted a list, History stores `{items, sources}`). Once onchain activity had loaded, opening Review threw `TypeError: object is not iterable` and, with no error boundary, the host showed its blank "This page couldn't load". Fixed at the source (the review now selects just the list via `selectActivityItems`), the safety check tolerates any shape, and a new `src/app/error.tsx` shows "Something went wrong · Try again · Back to home" instead of the blank page.
+- **"Payments due" card:** tapping *Open Plans* did switch to Plans, but on a phone the Plans panel is far below the card so nothing visibly happened. Now the whole card is tappable, it scrolls Plans into view, the tap target is 44px and the card sits above the decorative planet; the copy no longer mentions a "dismiss" button that never existed.
+- tests/v344-due-plans.test.ts (6). Reproduced and verified with a headless mobile browser, throwaway wallet, 1- and 2-recipient due schedules (never signs). Auto-pay stays OFF.
+
 ## v3.43 — Contacts: Farcaster import removed; Crews gets Edit
 - **Removed "Import from Farcaster follows"** from Contacts: the UI, `/api/fc/following`, `farcaster-following.ts` and their tests. Contacts you already saved — including ones imported earlier (source `farcaster`, `#farcaster` tag, fid) — are untouched and keep syncing. Tags, defaults, recent recipients and Send again are unchanged.
 - **Crews (verified end to end in a browser with a throwaway wallet, two sessions, 390px mobile):**

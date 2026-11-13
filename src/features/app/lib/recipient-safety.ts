@@ -18,8 +18,8 @@ export type RecipientCheck = {
 
 export function knownAddresses(history: HistoryEntry[], book: AddressBookEntry[]): Set<string> {
   const s = new Set<string>();
-  for (const c of book) s.add(c.address.toLowerCase());
-  for (const h of history) {
+  for (const c of Array.isArray(book) ? book : []) s.add(c.address.toLowerCase());
+  for (const h of Array.isArray(history) ? history : []) {
     if (h.demo) continue;
     for (const l of h.lines) if (l.to && l.status === "success") s.add(l.to.toLowerCase());
   }
@@ -89,16 +89,16 @@ export function buildSafetyContext(o: { history: HistoryEntry[]; book: AddressBo
     const cur = origin.get(k);
     if (!cur || (kind === "contact" && cur.kind !== "contact")) origin.set(k, { kind, label });
   };
-  for (const c of o.book) add(c.address, "contact", c.label);
+  for (const c of Array.isArray(o.book) ? o.book : []) add(c.address, "contact", c.label);
   for (const a of knownAddresses(o.history, [])) if (!known.has(a)) add(a, "history");
   const dust = new Map<string, number>();
-  for (const x of o.activity ?? []) {
+  for (const x of Array.isArray(o.activity) ? o.activity : []) {
     const cp = x.counterparty.toLowerCase();
     if (x.dir === "out") { if (!isDustTransfer(x) && !known.has(cp)) add(cp, "onchain"); continue; }
     const when = x.ts ?? 0;
     if (isDustTransfer(x) && (!when || now - when <= DUST_WINDOW_MS)) dust.set(cp, Math.max(dust.get(cp) ?? 0, when));
   }
-  return { known, origin, dust, onchain: o.activity != null };
+  return { known, origin, dust, onchain: Array.isArray(o.activity) };
 }
 
 export type RecipientAssessment = RecipientCheck & {

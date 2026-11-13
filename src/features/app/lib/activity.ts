@@ -105,3 +105,10 @@ export function parseRoutescan(json: unknown, owner: string, skipChainIds: numbe
   }
   return out;
 }
+
+/** The History tab caches the whole `/api/activity` response under ["activity", address]; the send review reads the same key and only wants the list. Accepts either shape so a shared cache can never crash a screen. */
+export function selectActivityItems(d: unknown): ActivityItem[] | null {
+  if (Array.isArray(d)) return d as ActivityItem[];
+  const items = (d as { items?: unknown } | null | undefined)?.items;
+  return Array.isArray(items) ? (items as ActivityItem[]) : null;
+}

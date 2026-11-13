@@ -8,7 +8,7 @@ import { useAtomValue } from "jotai";
 import { addressBookAtom, historyAtom } from "@/features/app/state/atoms";
 import { assessRecipient, buildSafetyContext, recipientWarnings } from "@/features/app/lib/recipient-safety";
 import { whatWillHappen } from "@/features/app/lib/what-happens";
-import type { ActivityItem } from "@/features/app/lib/activity";
+import { selectActivityItems, type ActivityItem } from "@/features/app/lib/activity";
 import { LARGE_SHARE, portfolioShare } from "@/features/app/lib/amounts";
 import { LIFI_DIAMOND } from "@/features/app/lib/quote-guard";
 import type { ResolvedRecipient , ExecLine , Address } from "@/features/app/lib/types";
@@ -136,8 +136,10 @@ export function ReviewPanel(props: {
     queryFn: async () => {
       const r = await fetch(`/api/activity?address=${props.account}`, { cache: "no-store" });
       if (!r.ok) throw new Error("activity unavailable");
-      return ((await r.json()) as { items: ActivityItem[] }).items;
+      return (await r.json()) as { items: ActivityItem[]; sources?: Record<string, boolean> };
     },
+    // The History tab caches the whole response under this same key; only the list is wanted here.
+    select: selectActivityItems,
   });
   const checks = useMemo(() => {
     const ctx = buildSafetyContext({ history, book, activity: activity.data ?? null });
