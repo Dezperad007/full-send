@@ -10,7 +10,7 @@ import type { CSSProperties, ReactElement } from "react";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import type { ShareKind } from "@/features/app/lib/share-copy";
 
-export type CardKind = ShareKind | "request" | "brand";
+export type CardKind = ShareKind | "request" | "brand" | "invite";
 export type CardData = {
   kind: CardKind;
   count: number;
@@ -25,21 +25,26 @@ export type CardData = {
   sym?: string;
   payee?: string;
   split?: number | null;
+  /** Plan cards: next run date, "YYYY-MM-DD" (opt-in, strictly shaped). */
+  nx?: string | null;
+  /** Receipt cards: short non-reversible reference (hash of the receipt id). */
+  ref?: string | null;
   /** data: URIs, resolved by the route. */
   logos: { target?: string; chain: Partial<Record<ChainKey, string>>; from: Record<string, string> };
   host: string;
 };
 
-// ─── palette ────────────────────────────────────────────────────────────────
-const INK = "#02050D";
+// ─── palette (v3.45 HUD system) ──────────────────────────────────────────────
 const ICE = "#7FDCFF";
 const STEEL = "#B9CBE6";
-const DIM = "#6F86A8";
+const DIM = "#7B93B6";
+const TXT = "#EAF4FF";
 const CHROME = "linear-gradient(180deg, #FFFFFF 0%, #DCE8F8 38%, #8FA6C6 52%, #E9F2FF 70%, #A9BEDB 100%)";
 const BLUE_METAL = "linear-gradient(135deg, #BFE0FF 0%, #4C8DFF 35%, #1B3F9A 60%, #7FB7FF 100%)";
 const ABS: CSSProperties = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex" };
+const CHAIN_COUNT = Object.keys(CHAINS).length;
 
-// ─── fonts (static instances, OFL) ──────────────────────────────────────────
+// ─── fonts (static instances, OFL: Orbitron, Inter Tight, JetBrains Mono) ───
 type CardFont = { name: string; data: Buffer; weight: 500 | 700 | 800; style: "normal" };
 let fontCache: CardFont[] | null = null;
 export function cardFonts() {
@@ -47,78 +52,46 @@ export function cardFonts() {
   const dir = path.join(process.cwd(), "src/assets/fonts");
   const load = (f: string) => { try { return fs.readFileSync(path.join(dir, f)); } catch { return null; } };
   const out: CardFont[] = [];
-  const o = load("Orbitron-ExtraBold.ttf"), m = load("InterTight-Medium.ttf"), b = load("InterTight-Bold.ttf");
+  const o = load("Orbitron-ExtraBold.ttf"), m = load("InterTight-Medium.ttf"), b = load("InterTight-Bold.ttf"), jm = load("JetBrainsMono-Medium.ttf"), jb = load("JetBrainsMono-Bold.ttf");
   if (o) out.push({ name: "Orbitron", data: o, weight: 800, style: "normal" });
   if (m) out.push({ name: "Body", data: m, weight: 500, style: "normal" });
   if (b) out.push({ name: "Body", data: b, weight: 700, style: "normal" });
+  if (jm) out.push({ name: "Mono", data: jm, weight: 500, style: "normal" });
+  if (jb) out.push({ name: "Mono", data: jb, weight: 700, style: "normal" });
   return (fontCache = out);
 }
 
-// ─── deterministic starfield ────────────────────────────────────────────────
-function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-function Stars({ seed, w, h }: { seed: number; w: number; h: number }) {
-  const r = rng(seed);
-  const stars = Array.from({ length: 110 }, () => ({ x: r() * w, y: r() * h, s: r() < 0.08 ? 3 : r() < 0.35 ? 2 : 1, o: 0.25 + r() * 0.7 }));
-  return (
-    <div style={{ ...ABS }}>
-      {stars.map((st, i) => (
-        <div key={i} style={{ position: "absolute", left: st.x, top: st.y, width: st.s, height: st.s, borderRadius: 9, backgroundColor: st.s === 3 ? "#DDF3FF" : "#FFFFFF", opacity: st.o, boxShadow: st.s === 3 ? "0 0 8px #9FDCFF" : "none" }} />
-      ))}
-    </div>
-  );
-}
-
-function Backdrop({ w, h, seed, planet }: { w: number; h: number; seed: number; planet: "br" | "tr" | "none" }) {
-  const P = Math.round(h * 0.95);
-  return (
-    <div style={{ ...ABS, overflow: "hidden", backgroundColor: INK }}>
-      <div style={{ ...ABS, backgroundImage: "radial-gradient(ellipse at 85% 10%, rgba(64,132,255,0.38) 0%, rgba(20,50,140,0.18) 32%, transparent 60%)" }} />
-      <div style={{ ...ABS, backgroundImage: "radial-gradient(ellipse at 5% 100%, rgba(127,220,255,0.16) 0%, transparent 45%)" }} />
-      <div style={{ ...ABS, backgroundImage: "radial-gradient(ellipse at 50% 55%, rgba(30,70,170,0.10) 0%, transparent 60%)" }} />
-      <Stars seed={seed} w={w} h={h} />
-      {planet !== "none" && (
-        <div style={{ position: "absolute", display: "flex", width: P, height: P, right: -P * 0.42, ...(planet === "br" ? { bottom: -P * 0.55 } : { top: -P * 0.6 }), borderRadius: P, backgroundImage: "radial-gradient(circle at 30% 28%, #CFE4FF 0%, #6C9EF0 16%, #2A5BD7 38%, #0D2466 64%, #050C24 82%)", boxShadow: "0 0 120px rgba(76,141,255,0.45), inset -40px -40px 80px rgba(0,0,0,0.6)", opacity: 0.85 }} />
-      )}
-      {planet !== "none" && (
-        <div style={{ position: "absolute", display: "flex", width: P * 1.7, height: P * 0.34, right: -P * 0.78, ...(planet === "br" ? { bottom: P * 0.02 } : { top: -P * 0.04 }), borderRadius: P, border: "2px solid rgba(170,210,255,0.35)", transform: "rotate(-14deg)" }} />
-      )}
-      {/* chrome frame */}
-      <div style={{ position: "absolute", display: "flex", top: 20, left: 20, right: 20, bottom: 20, borderRadius: 30, border: "1.5px solid rgba(170,205,255,0.22)" }} />
-      <div style={{ position: "absolute", display: "flex", top: 20, left: 80, right: 80, height: 1.5, backgroundImage: "linear-gradient(90deg, transparent, rgba(220,240,255,0.85), transparent)" }} />
-    </div>
-  );
-}
-
 // ─── atoms ──────────────────────────────────────────────────────────────────
+const orbSrc = (zora: boolean) => localAsset("logos", zora ? "orb-zora" : "orb-brand");
+
 function Wordmark({ size }: { size: number }) {
+  const orb = orbSrc(false);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <div style={{ display: "flex", width: size * 1.1, height: size * 1.1, borderRadius: size, backgroundImage: BLUE_METAL, boxShadow: `0 0 ${size}px rgba(76,141,255,0.6)`, alignItems: "center", justifyContent: "center" }}>
-        <div style={{ display: "flex", width: size * 0.42, height: size * 0.42, borderRadius: size, backgroundColor: "#EAF4FF" }} />
-      </div>
-      <div style={{ display: "flex", fontFamily: "Orbitron", fontWeight: 800, fontSize: size, letterSpacing: size * 0.12, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>FULL SEND</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      {orb ? <img src={orb} width={size * 2} height={size * 2} alt="" style={{ width: size * 2, height: size * 2, marginLeft: -size * 0.4, marginRight: -size * 0.2 }} /> : <div style={{ display: "flex", width: size * 1.2, height: size * 1.2, borderRadius: size, backgroundImage: BLUE_METAL }} />}
+      <div style={{ display: "flex", fontFamily: "Orbitron", fontWeight: 800, fontSize: size, letterSpacing: size * 0.14, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>FULL SEND</div>
     </div>
   );
 }
 
 function KindPill({ label }: { label: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 20px", borderRadius: 999, border: "1.5px solid rgba(127,220,255,0.45)", backgroundColor: "rgba(20,50,110,0.45)" }}>
-      <div style={{ display: "flex", width: 9, height: 9, borderRadius: 9, backgroundColor: ICE, boxShadow: `0 0 10px ${ICE}` }} />
-      <div style={{ display: "flex", fontFamily: "Body", fontWeight: 700, fontSize: 18, letterSpacing: 4, color: "#DDEBFF" }}>{label}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 18px", borderRadius: 8, border: "1.5px solid rgba(127,220,255,0.5)", backgroundColor: "rgba(10,30,72,0.55)" }}>
+      <div style={{ display: "flex", width: 8, height: 8, borderRadius: 8, backgroundColor: ICE, boxShadow: `0 0 10px ${ICE}` }} />
+      <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 17, letterSpacing: 3, color: "#DDEBFF" }}>{label}</div>
     </div>
   );
 }
 
-function Orb({ size, label, logo, glow = ICE }: { size: number; label: string; logo?: string; glow?: string }) {
+/** Glossy token/chain orb: metallic-blue ring, black glass, specular sheen. Logo (if any) fills the glass. */
+function TokenOrb({ size, label, logo, glow = ICE, inset = 1 }: { size: number; label: string; logo?: string; glow?: string; inset?: number }) {
+  const pad = Math.max(3, size * 0.05);
   return (
-    <div style={{ display: "flex", width: size, height: size, borderRadius: size, padding: Math.max(3, size * 0.045), backgroundImage: CHROME, boxShadow: `0 0 ${size * 0.45}px ${glow}66, 0 0 ${size * 0.12}px ${glow}AA` }}>
-      <div style={{ display: "flex", flex: 1, borderRadius: size, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundImage: "radial-gradient(circle at 32% 28%, #3E6FD8 0%, #12286A 55%, #070F2C 100%)" }}>
-        {logo ? <img src={logo} width={size} height={size} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          : <div style={{ display: "flex", fontFamily: "Body", fontWeight: 700, fontSize: Math.max(12, size * (label.length > 4 ? 0.2 : 0.3)), color: "#EAF4FF", letterSpacing: 1 }}>{label.slice(0, 6)}</div>}
+    <div style={{ display: "flex", position: "relative", width: size, height: size, borderRadius: size, padding: pad, backgroundImage: BLUE_METAL, boxShadow: `0 0 ${size * 0.5}px ${glow}55, 0 0 ${size * 0.1}px ${glow}99` }}>
+      <div style={{ display: "flex", position: "relative", flex: 1, borderRadius: size, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundImage: "radial-gradient(circle at 34% 28%, #1E2B4A 0%, #060A16 70%)" }}>
+        {logo ? <img src={logo} width={size * inset} height={size * inset} alt="" style={{ width: `${inset * 100}%`, height: `${inset * 100}%`, borderRadius: size, objectFit: "cover" }} />
+          : <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: Math.max(12, size * (label.length > 4 ? 0.2 : 0.28)), color: TXT, letterSpacing: 1 }}>{label.slice(0, 6)}</div>}
+        <div style={{ position: "absolute", display: "flex", left: size * 0.12, top: size * 0.07, width: size * 0.42, height: size * 0.24, borderRadius: size, backgroundImage: "linear-gradient(160deg, rgba(255,255,255,0.42), rgba(255,255,255,0))", transform: "rotate(-28deg)" }} />
       </div>
     </div>
   );
@@ -126,128 +99,160 @@ function Orb({ size, label, logo, glow = ICE }: { size: number; label: string; l
 
 function ChainChip({ c, logo }: { c: ChainKey; logo?: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 16px 8px 8px", borderRadius: 999, backgroundColor: "rgba(10,24,60,0.7)", border: "1.5px solid rgba(150,195,255,0.28)" }}>
-      {logo ? <img src={logo} width={30} height={30} alt="" style={{ borderRadius: 30 }} /> : <div style={{ display: "flex", width: 30, height: 30, borderRadius: 30, backgroundColor: CHAINS[c].color }} />}
-      <div style={{ display: "flex", fontFamily: "Body", fontWeight: 500, fontSize: 22, color: "#E3EEFF" }}>{CHAINS[c].name}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 14px 6px 6px", borderRadius: 8, backgroundColor: "rgba(6,14,36,0.82)", border: "1.5px solid rgba(150,195,255,0.3)" }}>
+      {logo ? <img src={logo} width={28} height={28} alt="" style={{ borderRadius: 28 }} /> : <div style={{ display: "flex", width: 28, height: 28, borderRadius: 28, backgroundColor: CHAINS[c].color }} />}
+      <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 17, letterSpacing: 2, color: "#E3EEFF" }}>{CHAINS[c].short.toUpperCase()}</div>
     </div>
   );
 }
 
 const fmtUsd = (u: number) => `$${u >= 1000 ? u.toLocaleString("en-US", { maximumFractionDigits: 0 }) : u.toFixed(2)}`;
+const pad2 = (n: number) => String(Math.min(n, 999)).padStart(2, "0");
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+export function fmtNext(nx: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nx ?? "");
+  if (!m) return null;
+  const mo = Number(m[2]) - 1, da = Number(m[3]);
+  const t = new Date(Date.UTC(Number(m[1]), mo, da));
+  return t.getUTCMonth() === mo && t.getUTCDate() === da ? `${MONTHS[mo]} ${String(da).padStart(2, "0")}` : null;
+}
 
-// ─── hero visuals (each draws inside a box of `S` px) ───────────────────────
-function SendVisual({ d, S }: { d: CardData; S: number }) {
-  const n = d.count, shown = Math.min(n, 12), R = S * 0.42, cx = S / 2, cy = S / 2;
-  const core = d.chains[0];
+function Readouts({ items }: { items: [string, string][] }) {
   return (
-    <div style={{ display: "flex", position: "relative", width: S, height: S }}>
-      <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-        <circle cx={cx} cy={cy} r={R} fill="none" stroke="rgba(127,220,255,0.35)" strokeWidth="2" strokeDasharray="4 10" />
-        <circle cx={cx} cy={cy} r={R * 0.68} fill="none" stroke="rgba(170,205,255,0.18)" strokeWidth="1.5" />
-        {Array.from({ length: shown }, (_, i) => { const a = (i / shown) * Math.PI * 2 - Math.PI / 2; return <line key={i} x1={cx} y1={cy} x2={cx + Math.cos(a) * R} y2={cy + Math.sin(a) * R} stroke="rgba(127,220,255,0.22)" strokeWidth="1.5" />; })}
-      </svg>
-      {Array.from({ length: shown }, (_, i) => {
-        const a = (i / shown) * Math.PI * 2 - Math.PI / 2, s = S * 0.075;
-        return <div key={i} style={{ position: "absolute", display: "flex", left: cx + Math.cos(a) * R - s / 2, top: cy + Math.sin(a) * R - s / 2, width: s, height: s, borderRadius: s, backgroundImage: "radial-gradient(circle at 35% 30%, #FFFFFF, #8FD8FF 45%, #2F7BFF)", boxShadow: "0 0 18px rgba(127,220,255,0.9)" }} />;
-      })}
-      <div style={{ position: "absolute", display: "flex", left: cx - S * 0.17, top: cy - S * 0.17 }}>
-        <Orb size={S * 0.34} label={core ? CHAINS[core].short : "FS"} logo={core ? d.logos.chain[core] : undefined} />
-      </div>
-      {n > shown && <div style={{ position: "absolute", display: "flex", right: 0, bottom: S * 0.04, fontFamily: "Body", fontWeight: 700, fontSize: 26, color: ICE }}>{`+${n - shown}`}</div>}
+    <div style={{ display: "flex", marginTop: 30 }}>
+      {items.slice(0, 3).map(([k, v], i) => (
+        <div key={k + i} style={{ display: "flex", flexDirection: "column", paddingLeft: 16, marginRight: 38, borderLeft: "2px solid rgba(127,220,255,0.55)" }}>
+          <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 500, fontSize: 16, letterSpacing: 3, color: DIM }}>{k}</div>
+          <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: v.length > 9 ? 24 : 32, color: TXT, marginTop: 6 }}>{v}</div>
+        </div>
+      ))}
     </div>
   );
 }
 
-function Arc({ W, H, from, to, lift }: { W: number; H: number; from: [number, number]; to: [number, number]; lift: number }) {
+// ─── hero visuals (each draws inside a box of `S` px) ───────────────────────
+const bead = (s: number): CSSProperties => ({ display: "flex", width: s, height: s, borderRadius: s, backgroundImage: "radial-gradient(circle at 35% 30%, #FFFFFF, #8FD8FF 45%, #2F7BFF)", boxShadow: "0 0 16px rgba(127,220,255,0.85)" });
+
+/** The brand orb (or the Zora orb on Zora) with an orbit of recipients. */
+function OrbitVisual({ d, S, count }: { d: CardData; S: number; count: number }) {
+  const zora = d.chains[0] === "zora";
+  const src = orbSrc(zora);
+  const shown = Math.min(count, 12), R = S * 0.5, cx = S / 2, cy = S / 2, os = S * 0.92;
+  return (
+    <div style={{ display: "flex", position: "relative", width: S, height: S }}>
+      <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
+        <circle cx={cx} cy={cy} r={R} fill="none" stroke="rgba(127,220,255,0.38)" strokeWidth="2" strokeDasharray="3 11" />
+        <circle cx={cx} cy={cy} r={R * 0.74} fill="none" stroke="rgba(170,205,255,0.14)" strokeWidth="1.5" />
+        {Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * Math.PI * 2, r1 = R * 1.06, r2 = R * (i % 3 === 0 ? 1.14 : 1.1); return <line key={i} x1={cx + Math.cos(a) * r1} y1={cy + Math.sin(a) * r1} x2={cx + Math.cos(a) * r2} y2={cy + Math.sin(a) * r2} stroke={`rgba(150,205,255,${i % 3 === 0 ? 0.55 : 0.28})`} strokeWidth="1.5" />; })}
+        {Array.from({ length: shown }, (_, i) => { const a = (i / shown) * Math.PI * 2 - Math.PI / 2; return <line key={i} x1={cx + Math.cos(a) * S * 0.28} y1={cy + Math.sin(a) * S * 0.28} x2={cx + Math.cos(a) * R} y2={cy + Math.sin(a) * R} stroke="rgba(127,220,255,0.2)" strokeWidth="1.5" />; })}
+      </svg>
+      <div style={{ position: "absolute", display: "flex", left: (S - os) / 2, top: (S - os) / 2 }}>
+        {src ? <img src={src} width={os} height={os} alt="" style={{ width: os, height: os }} /> : <TokenOrb size={S * 0.4} label="FS" />}
+      </div>
+      {Array.from({ length: shown }, (_, i) => {
+        const a = (i / shown) * Math.PI * 2 - Math.PI / 2, s = S * 0.05;
+        return <div key={i} style={{ position: "absolute", ...bead(s), left: cx + Math.cos(a) * R - s / 2, top: cy + Math.sin(a) * R - s / 2 }} />;
+      })}
+      {count > shown && <div style={{ position: "absolute", display: "flex", left: 0, top: 0, fontFamily: "Mono", fontWeight: 700, fontSize: 24, letterSpacing: 2, color: ICE }}>{`+${count - shown} MORE`}</div>}
+    </div>
+  );
+}
+
+function Arc({ W, H, from, to, lift, id }: { W: number; H: number; from: [number, number]; to: [number, number]; lift: number; id: string }) {
   const mx = (from[0] + to[0]) / 2, my = Math.min(from[1], to[1]) - lift;
   const p = `M ${from[0]} ${from[1]} Q ${mx} ${my} ${to[0]} ${to[1]}`;
-  // comet position at t=0.62 on the quadratic
   const t = 0.62, cx = (1 - t) ** 2 * from[0] + 2 * (1 - t) * t * mx + t * t * to[0], cy = (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * my + t * t * to[1];
   return (
     <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
       <defs>
-        <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#4C8DFF" stopOpacity="0.2" />
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#4C8DFF" stopOpacity="0.25" />
           <stop offset="0.6" stopColor="#7FDCFF" stopOpacity="0.95" />
           <stop offset="1" stopColor="#FFFFFF" stopOpacity="0.9" />
         </linearGradient>
       </defs>
       <path d={p} fill="none" stroke="rgba(127,220,255,0.12)" strokeWidth="14" />
-      <path d={p} fill="none" stroke="url(#arc)" strokeWidth="3.5" strokeDasharray="2 9" strokeLinecap="round" />
+      <path d={p} fill="none" stroke={`url(#${id})`} strokeWidth="3.5" strokeDasharray="2 9" strokeLinecap="round" />
       <circle cx={cx} cy={cy} r="9" fill="#EAF8FF" />
-      <circle cx={cx} cy={cy} r="20" fill="rgba(127,220,255,0.25)" />
+      <circle cx={cx} cy={cy} r="21" fill="rgba(127,220,255,0.25)" />
     </svg>
   );
 }
 
 function SwapVisual({ d, S }: { d: CardData; S: number }) {
-  const W = S * 1.35, H = S;
+  const W = S * 1.3, H = S;
   const froms = (d.from.length ? d.from : ["?"]).slice(0, 3);
-  const fs = S * 0.2, ts = S * 0.36;
-  const tx = W - ts - 8, ty = H / 2 - ts / 2;
-  const ys = froms.map((_, i) => H / 2 + (i - (froms.length - 1) / 2) * fs * 1.35);
+  const fs = S * 0.19, ts = S * 0.4;
+  const tx = W - ts - 10, ty = H / 2 - ts / 2;
+  const ys = froms.map((_, i) => H / 2 + (i - (froms.length - 1) / 2) * fs * 1.45);
   return (
     <div style={{ display: "flex", position: "relative", width: W, height: H }}>
       <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
-        <defs>
-          <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4C8DFF" stopOpacity="0.25" /><stop offset="1" stopColor="#BFF0FF" stopOpacity="0.95" /></linearGradient>
-        </defs>
+        <defs><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4C8DFF" stopOpacity="0.25" /><stop offset="1" stopColor="#BFF0FF" stopOpacity="0.95" /></linearGradient></defs>
         {ys.map((y, i) => <path key={i} d={`M ${fs + 10} ${y} C ${W * 0.45} ${y}, ${W * 0.5} ${H / 2}, ${tx} ${H / 2}`} fill="none" stroke="url(#sw)" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />)}
-        <circle cx={tx + ts / 2} cy={H / 2} r={ts * 0.72} fill="none" stroke="rgba(127,220,255,0.3)" strokeWidth="1.5" strokeDasharray="3 9" />
+        <circle cx={tx + ts / 2} cy={H / 2} r={ts * 0.72} fill="none" stroke="rgba(127,220,255,0.32)" strokeWidth="1.5" strokeDasharray="3 9" />
+        <ellipse cx={tx + ts / 2} cy={H / 2} rx={ts * 0.95} ry={ts * 0.3} fill="none" stroke="rgba(127,220,255,0.4)" strokeWidth="2" transform={`rotate(-20 ${tx + ts / 2} ${H / 2})`} />
       </svg>
-      {froms.map((s, i) => <div key={s + i} style={{ position: "absolute", display: "flex", left: 0, top: ys[i] - fs / 2 }}><Orb size={fs} label={s} logo={d.logos.from[s]} glow="#4C8DFF" /></div>)}
-      <div style={{ position: "absolute", display: "flex", left: tx, top: ty }}><Orb size={ts} label={d.target ?? "?"} logo={d.logos.target} /></div>
+      {froms.map((s, i) => <div key={s + i} style={{ position: "absolute", display: "flex", left: 0, top: ys[i] - fs / 2 }}><TokenOrb size={fs} label={s} logo={d.logos.from[s]} glow="#4C8DFF" /></div>)}
+      <div style={{ position: "absolute", display: "flex", left: tx, top: ty }}><TokenOrb size={ts} label={d.target ?? "?"} logo={d.logos.target} /></div>
+      {d.from.length > 3 && <div style={{ position: "absolute", display: "flex", left: 0, bottom: 0, fontFamily: "Mono", fontWeight: 700, fontSize: 22, color: ICE }}>{`+${d.from.length - 3}`}</div>}
     </div>
   );
 }
 
 function BridgeVisual({ d, S }: { d: CardData; S: number }) {
-  const W = S * 1.35, H = S, ps = S * 0.3;
+  const W = S * 1.3, H = S, ps = S * 0.3;
   const a = d.chains[0], b = d.dest ?? d.chains[1] ?? d.chains[0];
-  const A: [number, number] = [ps / 2 + 6, H * 0.72], B: [number, number] = [W - ps / 2 - 6, H * 0.72];
+  const A: [number, number] = [ps / 2 + 6, H * 0.66], B: [number, number] = [W - ps / 2 - 6, H * 0.66];
+  const lab = (c: ChainKey | undefined, x: number) => <div style={{ position: "absolute", display: "flex", left: x - 60, width: 120, justifyContent: "center", top: H * 0.66 + ps / 2 + 14, fontFamily: "Mono", fontWeight: 700, fontSize: 17, letterSpacing: 3, color: STEEL }}>{c ? CHAINS[c].short.toUpperCase() : "?"}</div>;
   return (
     <div style={{ display: "flex", position: "relative", width: W, height: H }}>
-      <Arc W={W} H={H} from={[A[0] + ps * 0.3, A[1] - ps * 0.42]} to={[B[0] - ps * 0.3, B[1] - ps * 0.42]} lift={H * 0.42} />
-      <div style={{ position: "absolute", display: "flex", left: A[0] - ps / 2, top: A[1] - ps / 2 }}><Orb size={ps} label={a ? CHAINS[a].short : "?"} logo={a ? d.logos.chain[a] : undefined} glow="#4C8DFF" /></div>
-      <div style={{ position: "absolute", display: "flex", left: B[0] - ps / 2, top: B[1] - ps / 2 }}><Orb size={ps} label={b ? CHAINS[b].short : "?"} logo={b ? d.logos.chain[b] : undefined} /></div>
-      {d.target && <div style={{ position: "absolute", display: "flex", left: W / 2 - S * 0.07, top: H * 0.06 }}><Orb size={S * 0.14} label={d.target} logo={d.logos.target} /></div>}
+      <Arc id="bgarc" W={W} H={H} from={[A[0] + ps * 0.3, A[1] - ps * 0.42]} to={[B[0] - ps * 0.3, B[1] - ps * 0.42]} lift={H * 0.4} />
+      <div style={{ position: "absolute", display: "flex", left: A[0] - ps / 2, top: A[1] - ps / 2 }}><TokenOrb size={ps} label={a ? CHAINS[a].short : "?"} logo={a ? d.logos.chain[a] : undefined} glow="#4C8DFF" inset={0.62} /></div>
+      <div style={{ position: "absolute", display: "flex", left: B[0] - ps / 2, top: B[1] - ps / 2 }}><TokenOrb size={ps} label={b ? CHAINS[b].short : "?"} logo={b ? d.logos.chain[b] : undefined} inset={0.62} /></div>
+      {lab(a, A[0])}{lab(b, B[0])}
+      {d.target && <div style={{ position: "absolute", display: "flex", left: W / 2 - S * 0.075, top: H * 0.1 }}><TokenOrb size={S * 0.15} label={d.target} logo={d.logos.target} /></div>}
     </div>
   );
 }
 
 function TradeVisual({ d, S }: { d: CardData; S: number }) {
-  const os = S * 0.44, c = d.chains[0];
+  const os = S * 0.46, c = d.chains[0];
   return (
     <div style={{ display: "flex", position: "relative", width: S, height: S, alignItems: "center", justifyContent: "center" }}>
       <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-        <ellipse cx={S / 2} cy={S / 2} rx={S * 0.47} ry={S * 0.17} fill="none" stroke="rgba(127,220,255,0.45)" strokeWidth="2" transform={`rotate(-20 ${S / 2} ${S / 2})`} />
-        <ellipse cx={S / 2} cy={S / 2} rx={S * 0.4} ry={S * 0.4} fill="none" stroke="rgba(170,205,255,0.16)" strokeWidth="1.5" strokeDasharray="3 10" />
-        <circle cx={S * 0.92} cy={S * 0.36} r="8" fill="#EAF8FF" />
-        <circle cx={S * 0.08} cy={S * 0.64} r="5" fill="#7FDCFF" />
+        <ellipse cx={S / 2} cy={S / 2} rx={S * 0.48} ry={S * 0.17} fill="none" stroke="rgba(127,220,255,0.5)" strokeWidth="2.5" transform={`rotate(-20 ${S / 2} ${S / 2})`} />
+        <circle cx={S / 2} cy={S / 2} r={S * 0.4} fill="none" stroke="rgba(170,205,255,0.2)" strokeWidth="1.5" strokeDasharray="3 10" />
+        <circle cx={S * 0.93} cy={S * 0.35} r="8" fill="#EAF8FF" />
+        <circle cx={S * 0.93} cy={S * 0.35} r="19" fill="rgba(127,220,255,0.25)" />
+        <circle cx={S * 0.08} cy={S * 0.65} r="5" fill="#7FDCFF" />
       </svg>
-      <Orb size={os} label={d.target ?? "?"} logo={d.logos.target} />
-      {c && <div style={{ position: "absolute", display: "flex", left: S / 2 + os * 0.22, top: S / 2 + os * 0.18 }}><Orb size={os * 0.32} label={CHAINS[c].short} logo={d.logos.chain[c]} glow="#4C8DFF" /></div>}
+      <TokenOrb size={os} label={d.target ?? "?"} logo={d.logos.target} />
+      {c && <div style={{ position: "absolute", display: "flex", left: S / 2 + os * 0.24, top: S / 2 + os * 0.2 }}><TokenOrb size={os * 0.32} label={CHAINS[c].short} logo={d.logos.chain[c]} glow="#4C8DFF" inset={0.66} /></div>}
     </div>
   );
 }
 
 const CAD_SHORT: Record<string, string> = { daily: "DAILY", weekly: "WEEKLY", biweekly: "2 WEEKS", monthly: "MONTHLY", once: "ONCE" };
 function PlanVisual({ d, S }: { d: CardData; S: number }) {
-  const R = S * 0.42, c = S / 2;
+  const R = S * 0.4, c = S / 2;
   const arcEnd = { daily: 0.95, weekly: 0.6, biweekly: 0.45, monthly: 0.3, once: 0.12 }[d.cad ?? "weekly"] ?? 0.6;
   const a1 = -Math.PI / 2, a2 = a1 + arcEnd * Math.PI * 2;
   const large = arcEnd > 0.5 ? 1 : 0;
+  const next = fmtNext(d.nx);
   return (
     <div style={{ display: "flex", position: "relative", width: S, height: S, alignItems: "center", justifyContent: "center" }}>
       <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-        <circle cx={c} cy={c} r={R} fill="rgba(10,25,70,0.55)" stroke="rgba(170,205,255,0.25)" strokeWidth="2" />
-        {Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return <line key={i} x1={c + Math.cos(a) * R * 0.86} y1={c + Math.sin(a) * R * 0.86} x2={c + Math.cos(a) * R * 0.95} y2={c + Math.sin(a) * R * 0.95} stroke="rgba(200,225,255,0.55)" strokeWidth={i % 3 === 0 ? 4 : 2} />; })}
-        <path d={`M ${c + Math.cos(a1) * R * 1.1} ${c + Math.sin(a1) * R * 1.1} A ${R * 1.1} ${R * 1.1} 0 ${large} 1 ${c + Math.cos(a2) * R * 1.1} ${c + Math.sin(a2) * R * 1.1}`} fill="none" stroke="#7FDCFF" strokeWidth="6" strokeLinecap="round" />
-        <circle cx={c + Math.cos(a2) * R * 1.1} cy={c + Math.sin(a2) * R * 1.1} r="11" fill="#EAF8FF" />
+        <circle cx={c} cy={c} r={R} fill="rgba(6,14,38,0.7)" stroke="rgba(170,205,255,0.3)" strokeWidth="2" />
+        <circle cx={c} cy={c} r={R * 0.78} fill="none" stroke="rgba(127,220,255,0.16)" strokeWidth="1.5" strokeDasharray="2 8" />
+        {Array.from({ length: 60 }, (_, i) => { const a = (i / 60) * Math.PI * 2, big = i % 5 === 0; return <line key={i} x1={c + Math.cos(a) * R * (big ? 0.88 : 0.93)} y1={c + Math.sin(a) * R * (big ? 0.88 : 0.93)} x2={c + Math.cos(a) * R * 0.98} y2={c + Math.sin(a) * R * 0.98} stroke={`rgba(200,225,255,${big ? 0.65 : 0.3})`} strokeWidth={big ? 3 : 1.5} />; })}
+        <path d={`M ${c + Math.cos(a1) * R * 1.12} ${c + Math.sin(a1) * R * 1.12} A ${R * 1.12} ${R * 1.12} 0 ${large} 1 ${c + Math.cos(a2) * R * 1.12} ${c + Math.sin(a2) * R * 1.12}`} fill="none" stroke="#7FDCFF" strokeWidth="6" strokeLinecap="round" />
+        <circle cx={c + Math.cos(a2) * R * 1.12} cy={c + Math.sin(a2) * R * 1.12} r="11" fill="#EAF8FF" />
+        <circle cx={c + Math.cos(a2) * R * 1.12} cy={c + Math.sin(a2) * R * 1.12} r="24" fill="rgba(127,220,255,0.25)" />
       </svg>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <div style={{ display: "flex", fontFamily: "Orbitron", fontWeight: 800, fontSize: S * 0.085, letterSpacing: 4, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>{CAD_SHORT[d.cad ?? ""] ?? "REPEAT"}</div>
-        <div style={{ display: "flex", fontFamily: "Body", fontWeight: 500, fontSize: S * 0.05, color: STEEL, marginTop: 8 }}>{`${d.count} recipient${d.count === 1 ? "" : "s"}`}</div>
+        <div style={{ display: "flex", fontFamily: "Orbitron", fontWeight: 800, fontSize: S * 0.095, letterSpacing: 4, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>{CAD_SHORT[d.cad ?? ""] ?? "REPEAT"}</div>
+        {next && <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: S * 0.058, letterSpacing: 2, color: ICE, marginTop: 16 }}>{`NEXT · ${next}`}</div>}
       </div>
     </div>
   );
@@ -257,9 +262,9 @@ function MilestoneVisual({ d, S }: { d: CardData; S: number }) {
   return (
     <div style={{ display: "flex", position: "relative", width: S, height: S, alignItems: "center", justifyContent: "center" }}>
       <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-        <circle cx={S / 2} cy={S / 2} r={S * 0.44} fill="none" stroke="rgba(127,220,255,0.5)" strokeWidth="3" />
-        <circle cx={S / 2} cy={S / 2} r={S * 0.38} fill="rgba(12,30,80,0.6)" stroke="rgba(170,205,255,0.25)" strokeWidth="1.5" strokeDasharray="2 8" />
-        {Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return <circle key={i} cx={S / 2 + Math.cos(a) * S * 0.47} cy={S / 2 + Math.sin(a) * S * 0.47} r={i % 2 ? 2 : 4} fill="#BFE8FF" />; })}
+        <circle cx={S / 2} cy={S / 2} r={S * 0.42} fill="rgba(6,14,38,0.7)" stroke="rgba(127,220,255,0.5)" strokeWidth="3" />
+        <circle cx={S / 2} cy={S / 2} r={S * 0.35} fill="none" stroke="rgba(170,205,255,0.25)" strokeWidth="1.5" strokeDasharray="2 8" />
+        {Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, r1 = S * 0.45, r2 = S * (i % 4 === 0 ? 0.5 : 0.47); return <line key={i} x1={S / 2 + Math.cos(a) * r1} y1={S / 2 + Math.sin(a) * r1} x2={S / 2 + Math.cos(a) * r2} y2={S / 2 + Math.sin(a) * r2} stroke={`rgba(190,232,255,${i % 4 === 0 ? 0.8 : 0.4})`} strokeWidth="2" />; })}
       </svg>
       <div style={{ display: "flex", fontFamily: "Orbitron", fontWeight: 800, fontSize: S * (String(d.count).length > 2 ? 0.2 : 0.26), backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>{String(d.count)}</div>
     </div>
@@ -271,89 +276,105 @@ function RequestVisual({ d, S }: { d: CardData; S: number }) {
   return (
     <div style={{ display: "flex", position: "relative", width: S, height: S, alignItems: "center", justifyContent: "center" }}>
       <svg width={S} height={S} style={{ position: "absolute", left: 0, top: 0 }}>
-        <circle cx={S / 2} cy={S / 2} r={S * 0.42} fill="none" stroke="rgba(127,220,255,0.35)" strokeWidth="2" strokeDasharray="4 10" />
+        <circle cx={S / 2} cy={S / 2} r={S * 0.44} fill="none" stroke="rgba(127,220,255,0.38)" strokeWidth="2" strokeDasharray="3 11" />
+        <circle cx={S / 2} cy={S / 2} r={S * 0.33} fill="none" stroke="rgba(170,205,255,0.16)" strokeWidth="1.5" />
+        {Array.from({ length: 4 }, (_, i) => { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; return <line key={i} x1={S / 2 + Math.cos(a) * S * 0.33} y1={S / 2 + Math.sin(a) * S * 0.33} x2={S / 2 + Math.cos(a) * S * 0.44} y2={S / 2 + Math.sin(a) * S * 0.44} stroke="rgba(127,220,255,0.4)" strokeWidth="2" />; })}
       </svg>
-      <Orb size={S * 0.4} label={d.sym ?? "?"} logo={d.logos.target} />
-      {c && <div style={{ position: "absolute", display: "flex", left: S * 0.62, top: S * 0.6 }}><Orb size={S * 0.14} label={CHAINS[c].short} logo={d.logos.chain[c]} glow="#4C8DFF" /></div>}
+      <TokenOrb size={S * 0.42} label={d.sym ?? "?"} logo={d.logos.target} />
+      {c && <div style={{ position: "absolute", display: "flex", left: S * 0.6, top: S * 0.6 }}><TokenOrb size={S * 0.14} label={CHAINS[c].short} logo={d.logos.chain[c]} glow="#4C8DFF" inset={0.66} /></div>}
     </div>
   );
 }
 
 // ─── copy on the card ───────────────────────────────────────────────────────
 const CAD_LONG: Record<string, string> = { daily: "Every day", weekly: "Every week", biweekly: "Every 2 weeks", monthly: "Every month", once: "One date, locked in" };
-function cardText(d: CardData): { pill: string; eyebrow: string; title: string; sub: string } {
+type CardText = { pill: string; eyebrow: string; title: string; sub: string; stats: [string, string][] };
+export function cardText(d: CardData): CardText {
   const amt = d.usd ? fmtUsd(d.usd) : null;
   const n = d.count, chainsN = d.chains.length;
-  const where = chainsN > 1 ? `${chainsN} chains` : d.chains[0] ? CHAINS[d.chains[0]].name : "";
-  const join = (...xs: (string | null | false | undefined)[]) => xs.filter(Boolean).join("  ·  ");
+  const chainsV = pad2(chainsN || 1);
+  const rcpt = d.ref ? "RECEIPT" : null;
+  const refStat: [string, string][] = d.ref ? [["REF", d.ref]] : [];
+  const take = (...xs: ([string, string] | null | false | "" | 0 | undefined)[]) => xs.filter(Boolean) as [string, string][];
   switch (d.kind) {
-    case "send": return { pill: n > 1 ? "BATCH SEND" : "SEND", eyebrow: "DELIVERED IN ONE TAP", title: n > 1 ? `${n} transfers` : "Sent.", sub: join(amt, where, n > 1 && "one signature") };
-    case "swap": return { pill: "SWAP", eyebrow: "SWEPT & SETTLED", title: `${(d.from.length ? d.from.slice(0, 2).join(" + ") + (d.from.length > 2 ? ` +${d.from.length - 2}` : "") : `${n} tokens`)} → ${d.target ?? "?"}`, sub: join(amt, where, `${n} token${n === 1 ? "" : "s"} in`) };
-    case "trade": return { pill: "TRADE", eyebrow: "NEW POSITION", title: d.target ?? "Token", sub: join(amt, d.chains[0] && `on ${CHAINS[d.chains[0]].name}`, "fees shown upfront") };
-    case "bridge": { const a = d.chains[0], b = d.dest ?? d.chains[1]; return { pill: "CROSS-CHAIN", eyebrow: "ACROSS THE GAP", title: `${a ? CHAINS[a].name : "?"} → ${b ? CHAINS[b].name : "?"}`, sub: join(amt, d.target, "single signature") }; }
-    case "plan": return { pill: "SCHEDULED", eyebrow: "PAYMENTS ON A SCHEDULE", title: CAD_LONG[d.cad ?? ""] ?? "On repeat", sub: join(`${n} recipient${n === 1 ? "" : "s"}`, amt, where) };
-    case "milestone": return { pill: "MILESTONE", eyebrow: "AND COUNTING", title: `${n} sends`, sub: join(where, "one tap each") };
-    case "request": return { pill: d.split ? "SPLIT" : "PAYMENT REQUEST", eyebrow: d.split ? `YOUR SHARE · 1 OF ${d.split}` : "REQUESTED", title: `${d.amount ?? ""} ${d.sym ?? ""}`, sub: join(d.payee && `to ${d.payee}`, d.chains[0] && CHAINS[d.chains[0]].name, "review before you pay") };
-    default: return { pill: "MULTI-CHAIN", eyebrow: "SEND · SWAP · TRADE", title: "One tap. Every chain.", sub: "Batch sends, sweeps and swaps — reviewed once, signed once." };
+    case "send": return { pill: rcpt ?? (n > 1 ? "BATCH SEND" : "SEND"), eyebrow: d.ref ? "// TRANSFER RECEIPT" : "// DELIVERED IN ONE TAP", title: n > 1 ? `${n} transfers` : "Sent.", sub: "One review. One signature.", stats: take(amt && ["TOTAL", amt], ["RECIPIENTS", pad2(n)], ["CHAINS", chainsV], !d.ref && !amt && ["SIGNATURES", "01"], ...refStat).slice(0, 3) };
+    case "swap": {
+      const fromTxt = d.from.length ? d.from.slice(0, 2).join(" + ") + (d.from.length > 2 ? ` +${d.from.length - 2}` : "") : `${n} tokens`;
+      return { pill: rcpt ?? "SWAP", eyebrow: d.ref ? "// SWAP RECEIPT" : "// SWEPT & SETTLED", title: `${fromTxt} → ${d.target ?? "?"}`, sub: `${n} token${n === 1 ? "" : "s"} in, one out`, stats: take(amt && ["TOTAL", amt], ["TOKENS IN", pad2(n)], ["TARGET", d.target ?? "?"], ["CHAINS", chainsV], ...refStat).slice(0, 3) };
+    }
+    case "trade": return { pill: "TRADE", eyebrow: "// NEW POSITION", title: d.target ?? "Token", sub: d.chains[0] ? `on ${CHAINS[d.chains[0]].name}` : "", stats: take(amt && ["AMOUNT", amt], ["ASSET", d.target ?? "?"], d.chains[0] && ["CHAIN", CHAINS[d.chains[0]].short.toUpperCase()], ["FEES", "UPFRONT"]).slice(0, 3) };
+    case "bridge": { const a = d.chains[0], b = d.dest ?? d.chains[1]; return { pill: "CROSS-CHAIN", eyebrow: "// ACROSS THE GAP", title: `${a ? CHAINS[a].name : "?"} → ${b ? CHAINS[b].name : "?"}`, sub: amt ? `${amt}${d.target ? ` · ${d.target}` : ""}` : d.target ? d.target : "Single signature", stats: take(amt && ["AMOUNT", amt], ["FROM", a ? CHAINS[a].short.toUpperCase() : "?"], ["TO", b ? CHAINS[b].short.toUpperCase() : "?"], ["SIGNATURES", "01"]).slice(0, 3) }; }
+    case "plan": { const nx = fmtNext(d.nx); return { pill: "SCHEDULED", eyebrow: "// PAYMENTS ON A SCHEDULE", title: CAD_LONG[d.cad ?? ""] ?? "On repeat", sub: amt ? `${amt} per run` : "Full Send keeps time.", stats: take(["CADENCE", CAD_SHORT[d.cad ?? ""] ?? "REPEAT"], ["RECIPIENTS", pad2(n)], nx ? ["NEXT RUN", nx] : ["CHAINS", chainsV], amt && nx && ["PER RUN", amt]).slice(0, 3) }; }
+    case "milestone": return { pill: "MILESTONE", eyebrow: "// AND COUNTING", title: `${n} sends`, sub: "Still one tap each.", stats: take(["SENDS", pad2(n)], ["CHAINS", chainsV], ["PER SEND", "ONE TAP"]) };
+    case "request": return { pill: d.split ? "SPLIT" : "PAYMENT REQUEST", eyebrow: d.split ? `// YOUR SHARE · 1 OF ${d.split}` : "// REQUESTED", title: `${d.amount ?? ""} ${d.sym ?? ""}`.trim(), sub: "Review before you pay.", stats: take(d.payee && ["PAYEE", d.payee], d.chains[0] && ["CHAIN", CHAINS[d.chains[0]].short.toUpperCase()], d.split && ["SPLIT", `1/${d.split}`]).slice(0, 3) };
+    case "invite": return { pill: "INVITE", eyebrow: "// YOU'RE INVITED", title: "Send smarter.", sub: "One tap. Every chain. A friend sent you.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["FEES", "UPFRONT"], ["KEYS", "YOURS"]) };
+    default: return { pill: "MULTI-CHAIN", eyebrow: "// SEND · SWAP · TRADE", title: "One tap. Every chain.", sub: "Batch sends, sweeps and swaps — reviewed once, signed once.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["REVIEW", "ONCE"], ["SIGN", "ONCE"]) };
   }
 }
 
 function Visual({ d, S }: { d: CardData; S: number }) {
   switch (d.kind) {
-    case "send": return <SendVisual d={d} S={S} />;
+    case "send": return <OrbitVisual d={d} S={S} count={d.count} />;
     case "swap": return <SwapVisual d={d} S={S} />;
     case "bridge": return <BridgeVisual d={d} S={S} />;
     case "trade": return <TradeVisual d={d} S={S} />;
     case "plan": return <PlanVisual d={d} S={S} />;
     case "milestone": return <MilestoneVisual d={d} S={S} />;
     case "request": return <RequestVisual d={d} S={S} />;
-    default: return <SendVisual d={{ ...d, count: 8 }} S={S} />;
+    case "invite": return <OrbitVisual d={{ ...d, chains: [] }} S={S} count={5} />;
+    default: return <OrbitVisual d={d} S={S} count={8} />;
   }
 }
 
-const SEEDS: Record<CardKind, number> = { send: 11, swap: 23, trade: 37, bridge: 41, plan: 53, milestone: 67, request: 71, brand: 83 };
-
-/** Pre-rendered backdrops (scripts/brand/gen-card-bg.mjs) — the starfield, nebula and planet are the slow part to rasterise. */
 export function backdropKey(kind: CardKind, h: number) {
-  return `bg-${kind}-${h}`;
-}
-export function BackdropOnly({ kind, w, h }: { kind: CardKind; w: number; h: number }): ReactElement {
-  return <div style={{ display: "flex", width: w, height: h, position: "relative" }}><Backdrop w={w} h={h} seed={SEEDS[kind]} planet={kind === "plan" || kind === "milestone" ? "tr" : "br"} /></div>;
+  return `bg-${kind === "invite" ? "brand" : kind}-${h}`;
 }
 
+/**
+ * Layout contract (v3.45): X draws its own label at the bottom-left of the image, so nothing essential lives in the
+ * bottom-left ~460×120 px. Wordmark top-left, kind tag top-right, copy + readouts left, hero visual right, chains + host
+ * bottom-right.
+ */
 export function ShareCard({ d, w = 1200, h = 800 }: { d: CardData; w?: number; h?: number }): ReactElement {
   const bg = localAsset("bg", backdropKey(d.kind, h), "jpeg");
   const t = cardText(d);
   const tall = h >= 760;
-  const S = Math.round(h * (tall ? 0.6 : 0.62));
-  const titleSize = t.title.length > 16 ? (tall ? 64 : 54) : tall ? 88 : 72;
+  const padX = tall ? 76 : 68;
+  const S = Math.round(h * (tall ? 0.52 : 0.6));
   const wide = d.kind === "swap" || d.kind === "bridge";
+  const titleSize = t.title.length > 18 ? (tall ? 58 : 50) : t.title.length > 12 ? (tall ? 72 : 60) : tall ? 92 : 76;
+  const colMax = wide ? w * 0.44 : w * 0.5;
   return (
-    <div style={{ display: "flex", width: w, height: h, position: "relative", fontFamily: "Body", color: "#EAF2FF" }}>
-      {bg ? <img src={bg} width={w} height={h} alt="" style={{ position: "absolute", left: 0, top: 0, width: w, height: h }} /> : <Backdrop w={w} h={h} seed={SEEDS[d.kind]} planet={d.kind === "plan" || d.kind === "milestone" ? "tr" : "br"} />}
-      <div style={{ ...ABS, flexDirection: "column", padding: tall ? "56px 72px 52px" : "44px 64px 40px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Wordmark size={tall ? 30 : 26} />
-          <KindPill label={t.pill} />
+    <div style={{ display: "flex", width: w, height: h, position: "relative", fontFamily: "Body", color: TXT, backgroundColor: "#02050D" }}>
+      {bg && <img src={bg} width={w} height={h} alt="" style={{ position: "absolute", left: 0, top: 0, width: w, height: h }} />}
+      {/* top bar */}
+      <div style={{ position: "absolute", display: "flex", top: tall ? 62 : 50, left: padX, right: padX, justifyContent: "space-between", alignItems: "center" }}>
+        <Wordmark size={tall ? 28 : 25} />
+        <KindPill label={t.pill} />
+      </div>
+      {/* copy */}
+      <div style={{ position: "absolute", display: "flex", flexDirection: "column", justifyContent: "center", left: padX, top: tall ? 140 : 120, bottom: tall ? 170 : 150, maxWidth: colMax }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
+          <div style={{ display: "flex", width: 34, height: 3, backgroundImage: `linear-gradient(90deg, ${ICE}, transparent)` }} />
+          <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 19, letterSpacing: 4, color: ICE }}>{t.eyebrow}</div>
         </div>
-        <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", flexDirection: "column", maxWidth: wide ? w * 0.46 : w * 0.52 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-              <div style={{ display: "flex", width: 36, height: 3, backgroundImage: `linear-gradient(90deg, ${ICE}, transparent)` }} />
-              <div style={{ display: "flex", fontWeight: 700, fontSize: 20, letterSpacing: 6, color: ICE }}>{t.eyebrow}</div>
-            </div>
-            <div style={{ display: "flex", fontWeight: 700, fontSize: titleSize, lineHeight: 1.02, letterSpacing: -1.5, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>{t.title}</div>
-            {t.sub && <div style={{ display: "flex", fontWeight: 500, fontSize: tall ? 30 : 26, color: STEEL, marginTop: 20 }}>{t.sub}</div>}
-          </div>
-          <div style={{ display: "flex", flexShrink: 0 }}><Visual d={d} S={wide ? Math.round(S * 0.78) : S} /></div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", fontWeight: 700, fontSize: titleSize, lineHeight: 1.04, letterSpacing: -1.5, backgroundImage: CHROME, backgroundClip: "text", color: "transparent" }}>{t.title}</div>
+        {t.sub && <div style={{ display: "flex", fontWeight: 500, fontSize: tall ? 30 : 26, color: STEEL, marginTop: 16 }}>{t.sub}</div>}
+        <Readouts items={t.stats} />
+      </div>
+      {/* hero visual */}
+      <div style={{ position: "absolute", display: "flex", right: padX - 10, top: tall ? 130 : 108, bottom: tall ? 150 : 128, alignItems: "center", justifyContent: "center" }}>
+        <Visual d={d} S={wide ? Math.round(S * 0.8) : S} />
+      </div>
+      {/* bottom-right: chains + host (bottom-left stays clear for X's own label) */}
+      <div style={{ position: "absolute", display: "flex", flexDirection: "column", alignItems: "flex-end", right: padX, bottom: tall ? 58 : 46 }}>
+        {d.chains.length > 0 && d.kind !== "bridge" && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
             {d.chains.slice(0, 4).map((c) => <ChainChip key={c} c={c} logo={d.logos.chain[c]} />)}
-            {d.chains.length > 4 && <div style={{ display: "flex", alignItems: "center", fontSize: 22, color: DIM }}>{`+${d.chains.length - 4}`}</div>}
+            {d.chains.length > 4 && <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 18, color: DIM }}>{`+${d.chains.length - 4}`}</div>}
           </div>
-          <div style={{ display: "flex", fontWeight: 500, fontSize: 20, letterSpacing: 3, color: "#B9CCEA", textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}>{d.host.toUpperCase()}</div>
-        </div>
+        )}
+        <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 500, fontSize: 16, letterSpacing: 4, color: "#B9CCEA", textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}>{d.host.toUpperCase()}</div>
       </div>
     </div>
   );

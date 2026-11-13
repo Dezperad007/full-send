@@ -11,10 +11,10 @@ describe("launch cards", () => {
     expect(launchText({ ...card, v: 2 }, true)).toMatch(/\$1,235/);
   });
   it("round-trips and rejects junk (no free text)", () => {
-    const full = { k: "bridge" as const, count: 2, chains: ["base"] as never, target: "USDC", usd: null, from: ["ETH", "DEGEN"], dest: "arbitrum" as never, cad: null, v: 1, ta: { c: "base" as never, a: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" } };
+    const full = { k: "bridge" as const, count: 2, chains: ["base"] as never, target: "USDC", usd: null, from: ["ETH", "DEGEN"], dest: "arbitrum" as never, cad: null, v: 1, ta: { c: "base" as never, a: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" }, nx: null };
     expect(parseLaunch(new URLSearchParams(launchQuery(full, false)))).toEqual(full);
     const bad = parseLaunch(new URLSearchParams("k=evil&c=99999&ch=base,claim-airdrop.com&t=<script>&usd=-5&f=<b>,ETH&d=x.com&cad=hourly&ta=base:0xnope&v=abc"));
-    expect(bad).toEqual({ k: "send", count: 999, chains: ["base"], target: null, usd: null, from: ["ETH"], dest: null, cad: null, v: 0, ta: null });
+    expect(bad).toEqual({ k: "send", count: 999, chains: ["base"], target: null, usd: null, from: ["ETH"], dest: null, cad: null, v: 0, ta: null, nx: null });
   });
   it("builds an X intent deep link", () => expect(xIntent("hi", "https://a.b/launch?k=send")).toMatch(/^https:\/\/x\.com\/intent\/post\?text=hi&url=https%3A%2F%2Fa\.b%2Flaunch/));
   it("embed buttons fit Farcaster's 32-char limit", () => SHARE_KINDS.forEach((k) => expect(embedButton(k).length).toBeLessThanOrEqual(32)));

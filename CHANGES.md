@@ -1,3 +1,7 @@
+# v3.45 — Share cards redesign (branch share-cards-v345, preview only)
+
+New space/HUD card system across home, send (single/batch/multi-chain/Zora), sweep/swap, trade, bridge, scheduled sends (weekly/monthly/daily/once with next-run), receipts, requests, milestones, invite (proposed). Fixes flat-blue Base disc and label overlap. See docs/share-cards-v345.md.
+
 # Full Send v2 — Changes (formerly SEND IT)
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.

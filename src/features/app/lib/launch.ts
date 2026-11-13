@@ -24,6 +24,8 @@ export type LaunchCard = {
   v?: number;
   /** Target token contract for its logo (chain + address, public data only). */
   ta?: { c: ChainKey; a: string } | null;
+  /** Plan: next run date "YYYY-MM-DD" (shown on the card only when details are opted in). */
+  nx?: string | null;
 };
 
 export const SHARE_KINDS: ShareKind[] = ["send", "swap", "trade", "bridge", "plan", "milestone"];
@@ -31,6 +33,13 @@ const CHAIN_KEYS = Object.keys(CHAINS) as ChainKey[];
 const CADS: Cadence[] = ["daily", "weekly", "biweekly", "monthly", "once"];
 const SYM = /^[A-Z0-9]{1,10}$/;
 const isChain = (x: unknown): x is ChainKey => CHAIN_KEYS.includes(x as ChainKey);
+/** Strict calendar date, "YYYY-MM-DD" (no free text). */
+export function validDay(x: unknown): x is string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof x === "string" ? x : "");
+  if (!m) return false;
+  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return t.getUTCFullYear() === Number(m[1]) && t.getUTCMonth() === Number(m[2]) - 1 && t.getUTCDate() === Number(m[3]);
+}
 
 export function launchQuery(c: LaunchCard, showAmount: boolean): string {
   const q = new URLSearchParams({ k: c.k, c: String(Math.min(Math.max(1, Math.floor(c.count)), 999)) });
@@ -44,6 +53,7 @@ export function launchQuery(c: LaunchCard, showAmount: boolean): string {
   if (c.ta && isChain(c.ta.c) && /^0x[0-9a-fA-F]{40}$/.test(c.ta.a)) q.set("ta", `${c.ta.c}:${c.ta.a.toLowerCase()}`);
   if (typeof c.v === "number" && Number.isFinite(c.v)) q.set("v", String(Math.abs(Math.floor(c.v)) % 100));
   if (showAmount && c.usd !== null && Number.isFinite(c.usd) && c.usd > 0) q.set("usd", c.usd.toFixed(2));
+  if (showAmount && c.k === "plan" && validDay(c.nx)) q.set("nx", c.nx);
   return q.toString();
 }
 
@@ -70,6 +80,7 @@ export function parseLaunch(sp: URLSearchParams): Required<LaunchCard> {
     cad: CADS.includes(cad) ? cad : null,
     v: Number.isFinite(v) ? Math.abs(v) % 100 : 0,
     ta: isChain(tc) && /^0x[0-9a-fA-F]{40}$/.test(tAddr ?? "") ? { c: tc, a: tAddr.toLowerCase() } : null,
+    nx: k === "plan" && validDay(sp.get("nx")) ? sp.get("nx")! : null,
   };
 }
 
