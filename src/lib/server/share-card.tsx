@@ -41,7 +41,6 @@ const DIM = "#7B93B6";
 const TXT = "#EAF4FF";
 const CHROME = "linear-gradient(180deg, #FFFFFF 0%, #DCE8F8 38%, #8FA6C6 52%, #E9F2FF 70%, #A9BEDB 100%)";
 const BLUE_METAL = "linear-gradient(135deg, #BFE0FF 0%, #4C8DFF 35%, #1B3F9A 60%, #7FB7FF 100%)";
-const ABS: CSSProperties = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex" };
 const CHAIN_COUNT = Object.keys(CHAINS).length;
 
 // ─── fonts (static instances, OFL: Orbitron, Inter Tight, JetBrains Mono) ───
