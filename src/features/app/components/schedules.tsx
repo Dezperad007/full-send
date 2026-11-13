@@ -4,7 +4,7 @@ import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { scheduledCount } from "@/features/app/lib/schedule";
 import { CalendarClock, Pause, Pencil, Play, Repeat, Share2, Trash2, Users } from "lucide-react";
 import dynamic from "next/dynamic";
-import type { Cadence as ShareCadence, LaunchCard } from "@/features/app/lib/launch";
+import { nextDay, type Cadence as ShareCadence, type LaunchCard } from "@/features/app/lib/launch";
 import { useEffect, useMemo, useState } from "react";
 import { useAtom, useSetAtom } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -472,7 +472,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                 )}
                 {live && (
                   <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-accent)]" aria-label={`Share ${g.label}`}
-                    onClick={() => setSharing({ k: "plan", count: g.legs.length, chains: chains as LaunchCard["chains"], target: null, usd: null, cad: (["daily", "weekly", "biweekly", "monthly", "once"] as const).includes(g.cadence.freq as ShareCadence) ? (g.cadence.freq as ShareCadence) : null })}>
+                    onClick={() => setSharing({ k: "plan", count: g.legs.length, chains: chains as LaunchCard["chains"], target: null, usd: null, cad: (["daily", "weekly", "biweekly", "monthly", "once"] as const).includes(g.cadence.freq as ShareCadence) ? (g.cadence.freq as ShareCadence) : null, nx: g.status === "active" ? nextDay(g.nextRunAt, tz) : null })}>
                     <Share2 className="size-4" />
                   </button>
                 )}

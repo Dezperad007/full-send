@@ -2,6 +2,9 @@ import { Metadata } from "next";
 import { MiniAppEmbedNext } from "@farcaster/miniapp-sdk";
 import { parsePageSearchParams } from "./helpers";
 
+/** Same shape as referralCode(): 10 alphanumerics. Kept local so this module stays free of server-only code. */
+export const isReferralCode = (c: string) => /^[A-Za-z0-9]{10}$/.test(c);
+
 type FarcasterPageMetadataProps = {
   title: string;
   description: string;
@@ -37,10 +40,14 @@ export async function getFarcasterPageMetadata({
 
   // Remove leading slashes from path
   const cleanPath = path ? `/${path.replace(/^\/+/, "")}` : "";
-  const pagePath = `${miniappUrl}${cleanPath}${conditionalQueryString}`;
+  // Keep the ref on the launch URL so attribution survives the hop into the mini app.
+  const launchQueryString = conditionalQueryString || (typeof params.ref === "string" && isReferralCode(params.ref) ? `?ref=${params.ref}` : "");
+  const pagePath = `${miniappUrl}${cleanPath}${launchQueryString}`;
 
-  const ogImageUrlValue = `${homeUrl}/api/share/image/og${conditionalQueryString}`;
-  const farcasterImageUrlValue = `${miniappUrl}/api/share/image/farcaster${conditionalQueryString}`;
+  // v3.45: referral links (/?ref=CODE) get the invite card. The code itself is never put in the image URL.
+  const ref = typeof params.ref === "string" && isReferralCode(params.ref) ? params.ref : null;
+  const ogImageUrlValue = `${homeUrl}/api/share/image/${ref ? "invite?ar=og" : `og${conditionalQueryString}`}`;
+  const farcasterImageUrlValue = `${miniappUrl}/api/share/image/${ref ? "invite" : `farcaster${conditionalQueryString}`}`;
 
   const embed: MiniAppEmbedNext = {
     version: "next",

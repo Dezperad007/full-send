@@ -45,6 +45,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const n = parseInt(sp.get("count") ?? "1", 10);
     const t = (sp.get("target") ?? "").toUpperCase();
     base = { ...base, kind: type, count: Number.isFinite(n) ? Math.min(Math.max(1, n), 999) : 1, chains: [], target: /^[A-Z0-9]{1,10}$/.test(t) ? t : type === "swap" ? "ETH" : null };
+  } else if (type === "invite") {
+    base = { ...base, kind: "invite" };
   } else if (type === "request") {
     cacheable = false;
     const chk = verifyLink(privateConfig.linkSecret, sp.get("t") ?? "");

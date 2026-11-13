@@ -1,4 +1,11 @@
-# v3.45 — Share cards redesign (branch share-cards-v345, preview only)
+# v3.45 — Share cards redesign (shipped)
+
+New space/HUD card system across home, send (single/batch/multi-chain/Zora), sweep/swap, trade, bridge, scheduled sends (weekly/monthly/daily/once), receipts, requests, milestones and referral invites. Fixes the flat-blue Base disc (`chain-base.png` was a flat square) and the label overlap; the bottom-left ~460×120 px is kept clear for X's own overlay label. See docs/share-cards-v345.md.
+
+- **Referral links (`/?ref=CODE`) now use the invite card** for OG (1200×630, `/api/share/image/invite?ar=og`) and the Farcaster embed (1200×800, `/api/share/image/invite`). Only a well-formed 10-char code switches it; the code is never in an image URL, and the embed's launch URL keeps `?ref=` so attribution survives.
+- **Next-run date on scheduled-send shares**: the schedules share sheet has a new opt-in toggle, "Show the next run date (off by default)". It is separate from the amount toggle (the amount opt-in alone never reveals the date), plan-only, and strictly validated (`nx=YYYY-MM-DD`, computed in the plan's own timezone).
+- **Static art replaced** with the new brand card: `public/app-hero-v3.png` (1200×630) and `public/app-farcaster-image-v3.png` (1200×800); `src/settings/app-images.json` points at the `-v3` names so X/Farcaster refetch; the old unversioned names carry the same art. `scripts/brand/gen-brand.py` no longer writes them.
+- Tests: tests/v345-share-cards.test.ts (nx gating, nextDay tz, invite metadata, static art sizes, render at both sizes, privacy).
 
 New space/HUD card system across home, send (single/batch/multi-chain/Zora), sweep/swap, trade, bridge, scheduled sends (weekly/monthly/daily/once with next-run), receipts, requests, milestones, invite (proposed). Fixes flat-blue Base disc and label overlap. See docs/share-cards-v345.md.
 

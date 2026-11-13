@@ -18,14 +18,15 @@ export function ShareSheet({ card, onClose }: { card: LaunchCard; onClose: () =>
   const share = useShareResult();
   const [v, setV] = useState(() => Math.floor(Math.random() * copyCount(card.k)));
   const [showAmt, setShowAmt] = useState(false);
+  const [showNext, setShowNext] = useState(false);
   const [copied, setCopied] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const c = useMemo(() => ({ ...card, v }), [card, v]);
   const origin = shareOrigin();
-  const qs = launchQuery(c, showAmt);
+  const qs = launchQuery(c, showAmt, showNext);
   const url = `${origin}/launch?${qs}`;
   const text = launchText(c, showAmt);
-  const imgQs = launchQuery({ ...c, v: 0 }, showAmt);
+  const imgQs = launchQuery({ ...c, v: 0 }, showAmt, showNext);
 
   useEffect(() => { setLoaded(false); }, [imgQs]);
   useEffect(() => {
@@ -56,6 +57,11 @@ export function ShareSheet({ card, onClose }: { card: LaunchCard; onClose: () =>
         {card.usd != null && (
           <label className="flex items-center gap-2 text-[11px] text-[var(--si-dim)]">
             <input type="checkbox" checked={showAmt} onChange={(e) => setShowAmt(e.target.checked)} /> Show the dollar amount (off by default)
+          </label>
+        )}
+        {card.k === "plan" && card.nx && (
+          <label className="flex items-center gap-2 text-[11px] text-[var(--si-dim)]">
+            <input type="checkbox" checked={showNext} onChange={(e) => setShowNext(e.target.checked)} /> Show the next run date (off by default)
           </label>
         )}
         <div className="grid grid-cols-3 gap-2">

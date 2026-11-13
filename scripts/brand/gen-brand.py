@@ -111,8 +111,7 @@ def card(w, h, title_size, tag_size, seed):
     return im
 
 if __name__ == "__main__":
-    card(1200, 630, 150, 22, 11).convert("RGB").save(f"{OUT}/app-hero.png", optimize=True)
-    card(1200, 800, 160, 24, 12).convert("RGB").save(f"{OUT}/app-farcaster-image.png", optimize=True)
+    # v3.45: app-hero*/app-farcaster-image* now come from the share-card renderer (scripts/share-cards/render.tsx, variant 01), not this generator.
     icon(1024).save(f"{OUT}/app-logo.png", optimize=True)
     s = space(200, 200, seed=5, planet=False); mk = mono(150); s.alpha_composite(mk, (25, 25)); s.convert("RGB").save(f"{OUT}/app-splash.png")
     for n in (192, 512):

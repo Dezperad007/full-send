@@ -41,7 +41,15 @@ export function validDay(x: unknown): x is string {
   return t.getUTCFullYear() === Number(m[1]) && t.getUTCMonth() === Number(m[2]) - 1 && t.getUTCDate() === Number(m[3]);
 }
 
-export function launchQuery(c: LaunchCard, showAmount: boolean): string {
+/** Next-run calendar day (YYYY-MM-DD) in the plan's own timezone, or null when there is no upcoming run. Shown on a card only if the user opts in. */
+export function nextDay(ms: number, tz: string): string | null {
+  if (!Number.isFinite(ms) || ms >= Number.MAX_SAFE_INTEGER) return null;
+  const fmt = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  try { return fmt(tz); } catch { return fmt("UTC"); }
+}
+
+/** `showDate` is its own opt-in (plan next-run date), separate from the dollar amount. */
+export function launchQuery(c: LaunchCard, showAmount: boolean, showDate = false): string {
   const q = new URLSearchParams({ k: c.k, c: String(Math.min(Math.max(1, Math.floor(c.count)), 999)) });
   const ch = [...new Set(c.chains)].filter(isChain).slice(0, 6);
   if (ch.length) q.set("ch", ch.join(","));
@@ -53,7 +61,7 @@ export function launchQuery(c: LaunchCard, showAmount: boolean): string {
   if (c.ta && isChain(c.ta.c) && /^0x[0-9a-fA-F]{40}$/.test(c.ta.a)) q.set("ta", `${c.ta.c}:${c.ta.a.toLowerCase()}`);
   if (typeof c.v === "number" && Number.isFinite(c.v)) q.set("v", String(Math.abs(Math.floor(c.v)) % 100));
   if (showAmount && c.usd !== null && Number.isFinite(c.usd) && c.usd > 0) q.set("usd", c.usd.toFixed(2));
-  if (showAmount && c.k === "plan" && validDay(c.nx)) q.set("nx", c.nx);
+  if (showDate && c.k === "plan" && validDay(c.nx)) q.set("nx", c.nx);
   return q.toString();
 }
 

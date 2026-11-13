@@ -11,7 +11,7 @@ async function read(sp: Props["searchParams"]) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(raw)) if (typeof v === "string") q.set(k, v);
   const card = parseLaunch(q);
-  return { card, qs: launchQuery(card, card.usd !== null) };
+  return { card, qs: launchQuery(card, card.usd !== null, card.nx != null) };
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
