@@ -1,0 +1,35 @@
+import { NextResponse } from "next/server";
+import { privateConfig } from "@/config/private-config";
+import { sessionAddress } from "@/lib/server/session";
+import { alertPrefsSchema, DEFAULT_ALERTS, getAlertStore } from "@/lib/server/alerts";
+import { guard } from "@/lib/server/guard";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const blocked = await guard(req, "alerts-get", 30);
+  if (blocked) return blocked;
+  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  if (!owner) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  const store = await getAlertStore();
+  if (!store) return NextResponse.json({ error: "Alerts unavailable" }, { status: 503 });
+  const p = (await store.get(owner)) ?? DEFAULT_ALERTS(owner);
+  return NextResponse.json({ prefs: p });
+}
+
+export async function PUT(req: Request) {
+  const blocked = await guard(req, "alerts-put", 20);
+  if (blocked) return blocked;
+  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  if (!owner) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  const store = await getAlertStore();
+  if (!store) return NextResponse.json({ error: "Alerts unavailable" }, { status: 503 });
+  let body: unknown;
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "Bad JSON" }, { status: 400 }); }
+  const p = alertPrefsSchema.safeParse(body);
+  if (!p.success) return NextResponse.json({ error: p.error.issues[0]?.message ?? "Invalid" }, { status: 400 });
+  const cur = (await store.get(owner)) ?? DEFAULT_ALERTS(owner);
+  const next = { ...cur, ...p.data, owner, updatedAt: Date.now(), cursorMs: cur.cursorMs };
+  await store.upsert(next);
+  return NextResponse.json({ prefs: next });
+}

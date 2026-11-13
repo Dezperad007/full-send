@@ -121,3 +121,17 @@ export const walletData = pgTable("si_wallet_data", {
   deleted: boolean("deleted").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [primaryKey({ columns: [t.owner, t.kind, t.id] }), index("si_wallet_data_owner_synced").on(t.owner, t.syncedAt)]);
+
+/** v3.41 opt-in alert preferences (received funds + due plans). RLS: owner = app.wallet. */
+export const alertPrefs = pgTable("si_alert_prefs", {
+  owner: text("owner").primaryKey(),
+  received: boolean("received").notNull().default(false),
+  due: boolean("due").notNull().default(true),
+  tz: text("tz").notNull().default("America/New_York"),
+  quietStart: integer("quiet_start"),
+  quietEnd: integer("quiet_end"),
+  minAmount: text("min_amount").notNull().default("1"),
+  cursorMs: bigint("cursor_ms", { mode: "number" }).notNull().default(0),
+  fid: integer("fid"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

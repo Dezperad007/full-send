@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useAccount, useDisconnect } from "wagmi";
 import { Btn, Notice, Spinner, Wordmark } from "@/features/app/components/ui";
+import { AlertPrefsPanel } from "@/features/app/components/alert-prefs";
 import { FundWalletButton } from "@/features/app/components/fund-wallet";
 import { ReceiveCard } from "@/features/app/components/receive-card";
 import { useActiveAddress } from "@/features/app/hooks/use-active-address";
@@ -288,6 +289,7 @@ export function AccountSheet({ open, onClose, onSwitch }: { open: boolean; onClo
       </p>
       <FundWalletButton size="lg" className="mb-3 w-full" onBeforeOpen={onClose} />
       <ReceiveCard address={address} smart={isSmart} />
+      <AlertPrefsPanel />
       {env.isMiniApp && (
         <p className="mt-3 text-[11px] text-[var(--si-dim)]">Inside {hostLabel(env.kind)}: the Farcaster wallet is recommended — or pick another below.</p>
       )}

@@ -50,6 +50,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const ck = chainById(p.chainId)?.key as ChainKey | undefined;
       base = { ...base, kind: "request", chains: ck ? [ck] : [], amount: amount.slice(0, 12), sym: /^[A-Za-z0-9.]{1,10}$/.test(p.sym) ? p.sym.toUpperCase() : "TOKEN", payee: `${p.to.slice(0, 6)}…${p.to.slice(-4)}`, split: p.n };
     }
+  } else if (type === "receipt") {
+    cacheable = false;
+    const { verifyReceipt } = await import("@/lib/server/receipts");
+    const chk = verifyReceipt(privateConfig.linkSecret, sp.get("t") ?? "");
+    if (chk.ok) {
+      const { getWalletDataStore } = await import("@/lib/server/wallet-data-store");
+      const store = await getWalletDataStore();
+      const hit = store ? await store.get(chk.payload.o, "history", chk.payload.id) : null;
+      const h = hit?.data as { mode?: string; totalUsd?: number; lines?: { chain?: string }[] } | undefined;
+      if (h) {
+        const chains = [...new Set((h.lines ?? []).map((l) => l.chain).filter(Boolean))] as ChainKey[];
+        base = { ...base, kind: h.mode === "swap" ? "swap" : "send", count: Math.min((h.lines ?? []).length || 1, 99), chains: chains.length ? chains : ["base"], usd: typeof h.totalUsd === "number" ? h.totalUsd : null };
+      }
+    }
   }
 
   const logos = await resolveLogos(base, origin, ta);

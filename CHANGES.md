@@ -2,6 +2,12 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.41 — alerts + shareable receipts
+- **Alerts (opt-in).** New `si_alert_prefs` table (FORCE RLS; server-only). Account sheet toggles: notify on received funds (USDC/ETH family above a floor, dust ignored), notify when a scheduled payment is due, quiet hours in your timezone, optional Farcaster FID for mini-app notifications (uses existing `si_fc_notify` tokens). Cron `/api/cron/alerts` (hourly) scans opted-in wallets via the same public activity sources as History — never spends, never signs. Due-plan Farcaster pings ride the existing schedules cron.
+- **Receipts.** Signed shareable `/receipt/<token>` page (HMAC via LINK_SECRET, 90-day expiry, minted only for a history row you own). OG image via `/api/share/image/receipt`. Contact names appear in *your* history and on a receipt only if you opt in at mint time; the public page otherwise says "recipient". `/receipt/` is disallowed for search engines (preview bots still allowed, same as v3.39). CSV export per calendar year (this year / last year buttons).
+- Nothing auto-signs or auto-sends. Auto-pay remains OFF.
+- tests/v341-alerts-receipts.test.ts (10). drizzle/0010_si_alert_prefs.sql.
+
 ## v3.40 — safer sends and smarter contacts
 - **Recipient safety (warnings only, never blocking).** The review step now checks the recipient against your contacts, your synced history **and the public onchain activity feed** (everything this wallet has sent on Base tokens plus other chains the feed covers). New: "First time sending to this address", **look-alike** (same first/last characters as a known contact / past recipient / earlier onchain recipient but a different address, names the contact it imitates) and **address poisoning** (a look-alike that also recently sent you a zero/dust transfer — the textbook trick), plus a softer note when an unknown address just sent you dust. Each warning has a **Dismiss** button (this send only). **Behaviour change:** the old hard "I checked the address" checkbox for look-alikes is gone — warnings are loud (red) but never gate Confirm.
 - **Plain-English "what will happen"** line for send, batch, cross-chain send, swap and bridge (who gets what, which chain(s), how many wallet approvals, "transfers can't be undone" / "lands in your own wallet"). Pure function `what-happens.ts`.

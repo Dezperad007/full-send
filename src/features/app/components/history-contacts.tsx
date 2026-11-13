@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
-import { Check, Download, Pencil, Repeat, Send, Users, X, RotateCcw } from "lucide-react";
+import { Check, Download, Pencil, Repeat, Send, Users, X, RotateCcw, Share2 } from "lucide-react";
 
 import { useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -13,12 +13,14 @@ import { CHAINS, txUrl } from "@/features/app/lib/chains";
 import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app/lib/format";
 import type { Address, HistoryEntry, ResolvedRecipient, TokenAsset } from "@/features/app/lib/types";
 import { chainStatuses, historyToCsv } from "@/features/app/lib/history-export";
+import { historyCsvForYear, withContactNames } from "@/features/app/lib/receipts";
 import { crewError, crewToLines, type Crew } from "@/features/app/lib/crews";
 import { allTags, contactsToDraft, parseTags, recentRecipients, sendAgainLines } from "@/features/app/lib/contacts-smart";
 import { cn } from "@/lib/cn";
 import { SyncHint } from "@/features/app/components/sync-hint";
 import { addressBookAtom, contactSelectionAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
 import { useResolver } from "@/features/app/hooks/use-resolve";
+import { api } from "@/features/app/lib/schedule-api";
 import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
 
 type ActivityRes = { items: ActivityItem[]; sources: Record<string, boolean> };
@@ -69,14 +71,21 @@ function OnchainActivity({ history }: { history: HistoryEntry[] }) {
 export function HistoryPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   const ask = useConfirm();
   const [history, setHistory] = useAtom(historyAtom);
+  const book = useAtomValue(addressBookAtom);
+  const year = new Date().getUTCFullYear();
+  const named = history.map((h) => withContactNames(h, book));
+  const downloadYear = (y: number) => {
+    const csv = historyCsvForYear(named, y);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `full-send-${y}.csv`; a.click();
+  };
   return (
     <div className="space-y-4">
     <SyncHint />
-    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(history)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
+    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(named)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year)}>{year}</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year - 1)}>{year - 1}</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
       {history.length === 0 ? (
         <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
-        <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{history.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
+        <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{named.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
       )}
     </Panel>
     <OnchainActivity history={history} />
@@ -98,6 +107,7 @@ const STATE_TONE = { done: "text-[var(--si-ok)] border-[var(--si-ok)]/40", parti
 function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
   const book = useAtomValue(addressBookAtom);
   const setScreen = useSetAtom(screenAtom);
+  const { address: me } = useAccount();
   const again = h.mode === "send" && !h.demo ? sendAgainLines(h, assets, book) : { lines: [], skipped: 0 };
   const per = chainStatuses(h);
   const worst = per.some((c) => c.state === "pending") ? "pending" : per.every((c) => c.state === "done") ? "done" : per.every((c) => c.state === "failed") ? "failed" : "partial";
@@ -142,6 +152,16 @@ function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
               {l.hash && !h.demo && <a className="text-[var(--si-cyan)] underline" href={txUrl(l.chain, l.hash)} target="_blank" rel="noreferrer">tx</a>}
             </p>
           ))}
+          {!h.demo && h.lines.some((l) => l.hash) && me && (
+            <Btn size="sm" variant="ghost" onClick={async () => {
+              try {
+                const j = await api<{ path: string }>(me, "/api/receipts", { method: "POST", body: JSON.stringify({ id: h.id, names: true }) });
+                const url = `${location.origin}${j.path}`;
+                if (navigator.share) await navigator.share({ title: "Full Send receipt", url });
+                else { await navigator.clipboard.writeText(url); alert("Receipt link copied"); }
+              } catch (e) { alert(e instanceof Error ? e.message : "Receipt failed — sign in to sync first"); }
+            }}><Share2 className="size-3.5" /> Share receipt</Btn>
+          )}
           {again.lines.length > 0 && (
             <Btn size="sm" variant="ghost" onClick={() => setScreen({ name: "send", prefill: again.lines, note: `Send again: ${again.lines.length} payment${again.lines.length === 1 ? "" : "s"} from ${new Date(h.timestamp).toLocaleDateString()}${again.skipped ? ` · ${again.skipped} not repeatable (bridged, or a coin you no longer hold)` : ""}. Review before you sign.` })}><RotateCcw className="size-3.5" /> Send again</Btn>
           )}

@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       { userAgent: PREVIEW_BOTS, allow: "/" },
-      { userAgent: "*", allow: "/", disallow: ["/api/", "/r/", "/launch"] },
+      { userAgent: "*", allow: "/", disallow: ["/api/", "/r/", "/launch", "/receipt/"] },
     ],
     sitemap: `${publicConfig.homeUrl}/sitemap.xml`,
     host: publicConfig.homeUrl,

@@ -9,6 +9,8 @@ export type StoredRecord = { kind: SyncKind; id: string; u: number; data: Record
 export interface WalletDataStore {
   /** Rows for this wallet changed after `since` (server time, ms). Tombstones included. */
   pull(owner: string, since: number): Promise<StoredRecord[]>;
+  /** One live (non-tombstone) row by kind+id, or null. */
+  get(owner: string, kind: SyncKind, id: string): Promise<StoredRecord | null>;
   /** Last-write-wins upsert. Returns how many were applied and how many were refused (older than what's stored, or over the per-kind cap). */
   push(owner: string, recs: CleanRecord[], now: number): Promise<{ applied: number; stale: number; capped: number }>;
 }
@@ -18,6 +20,7 @@ export function memoryWalletDataStore(): WalletDataStore & { _rows: Map<string, 
   return {
     _rows: rows,
     async pull(owner, since) { return [...rows.values()].filter((r) => r.owner === owner && r.syncedAt > since).map(({ owner: _o, ...r }) => r); },
+    async get(owner, kind, id) { const r = rows.get(`${owner}|${kind}|${id}`); return r && r.data ? { kind: r.kind, id: r.id, u: r.u, data: r.data, syncedAt: r.syncedAt } : null; },
     async push(owner, recs, now) {
       let applied = 0, stale = 0, capped = 0;
       for (const r of recs) {
@@ -52,6 +55,11 @@ export async function getWalletDataStore(): Promise<WalletDataStore | null> {
     async pull(owner, since) {
       const rows = await scoped(owner, (tx) => tx.select().from(walletData).where(and(eq(walletData.owner, owner), gt(walletData.syncedAt, since))).limit(5000));
       return rows.map((r) => ({ kind: r.kind as SyncKind, id: r.id, u: r.updatedAt, data: r.deleted ? null : (r.data as Record<string, unknown>), syncedAt: r.syncedAt }));
+    },
+    async get(owner, kind, id) {
+      const rows = await scoped(owner, (tx) => tx.select().from(walletData).where(and(eq(walletData.owner, owner), eq(walletData.kind, kind), eq(walletData.id, id), eq(walletData.deleted, false))).limit(1));
+      const r = rows[0];
+      return r ? { kind: r.kind as SyncKind, id: r.id, u: r.updatedAt, data: r.data as Record<string, unknown>, syncedAt: r.syncedAt } : null;
     },
     async push(owner, recs, now) {
       return scoped(owner, async (tx) => {

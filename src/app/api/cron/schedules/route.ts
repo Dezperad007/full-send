@@ -3,6 +3,8 @@ import { privateConfig } from "@/config/private-config";
 import { liveExecutor, runDue } from "@/lib/server/schedule-runner";
 import { getStore } from "@/lib/server/schedule-store";
 import { getPushStore, notifyDue, webPushSender } from "@/lib/server/push";
+import { getAlertStore } from "@/lib/server/alerts";
+import { notifyFid } from "@/lib/server/fc-notify";
 import { cronAuthorized } from "@/lib/server/session";
 import { verifyQstash } from "@/lib/server/qstash";
 
@@ -23,7 +25,17 @@ async function tick() {
   let push: { sent: number; pruned: number } | null = null;
   const [ps, sender] = await Promise.all([getPushStore(), webPushSender()]);
   if (owners.size && ps && sender) push = await notifyDue(ps, sender, owners);
-  return NextResponse.json({ ok: true, ran: report.length, push, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
+  // Farcaster mini-app notifications for owners who opted in (prefs.due + fid).
+  let fc = 0;
+  if (owners.size) {
+    const as = await getAlertStore();
+    if (as) for (const [o, n] of owners) {
+      const prefs = await as.get(o);
+      if (prefs?.due === false) continue;
+      if (prefs?.fid) fc += await notifyFid(prefs.fid, "Payment due", `${n} scheduled payment${n === 1 ? " is" : "s are"} ready to review.`, "/?tab=scheduled");
+    }
+  }
+  return NextResponse.json({ ok: true, ran: report.length, push, fc, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
 }
 
 /**
