@@ -341,10 +341,23 @@ export const spendPermissionAbi = [
     inputs: [SP_TUPLE],
     outputs: [],
   },
+  { type: "function", name: "isApproved", stateMutability: "view", inputs: [SP_TUPLE], outputs: [{ type: "bool" }] },
+  { type: "function", name: "isRevoked", stateMutability: "view", inputs: [SP_TUPLE], outputs: [{ type: "bool" }] },
+  { type: "function", name: "isValid", stateMutability: "view", inputs: [SP_TUPLE], outputs: [{ type: "bool" }] },
+  {
+    type: "function", name: "getCurrentPeriod", stateMutability: "view", inputs: [SP_TUPLE],
+    outputs: [{ name: "", type: "tuple", components: [{ name: "start", type: "uint48" }, { name: "end", type: "uint48" }, { name: "spend", type: "uint160" }] }],
+  },
+] as const;
+
+/** Coinbase Smart Wallet: the manager can only pull funds if it is an owner of the account. */
+export const smartWalletOwnerAbi = [
+  { type: "function", name: "isOwnerAddress", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "addOwnerAddress", stateMutability: "nonpayable", inputs: [{ name: "owner", type: "address" }], outputs: [] },
 ] as const;
 
 /** Builds the exact permission the user is asked to sign — capped to ONE run's amount per period. */
-export function buildSpendPermission(p: { account: Address; spender: Address; token: Address; amount: bigint; cadence: Cadence; start: number; end: number; salt: bigint }) {
+export function buildSpendPermission(p: { account: Address; spender: Address; token: Address; amount: bigint; cadence: Cadence; start: number; end: number; salt: bigint; recipient: Address }) {
   return {
     account: p.account,
     spender: p.spender,
@@ -354,8 +367,15 @@ export function buildSpendPermission(p: { account: Address; spender: Address; to
     start: p.start,
     end: p.end,
     salt: p.salt,
-    extraData: "0x" as const,
+    // The manager ignores extraData, but it is part of what the user signs: binding the ONE recipient here means
+    // the server can never be tricked (DB edit, bug) into forwarding this permission's funds anywhere else.
+    extraData: recipientExtraData(p.recipient),
   };
+}
+
+/** extraData that commits the signed permission to a single recipient (20 raw bytes, lowercase). */
+export function recipientExtraData(recipient: string): `0x${string}` {
+  return `0x${recipient.toLowerCase().replace(/^0x/, "")}` as `0x${string}`;
 }
 
 /** Server-side invariant checks before a signed permission is accepted / used. */
@@ -370,7 +390,7 @@ export function validatePermission(s: ScheduleCreate, owner: Address, spender: A
   if (BigInt(d.allowance) !== BigInt(s.amount)) return "Allowance must equal the per-run amount";
   if (d.period !== periodSeconds(s.cadence)) return "Period mismatch";
   if (d.end > nowSec + MAX_SCHEDULE_SECONDS || d.end !== s.expiresAt) return "Expiry invalid";
-  if (d.extraData !== "0x") return "extraData not allowed";
+  if (String(d.extraData).toLowerCase() !== recipientExtraData(s.recipient)) return "Permission must be bound to this recipient";
   return null;
 }
 

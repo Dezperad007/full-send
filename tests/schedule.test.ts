@@ -76,7 +76,7 @@ describe("spend permissions", () => {
   const spender = privateKeyToAccount(process.env.SCHEDULE_SPENDER_KEY as `0x${string}`).address;
   const now = Math.floor(FRI / 1000);
   const cadence: Cadence = { freq: "weekly", weekday: 5, hourUtc: 15 };
-  const perm = buildSpendPermission({ account: owner.address, spender, token: USDC, amount: 10_000_000n, cadence, start: now, end: now + 30 * 86400, salt: 1n });
+  const perm = buildSpendPermission({ account: owner.address, spender, token: USDC, amount: 10_000_000n, cadence, start: now, end: now + 30 * 86400, salt: 1n, recipient: BOB });
   const create = (over: Record<string, unknown> = {}) => ({
     mode: "permission" as const, label: "", chainId: 8453, token: USDC, tokenSymbol: "USDC", decimals: 6, amount: "10000000", recipient: BOB, recipientLabel: "bob",
     cadence, expiresAt: now + 30 * 86400,

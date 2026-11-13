@@ -29,6 +29,8 @@ const privateConfigSchema = z.object({
   /** Smart-wallet spend-permission executor (server spender). Disabled unless BOTH are set and enabled. */
   scheduleSpenderKey: z.string().regex(/^0x[0-9a-fA-F]{64}$/).or(z.literal("")),
   scheduleExecutorEnabled: z.boolean(),
+  /** Chains the executor may touch. Default Base mainnet only; 84532 (Base Sepolia) is for test deployments. */
+  scheduleExecutorChainIds: z.array(z.number().int().positive()),
   /** ERC-4337 ERC-20 paymaster RPC (CDP or Pimlico). Kept server-side; the client goes through /api/paymaster. */
   paymasterUrl: z.string().url().or(z.literal("")),
   paymasterProvider: z.enum(["cdp", "pimlico", ""]).catch(""),
@@ -77,6 +79,7 @@ export const privateConfig = privateConfigSchema.parse({
   qstashNextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY || "",
   scheduleSpenderKey: process.env.SCHEDULE_SPENDER_KEY || "",
   scheduleExecutorEnabled: process.env.SCHEDULE_EXECUTOR_ENABLED === "true",
+  scheduleExecutorChainIds: (process.env.SCHEDULE_EXECUTOR_CHAIN_IDS || "8453").split(",").map((x) => Number(x.trim())).filter((n) => n === 8453 || n === 84532),
   paymasterUrl: process.env.PAYMASTER_URL || "",
   paymasterProvider: (process.env.PAYMASTER_PROVIDER || "") as "cdp" | "pimlico" | "",
   paymasterChainIds: (process.env.PAYMASTER_CHAIN_IDS || process.env.NEXT_PUBLIC_PAYMASTER_CHAIN_IDS || "8453").split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0),

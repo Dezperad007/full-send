@@ -4,7 +4,7 @@ import { privateConfig } from "@/config/private-config";
 import { chainById } from "@/features/app/lib/chains";
 import {MAX_SCHEDULE_SECONDS, NEVER, nextRun, spendPermissionDomain, spendPermissionTypes, validatePermission} from "@/features/app/lib/schedule";
 import { scheduleCreateSchema } from "@/features/app/lib/schedule-schema";
-import { serverClient } from "@/lib/server/chain-client";
+import { autopayPublicClient, executorChainAllowed, executorChainIds } from "@/lib/server/autopay-chain";
 import { guard } from "@/lib/server/guard";
 import { getStore, MAX_SCHEDULES_PER_OWNER, publicRow } from "@/lib/server/schedule-store";
 import { spenderAddress } from "@/lib/server/schedule-runner";
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   if (!a.ok) return a.error;
   const rows = await a.store.list(a.owner);
   return NextResponse.json(
-    { schedules: rows.filter((r) => r.status !== "revoked").map(publicRow), spender: spenderAddress(), executor: privateConfig.scheduleExecutorEnabled && !!spenderAddress() },
+    { schedules: rows.filter((r) => r.status !== "revoked").map(publicRow), spender: spenderAddress(), executor: privateConfig.scheduleExecutorEnabled && !!spenderAddress(), chainIds: executorChainIds() },
     { headers: { "cache-control": "no-store" } },
   );
 }
@@ -43,7 +43,8 @@ export async function POST(req: Request) {
   const s = p.data;
   const now = Date.now();
   const nowSec = Math.floor(now / 1000);
-  if (!chainById(s.chainId)) return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
+  // Test chains (84532) are only ever accepted for Auto-pay on a deployment that explicitly allows them.
+  if (!chainById(s.chainId) && !(s.mode === "permission" && executorChainAllowed(s.chainId))) return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
   if (s.expiresAt <= nowSec || s.expiresAt > nowSec + MAX_SCHEDULE_SECONDS) return NextResponse.json({ error: "Expiry must be within a year" }, { status: 400 });
   if (s.recipient.toLowerCase() === a.owner) return NextResponse.json({ error: "Can't schedule a send to yourself" }, { status: 400 });
   const firstRun = nextRun(s.cadence, now);
@@ -56,7 +57,8 @@ export async function POST(req: Request) {
     if (!spender) return NextResponse.json({ error: "Auto-pay isn't enabled on this deployment" }, { status: 503 });
     const err = validatePermission(s, a.owner as `0x${string}`, spender, nowSec);
     if (err) return NextResponse.json({ error: err }, { status: 400 });
-    const client = serverClient(s.chainId);
+    if (!executorChainAllowed(s.chainId)) return NextResponse.json({ error: "Auto-pay isn't enabled on this chain" }, { status: 400 });
+    const client = autopayPublicClient(s.chainId);
     const d = s.permission!.data;
     const ok = await client
       ?.verifyTypedData({

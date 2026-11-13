@@ -5,7 +5,7 @@ import { scheduledCount } from "@/features/app/lib/schedule";
 import { CalendarClock, Pause, Pencil, Play, Repeat, Share2, Trash2, Users } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { Cadence as ShareCadence, LaunchCard } from "@/features/app/lib/launch";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAtom, useSetAtom } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
@@ -24,6 +24,8 @@ import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types
 import { SyncHint } from "@/features/app/components/sync-hint";
 import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
 import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
+import { AutoPayApproval, AutoPayBadge, AutoPayHistory } from "@/features/app/components/autopay-ui";
+import { approvalSummary, failReason, periodLabel } from "@/features/app/lib/autopay";
 
 const ShareSheet = dynamic(() => import("@/features/app/components/share-sheet").then((m) => m.ShareSheet), { ssr: false });
 
@@ -143,6 +145,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
   const [until, setUntil] = useState(() => new Date(Date.now() + 90 * 86400_000).toISOString().slice(0, 10));
   const [mode, setMode] = useState<"reminder" | "permission">("reminder");
   const [groupLabel, setGroupLabel] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [, setAll] = useAtom(schedulesAtom);
   const [crews] = useAtom(crewsAtom);
   const [book] = useAtom(addressBookAtom);
@@ -182,7 +185,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
         for (const s of schedules) {
           const nowSec = Math.floor(Date.now() / 1000);
           const end = Math.floor(s.expiresAt / 1000);
-          const perm = buildSpendPermission({ account: account!, spender, token: s.token ?? NATIVE_SP, amount: BigInt(s.amount), cadence: s.cadence, start: nowSec, end, salt: BigInt(Date.now()) });
+          const perm = buildSpendPermission({ account: account!, spender, token: s.token ?? NATIVE_SP, amount: BigInt(s.amount), cadence: s.cadence, start: nowSec, end, salt: BigInt(Date.now()), recipient: s.recipient.address as Address });
           // The wallet shows the exact cap, period and expiry — the user approves (or rejects) each leg.
           const signature = await signTypedDataAsync({ domain: spendPermissionDomain(s.chainId), types: spendPermissionTypes, primaryType: "SpendPermission", message: perm });
           s.remoteId = (await post(s, { permission: { signature, data: { ...perm, allowance: perm.allowance.toString(), salt: perm.salt.toString() } } })).id;
@@ -263,10 +266,14 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
           <UpcomingList runs={runs} tz={tz} />
         </div>
         {preview.errors.length > 0 && <Notice tone="warn">{preview.errors[0]}</Notice>}
-        {save.error && <Notice tone="error">{(save.error as Error).message}</Notice>}
-        <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => save.mutate()}>
-          <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? `Sign ${legs} permission${legs === 1 ? "" : "s"} & schedule` : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
-        </Btn>
+        {save.error && !(reviewing && effMode === "permission") && <Notice tone="error">{(save.error as Error).message}</Notice>}
+        {reviewing && effMode === "permission" && preview.schedules.length > 0 ? (
+          <AutoPayApproval s={approvalSummary(preview.schedules, tz)} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
+        ) : (
+          <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => (effMode === "permission" ? setReviewing(true) : save.mutate())}>
+            <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? "Review Auto-pay" : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
+          </Btn>
+        )}
       </div>
     </Panel>
   );
@@ -337,6 +344,28 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
   const due = mine.filter((s) => isDue(s, now));
   const missed = overdueSchedules(mine, now).missed;
   const groups = useMemo(() => groupSchedules(mine), [mine]);
+  // Auto-pay runs on the server: fold its results (runs, status, next run, last error) back into this device's plans.
+  const hasAuto = mine.some((s) => s.mode === "permission" && !!s.remoteId);
+  const { data: serverRows } = useQuery({
+    queryKey: ["autopay-state", account], enabled: hasAuto && !!account && !!sessionToken(account), staleTime: 30_000, refetchInterval: 60_000, retry: false,
+    queryFn: async () => (await api<{ schedules: { id: string; status: LocalSchedule["status"]; runs: number; nextRunAt: number; lastTx: string | null; lastError: string | null }[] }>(account!, "/api/schedules")).schedules,
+  });
+  const serverById = useMemo(() => new Map((serverRows ?? []).map((r) => [r.id, r])), [serverRows]);
+  useEffect(() => {
+    if (!serverRows) return;
+    setAll((xs) => {
+      let changed = false;
+      const out = xs.map((x) => {
+        const r = x.mode === "permission" && x.remoteId ? serverById.get(x.remoteId) : undefined;
+        // The server no longer lists it → it was revoked (in the wallet or elsewhere): stop showing it as active.
+        if (!r && x.mode === "permission" && x.remoteId && x.status !== "revoked" && x.status !== "done") { changed = true; return { ...x, status: "revoked" as const }; }
+        if (!r || (r.runs === x.runs && r.status === x.status && r.nextRunAt === x.nextRunAt && (r.lastTx ?? undefined) === x.lastTx)) return x;
+        changed = true;
+        return { ...x, runs: r.runs, status: r.status, nextRunAt: r.nextRunAt, lastTx: r.lastTx ?? undefined };
+      });
+      return changed ? out : xs;
+    });
+  }, [serverRows, serverById, setAll]);
   const patchLocal = (ids: string[], f: (s: LocalSchedule) => LocalSchedule) => setAll((xs) => xs.map((x) => (ids.includes(x.id) ? f(x) : x)));
   const remote = (s: LocalSchedule, action: string) => (s.remoteId && account ? api(account, `/api/schedules/${s.remoteId}`, { method: "PATCH", body: JSON.stringify({ action }) }).catch(() => undefined) : Promise.resolve(undefined));
 
@@ -426,7 +455,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                   </p>
                   <p className="text-[var(--si-dim)]">
                     {g.legs.length > 1 && <>{totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} · </>}
-                    {describeCadence(g.cadence)} · {g.mode === "permission" ? "auto-pay" : "reminder"}
+                    {describeCadence(g.cadence)} · {g.mode === "permission" ? <AutoPayBadge /> : "reminder"}
                     {g.status === "active" && g.nextRunAt < Number.MAX_SAFE_INTEGER ? <> · next {fmtRun(g.nextRunAt, tz)}</> : g.status !== "active" ? <> · {g.status}</> : null}
                     {g.legs[0].runs > 0 && <> · ran {g.legs[0].runs}×</>}
                   </p>
@@ -464,11 +493,25 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                   </div>
                 </div>
               )}
+              {isOpen && editing !== g.key && g.mode === "permission" && (
+                <div className="space-y-1.5 border-t border-[var(--si-line)] px-3 py-2">
+                  <p className="si-label flex items-center gap-1"><AutoPayBadge /> permission</p>
+                  <p className="text-[var(--si-dim)]">Limit {totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} per {periodLabel(g.cadence)} · ends {new Date(g.legs[0].expiresAt).toLocaleDateString()} · pays only {g.legs.length === 1 ? g.legs[0].recipient.label : `${g.legs.length} approved people`}</p>
+                  {g.legs.map((l) => (l.remoteId && serverById.get(l.remoteId)?.lastError ? <Notice key={l.id} tone="warn">Last attempt failed: {failReason(serverById.get(l.remoteId)!.lastError)}. Nothing was lost; it will try again next time.</Notice> : null))}
+                  {live && (
+                    <Btn size="sm" variant="ghost" disabled={cancel.isPending}
+                      onClick={async () => (await ask({ title: "Revoke Auto-pay?", body: `Revokes ${g.legs.length} spend permission${g.legs.length === 1 ? "" : "s"} onchain and ends this plan. Your wallet will ask you to confirm each. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
+                      Revoke Auto-pay
+                    </Btn>
+                  )}
+                </div>
+              )}
               {editing === g.key && <GroupEditor g={g} account={account} onDone={() => setEditing(null)} />}
             </li>
           );
         })}
       </ul>
+      <AutoPayHistory account={account} enabled={hasAuto} />
       <p className="si-tele px-3 pb-2">REMINDERS NEVER SIGN FOR YOU · {CHAINS.base.short} AUTO-PAY NEEDS A SMART WALLET</p>
       {sharing && <ShareSheet card={sharing} onClose={() => setSharing(null)} />}
     </Panel>

@@ -2,6 +2,16 @@
 
 Rebuilt on top of the original Neynar Studio mini app (FID 901823). Brand kept: name **SEND IT**, tagline “One tap. Every chain. SEND IT.”, black splash, rocket launch animation, SFX (mute toggle, respects reduced motion), accessibility.
 
+## v3.42 — Auto-pay (built, tested, **OFF in production**)
+- **Auto-pay approval screen:** token, cap per period, every recipient + amount, schedule, end date and how to revoke — shown before anything is signed. **Auto-pay badge**, last-failure notice, **Revoke Auto-pay** (onchain `revoke`), Pause as the instant off switch, and an **execution history** (new `/api/schedules/runs`, table `si_autopay_runs`, FORCE RLS, server-only; applied + advisors clean). The Scheduled tab folds server results (runs, status, next run) back into this device.
+- **Recipient bound into the signature:** `extraData` = the one recipient. The executor refuses unless the stored recipient equals what the user signed; amounts may be lowered but never exceed the signed allowance.
+- **Executor hardened** (`executeSpend`): checks revoked/approved/owner/cap state onchain *before* sending (no gas burned on doomed txs), approves on `isApproved` (not `runs===0`), refuses an unfunded spender, handles *forward-after-spend* failures by retrying only the forward, and marks plans **revoked** when the wallet revokes.
+- **Test mode, can't leak into production:** `SCHEDULE_EXECUTOR_CHAIN_IDS` (default `8453`); Base Sepolia (`84532`) works only when explicitly listed, RPC via `RPC_BASE_SEPOLIA`.
+- **Notifications** on executed / failed / revoked (web push + Farcaster, honours the "payment due" preference; generic text, no amounts or addresses).
+- **v3.41 fix:** the hourly `/api/cron/alerts` Vercel cron never registers on preview-promoted deploys (and Hobby only allows daily), so alerts were not running. It is now also triggered hourly by Supabase pg_cron (`fullsend-alerts`, same secrets as the schedules job); the Vercel entry is daily as a fallback.
+- Tests: `tests/v342-autopay.test.ts` (21) + `tests/autopay-fork*.test.ts` (12, Base Sepolia fork, skipped unless `AUTOPAY_FORK_RPC` is set). See **docs/autopay-v342.md** (limits, go-live steps, gas). `drizzle/0011_si_autopay_runs.sql`.
+- Production: `SCHEDULE_EXECUTOR_ENABLED` unset, no spender key, `autopay:false`.
+
 ## v3.41 — alerts + shareable receipts
 - **Alerts (opt-in).** New `si_alert_prefs` table (FORCE RLS; server-only). Account sheet toggles: notify on received funds (USDC/ETH family above a floor, dust ignored), notify when a scheduled payment is due, quiet hours in your timezone, optional Farcaster FID for mini-app notifications (uses existing `si_fc_notify` tokens). Cron `/api/cron/alerts` (hourly) scans opted-in wallets via the same public activity sources as History — never spends, never signs. Due-plan Farcaster pings ride the existing schedules cron.
 - **Receipts.** Signed shareable `/receipt/<token>` page (HMAC via LINK_SECRET, 90-day expiry, minted only for a history row you own). OG image via `/api/share/image/receipt`. Contact names appear in *your* history and on a receipt only if you opt in at mint time; the public page otherwise says "recipient". `/receipt/` is disallowed for search engines (preview bots still allowed, same as v3.39). CSV export per calendar year (this year / last year buttons).

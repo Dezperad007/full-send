@@ -135,3 +135,21 @@ export const alertPrefs = pgTable("si_alert_prefs", {
   fid: integer("fid"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** v3.42 Auto-pay execution history. Server-only (fullsend_app), FORCE RLS. */
+export const autopayRuns = pgTable("si_autopay_runs", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull(),
+  scheduleId: text("schedule_id").notNull(),
+  label: text("label").notNull().default(""),
+  chainId: integer("chain_id").notNull(),
+  symbol: text("symbol").notNull().default(""),
+  decimals: integer("decimals").notNull().default(18),
+  amount: text("amount").notNull(),
+  recipient: text("recipient").notNull(),
+  status: text("status").notNull(),
+  tx: text("tx"),
+  spendTx: text("spend_tx"),
+  error: text("error"),
+  at: bigint("at", { mode: "number" }).notNull(),
+});

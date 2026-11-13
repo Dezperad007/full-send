@@ -48,6 +48,8 @@ No secrets are hardcoded. `NEXT_PUBLIC_*` values are shipped to the browser — 
 | `DATABASE_URL` | server | Postgres for schedules (apply `drizzle/0001`–`0003`) | schedules stored nowhere → API 503 |
 | `SCHEDULE_EXECUTOR_ENABLED` | server | `true` to let the cron *execute* due schedules via ERC-7715/spend permissions; otherwise it only marks them due and the user confirms in-app | reminder-only (safe default) |
 | `SCHEDULE_SPENDER_KEY` | server | Private key of the limited spender used **only** with on-chain spend permissions the user granted (capped amount/period/token). Never a treasury key. Use a fresh key, store in Vercel encrypted env | executor stays off |
+| `SCHEDULE_EXECUTOR_CHAIN_IDS` | server | Chains the Auto-pay executor may use. Default `8453` (Base). `84532` (Base Sepolia) is for test deployments only — leave it out in production. | `8453` |
+| `RPC_BASE_SEPOLIA` | server | Optional RPC for Base Sepolia (or an anvil fork) when `84532` is allowed. | public RPC |
 | `MAX_SCHEDULES_PER_OWNER` | server | Cap per address (default 20) | 20 |
 | `SOLANA_RPC_URL` | server | Solana RPC for balances/blockhash/relay (use Helius/Triton in prod; public endpoint is rate-limited) | `api.mainnet-beta.solana.com` |
 | `NEXT_PUBLIC_SOLANA_ENABLED` | browser | `1` shows the Solana panel and Solana wallets in Privy (requires Privy) | Solana hidden |

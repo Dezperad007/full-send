@@ -78,3 +78,15 @@ export async function notifyDue(store: PushStore, send: Sender, dueByOwner: Map<
   }
   return { sent, pruned };
 }
+
+/** Per-owner custom notification (Auto-pay results). Payloads never contain amounts or addresses. */
+export async function notifyOwners(store: PushStore, send: Sender, byOwner: Map<string, { title: string; body: string; url?: string }>): Promise<{ sent: number; pruned: number }> {
+  let sent = 0, pruned = 0;
+  for (const s of await store.forOwners([...byOwner.keys()])) {
+    const m = byOwner.get(s.owner);
+    if (!m) continue;
+    const r = await send(s, JSON.stringify({ title: m.title, body: m.body, url: m.url ?? "/?tab=scheduled" }));
+    if (r.gone) { await store.remove(s.endpoint, s.owner); pruned++; } else sent++;
+  }
+  return { sent, pruned };
+}
