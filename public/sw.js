@@ -1,6 +1,6 @@
 /* Full Send service worker — offline shell only. Never caches API, RPC or wallet traffic. */
-const VERSION = "fullsend-v2-4";
-const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/app-logo.png"];
+const VERSION = "fullsend-v2-5";
+const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/app-logo-v2.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

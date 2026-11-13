@@ -28,8 +28,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     title,
     description: publicConfig.description,
     robots: { index: false },
-    openGraph: { title, images: [{ url: og, width: 1200, height: 630 }] },
-    twitter: { card: "summary_large_image", title, images: [og] },
+    openGraph: { type: "website", siteName: publicConfig.name, title, images: [{ url: og, width: 1200, height: 630, alt: title, type: "image/png" }] },
+    twitter: { card: "summary_large_image", title, images: [{ url: og, alt: title }] },
     other: { "fc:miniapp": JSON.stringify(embed), "fc:frame": JSON.stringify({ ...embed, button: { ...embed.button, action: { ...embed.button.action, type: "launch_frame" } } }) },
   };
 }

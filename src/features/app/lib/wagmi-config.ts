@@ -29,7 +29,7 @@ export function createWagmiConfig(appUrl: string) {
     injected({ shimDisconnect: true }),
     ownRow(coinbaseWallet({
       appName: "Full Send",
-      appLogoUrl: `${appUrl}/app-logo.png`,
+      appLogoUrl: `${appUrl}/app-logo-v2.png`,
       // "all" = Smart Wallet (passkeys) + Coinbase Wallet extension/mobile
       preference: "all",
     })),
@@ -43,7 +43,7 @@ export function createWagmiConfig(appUrl: string) {
           name: "Full Send",
           description: "One tap. Every chain. Full Send.",
           url: appUrl,
-          icons: [`${appUrl}/app-logo.png`],
+          icons: [`${appUrl}/app-logo-v2.png`],
         },
       }),
     );

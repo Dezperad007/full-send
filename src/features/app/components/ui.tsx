@@ -282,9 +282,9 @@ export function Hint({ term, children }: { term: Term; children?: ReactNode }) {
 /** A short step-by-step strip at the top of each flow so first-timers know where they are. */
 export function Steps({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="flex items-center gap-1.5 px-1 text-[10px] uppercase tracking-wider" aria-label="Progress">
+    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-[10px] uppercase tracking-wider" aria-label="Progress">
       {steps.map((s, i) => (
-        <li key={s} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-1.5", i === current ? "font-bold text-[var(--si-accent)]" : i < current ? "text-[var(--si-muted)]" : "text-[var(--si-dim)]")}>
+        <li key={s} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-1.5 whitespace-nowrap", i === current ? "font-bold text-[var(--si-accent)]" : i < current ? "text-[var(--si-muted)]" : "text-[var(--si-dim)]")}>
           <span className={cn("flex size-4 items-center justify-center rounded-full border text-[9px]", i <= current ? "border-[var(--si-accent)]" : "border-[var(--si-line)]")}>{i + 1}</span>
           {s}
           {i < steps.length - 1 && <span aria-hidden className="h-px w-3 bg-[var(--si-line)]" />}

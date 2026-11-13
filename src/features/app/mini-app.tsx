@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { cn } from "@/lib/cn";
-import { demoModeAtom, environmentAtom, guideSeenAtom, onboardingOpenAtom, privyAuthAtom, privyBootAtom, screenAtom, selectionAtom, solanaReadyAtom, tabAtom } from "@/features/app/state/atoms";
+import { contactSelectionAtom, addressBookAtom, demoModeAtom, environmentAtom, guideSeenAtom, onboardingOpenAtom, privyAuthAtom, privyBootAtom, screenAtom, selectionAtom, solanaReadyAtom, tabAtom } from "@/features/app/state/atoms";
 import { useWalletAssets, type WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { Header } from "@/features/app/components/header";
 import { AssetList, PortfolioSummary, ScanErrors } from "@/features/app/components/portfolio";
@@ -15,6 +15,7 @@ import { useAccountSwitchWatcher } from "@/features/app/hooks/use-account-switch
 import { Btn, PlanetEye, Segmented, Wordmark } from "@/features/app/components/ui";
 import { BootSequence } from "@/features/app/components/hud";
 import { fmtUsd } from "@/features/app/lib/format";
+import { contactsToRecipients } from "@/features/app/lib/contacts-send";
 import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
 import { usePayLink, useCastTip } from "@/features/app/components/request-links";
@@ -76,11 +77,12 @@ export function MiniApp() {
       <div className="relative z-10">
         <Header onConnect={connect} onAccount={() => setAccountOpen(true)} wide={wide} />
         <main id="main" className={cn("mx-auto w-full px-3 pb-28 pt-3", wide ? "max-w-[424px] lg:max-w-6xl lg:px-6" : "max-w-[424px]")}>
+          <h1 className="sr-only">Full Send: batch send and swap across 16 chains</h1>
           {!w.isDemo && !w.isWatch && <SyncManager account={w.account} />}
           {!w.account && !w.isWatch ? (
             <Landing onConnect={connect} signIn={Boolean(privy)} />
           ) : screen.name === "send" ? (
-            <Focus wide={wide} k="send"><SendFlow key="send" w={ws} prefill={screen.prefill} note={screen.note} schedule={screen.schedule} fromSchedule={screen.fromSchedule} /></Focus>
+            <Focus wide={wide} k="send"><SendFlow key="send" w={ws} prefill={screen.prefill} recipients={screen.recipients} note={screen.note} schedule={screen.schedule} fromSchedule={screen.fromSchedule} /></Focus>
           ) : screen.name === "swap" ? (
             <Focus wide={wide} k="swap"><SwapFlow key="swap" w={ws} prefill={screen.prefill} note={screen.note} /></Focus>
           ) : screen.name === "trade" ? (
@@ -153,7 +155,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
         </div>
       )}
       <LegalLinks className={cn("text-center", wide && "lg:col-span-3")} />
-      <ActionBar />
+      <ActionBar contactsVisible={tab === "contacts" || wide} />
       <AddAppPrompt />
     </div>
   );
@@ -205,29 +207,47 @@ function TradeEntry() {
  * transform, which turns `position: fixed` into "fixed to the list" in some webviews
  * (Farcaster / Coinbase), leaving the bar cut off at the end of hundreds of coins.
  */
-function ActionBar() {
+function ActionBar({ contactsVisible }: { contactsVisible: boolean }) {
   const [sel, setSel] = useAtom(selectionAtom);
+  const [csel, setCsel] = useAtom(contactSelectionAtom);
+  const book = useAtomValue(addressBookAtom);
   const setScreen = useSetAtom(screenAtom);
   const w = useWalletAssets();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const ids = Object.keys(sel);
-  const open = ids.length > 0;
+  // Contacts ticked on the Contacts tab take the bar over (they need to go to the composer; picked coins come along).
+  const picked = useMemo(() => contactsToRecipients(book, csel), [book, csel]);
+  const showContacts = contactsVisible && picked.recipients.length > 0;
+  const open = showContacts || ids.length > 0;
   useEffect(() => {
     document.body.classList.toggle("si-has-actionbar", open);
     return () => document.body.classList.remove("si-has-actionbar");
   }, [open]);
   if (!open || !mounted) return null;
   const usd = w.assets.filter((a) => a.id in sel).reduce((s, a) => s + a.valueUsd, 0);
+  const n = picked.recipients.length;
   return createPortal(
-    <div role="region" aria-label="Selected coins" className="si-actionbar si-sheet fixed inset-x-0 bottom-0 z-[60] px-3 pt-2">
+    <div role="region" aria-label={showContacts ? "Selected contacts" : "Selected coins"} className="si-actionbar si-sheet fixed inset-x-0 bottom-0 z-[60] px-3 pt-2">
       <div className="si-actionbar-glass mx-auto flex max-w-[424px] items-center gap-2 rounded-2xl px-3 py-2.5 lg:max-w-2xl">
-        <span className="min-w-0 flex-1">
-          <span className="si-tele block truncate" aria-live="polite">{ids.length} coin{ids.length === 1 ? "" : "s"} selected · {fmtUsd(usd)}</span>
-          <button className="text-[10px] uppercase tracking-wider text-[var(--si-dim)] underline-offset-2 hover:text-[var(--si-text)] hover:underline" onClick={() => setSel({})}>Clear selection</button>
-        </span>
-        <Btn onClick={() => setScreen({ name: "send" })}>Send</Btn>
-        <Btn onClick={() => setScreen({ name: "swap" })}>Swap</Btn>
+        {showContacts ? (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="si-tele block truncate" aria-live="polite">{n} contact{n === 1 ? "" : "s"} selected{picked.capped ? " (max 50)" : ""}{ids.length ? ` · ${ids.length} coin${ids.length === 1 ? "" : "s"} ready` : ""}</span>
+              <button className="text-[10px] uppercase tracking-wider text-[var(--si-dim)] underline-offset-2 hover:text-[var(--si-text)] hover:underline" onClick={() => setCsel([])}>Clear selection</button>
+            </span>
+            <Btn onClick={() => { setScreen({ name: "send", recipients: picked.recipients }); setCsel([]); }}>Send to {n}</Btn>
+          </>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="si-tele block truncate" aria-live="polite">{ids.length} coin{ids.length === 1 ? "" : "s"} selected · {fmtUsd(usd)}</span>
+              <button className="text-[10px] uppercase tracking-wider text-[var(--si-dim)] underline-offset-2 hover:text-[var(--si-text)] hover:underline" onClick={() => setSel({})}>Clear selection</button>
+            </span>
+            <Btn onClick={() => setScreen({ name: "send" })}>Send</Btn>
+            <Btn onClick={() => setScreen({ name: "swap" })}>Swap</Btn>
+          </>
+        )}
       </div>
     </div>,
     document.body,

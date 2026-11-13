@@ -10,6 +10,7 @@ import {
 import type {
   AddressBookEntry,
   HistoryEntry,
+  ResolvedRecipient,
   TransferLine,
 } from "@/features/app/lib/types";
 import type { ChainKey } from "@/features/app/lib/chains";
@@ -29,7 +30,7 @@ export const selectionAtom = atom<Record<string, string>>({});
 
 export type Screen =
   | { name: "home" }
-  | { name: "send"; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string }
+  | { name: "send"; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string; /** Quick send from Contacts: who, without amounts. */ recipients?: ResolvedRecipient[] }
   | { name: "swap"; prefill?: SwapPrefill; note?: string }
   | { name: "trade" };
 
@@ -46,6 +47,8 @@ export type SwapPrefill = {
 };
 
 export const screenAtom = atom<Screen>({ name: "home" });
+/** Contacts ticked in the Contacts panel (ids) — drives the pinned "Send to N" bar. */
+export const contactSelectionAtom = atom<string[]>([]);
 export const tabAtom = atom<"portfolio" | "history" | "contacts" | "scheduled">("portfolio");
 /** Device-local recurring reminders (never auto-executed). */
 export const schedulesAtom = atomWithStorage<LocalSchedule[]>("sendit:schedules", []);

@@ -10,7 +10,22 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["500", "700", "900"], display: "swap" });
 
 /** Absolute URLs in metadata resolve against the canonical home (full-send.tech). */
-export const metadata: Metadata = { metadataBase: new URL(publicConfig.homeUrl) };
+/** v3.39: explicit icon set (the old favicon was the generic purple grid). `?v=` busts browser / wallet icon caches. */
+const V = "v=339";
+export const metadata: Metadata = {
+  metadataBase: new URL(publicConfig.homeUrl),
+  applicationName: "Full Send",
+  icons: {
+    icon: [
+      { url: `/favicon.ico?${V}`, sizes: "48x48" },
+      { url: `/icons/favicon-32.png?${V}`, sizes: "32x32", type: "image/png" },
+      { url: `/icons/icon-192.png?${V}`, sizes: "192x192", type: "image/png" },
+      { url: `/icon.svg?${V}`, type: "image/svg+xml", sizes: "any" },
+    ],
+    shortcut: `/favicon.ico?${V}`,
+    apple: [{ url: `/icons/apple-touch-icon.png?${V}`, sizes: "180x180", type: "image/png" }],
+  },
+};
 
 export const viewport: Viewport = {
   themeColor: "#03060f",
@@ -27,7 +42,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeClient />
         <link rel="preconnect" href="https://auth.privy.io" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://auth.privy.io" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Full Send" />

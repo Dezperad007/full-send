@@ -25,7 +25,7 @@ import { dockMode, SCHED_SAVE_ID } from "@/features/app/lib/send-dock";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { useRunBatch, useSignaturePlan } from "@/features/app/hooks/use-run-batch";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
-import { Btn, ChainBadge, Empty, Hint, Notice, Panel, Segmented, Steps, TokenLogo } from "@/features/app/components/ui";
+import { Btn, ChainBadge, Hint, Notice, Panel, Segmented, Steps, TokenLogo } from "@/features/app/components/ui";
 import { ExecStepper, ResultView, ReviewPanel } from "@/features/app/components/flow";
 
 /** Destination chains: ones a route can land on, plus a chain every picked coin is already on (no bridge needed). */
@@ -51,7 +51,7 @@ export function DestChainSelect({ value, onChange, allowSame = true, label = "Re
   );
 }
 
-export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: WalletAssets; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string }) {
+export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fromSchedule }: { w: WalletAssets; prefill?: TransferLine[]; recipients?: ResolvedRecipient[]; note?: string; schedule?: Cadence | null; fromSchedule?: string }) {
   const setScreen = useSetAtom(screenAtom);
   const setSchedules = useSetAtom(schedulesAtom);
   const store = useStore();
@@ -61,7 +61,7 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [sel, setSel] = useAtom(selectionAtom);
   const resolve = useResolver();
-  const [recipients, setRecipients] = useState<ResolvedRecipient[]>([]);
+  const [recipients, setRecipients] = useState<ResolvedRecipient[]>(startWith ?? []);
   const [rInput, setRInput] = useState("");
   const [rError, setRError] = useState<string | null>(null);
   const [rBusy, setRBusy] = useState(false);
@@ -224,7 +224,10 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
           </Panel>
           <Panel title={`2 · What and how much? (${selected.length})`}>
             {selected.length === 0 ? (
-              <Empty title="No coins picked yet" body="Go back to your wallet, tap the coins you want to send, then come back here." action={<Btn size="sm" variant="outline" onClick={() => setScreen({ name: "home" })}>Pick tokens</Btn>} />
+              <div className="space-y-2 p-3">
+                <p className="text-xs text-[var(--si-dim)]">Pick the coin to send{recipients.length > 1 ? " to each" : ""}:</p>
+                <CoinChips assets={w.assets} exclude={sel} onPick={(a) => setSel((s) => ({ ...s, [a.id]: "" }))} />
+              </div>
             ) : (
               <ul className="divide-y divide-[var(--si-line)]">
                 {selected.map((a) => (
@@ -237,6 +240,7 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
                     <AmountInput asset={a} value={sel[a.id] ?? ""} onChange={(v) => setSel((s) => ({ ...s, [a.id]: v }))} />
                   </li>
                 ))}
+                <li className="p-3"><details><summary className="cursor-pointer text-[11px] text-[var(--si-cyan)]">+ Add another coin</summary><div className="mt-2"><CoinChips assets={w.assets} exclude={sel} onPick={(a) => setSel((s) => ({ ...s, [a.id]: "" }))} /></div></details></li>
               </ul>
             )}
           </Panel>
@@ -276,6 +280,24 @@ export function SendFlow({ w, prefill, note, schedule, fromSchedule }: { w: Wall
         })[dockMode({ repeat: repeat && composed.length > 0, saved: !!savedMsg })]}
       </div>
     </div>
+  );
+}
+
+/** Your biggest holdings as tap-to-add chips, so a quick send can pick its coin without leaving the composer. */
+function CoinChips({ assets, exclude, onPick }: { assets: TokenAsset[]; exclude: Record<string, string>; onPick: (a: TokenAsset) => void }) {
+  const top = assets.filter((a) => a.balanceNum > 0 && !(a.id in exclude)).sort((a, b) => b.valueUsd - a.valueUsd).slice(0, 8);
+  if (!top.length) return <p className="text-[11px] text-[var(--si-dim)]">No other coins with a balance.</p>;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {top.map((a) => (
+        <li key={a.id}>
+          <button type="button" onClick={() => onPick(a)} className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--si-line)] px-2.5 text-xs hover:border-[var(--si-accent)]">
+            <TokenLogo src={a.logoUrl} symbol={a.symbol} chain={a.chain} address={a.contractAddress} size={18} />
+            <span className="font-bold">{a.symbol}</span><span className="text-[10px] text-[var(--si-dim)]">{CHAINS[a.chain].short} · {fmtUsd(a.valueUsd)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

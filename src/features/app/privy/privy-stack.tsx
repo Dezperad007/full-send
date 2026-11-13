@@ -9,6 +9,7 @@ import { WagmiProvider, createConfig } from "@privy-io/wagmi";
 import { toSolanaWalletConnectors } from "@privy-io/react-auth/solana";
 import { type Address, type Transport } from "viem";
 import { base } from "viem/chains";
+import { publicConfig } from "@/config/public-config";
 import { clientEnv } from "@/config/client-env";
 import { clientTransport } from "@/features/app/lib/rpc";
 import { ALL_CHAINS, VIEM_CHAINS } from "@/features/app/lib/chains";
@@ -115,7 +116,7 @@ export function PrivyStack({ children, queryProvider }: { children: ReactNode; q
         appearance: {
           theme: "dark",
           accentColor: "#7FDCFF",
-          logo: "/icons/icon-192.png",
+          logo: `${publicConfig.homeUrl}/icons/icon-512.png?v=339`,
           landingHeader: "Full Send",
           loginMessage: "One tap. Every chain. Full Send.",
           showWalletLoginFirst: false,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
-import { Check, Download, Pencil, Repeat, Users, X } from "lucide-react";
+import { Check, Download, Pencil, Repeat, Send, Users, X } from "lucide-react";
 
 import { useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -14,8 +14,10 @@ import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app
 import type { Address, HistoryEntry, ResolvedRecipient, TokenAsset } from "@/features/app/lib/types";
 import { chainStatuses, historyToCsv } from "@/features/app/lib/history-export";
 import { crewError, crewToLines, type Crew } from "@/features/app/lib/crews";
+import { contactsToRecipients } from "@/features/app/lib/contacts-send";
+import { cn } from "@/lib/cn";
 import { SyncHint } from "@/features/app/components/sync-hint";
-import { addressBookAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
+import { addressBookAtom, contactSelectionAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
 
@@ -154,6 +156,11 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   const [target, setTarget] = useState("");
   const [preview, setPreview] = useState<ResolvedRecipient | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [csel, setCsel] = useAtom(contactSelectionAtom);
+  const setScreen = useSetAtom(screenAtom);
+  const picked = new Set(csel);
+  const toggle = (id: string) => setCsel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const quickSend = (ids: string[]) => { const { recipients } = contactsToRecipients(book, ids); if (recipients.length) { setScreen({ name: "send", recipients }); setCsel([]); } };
   const lookup = useMutation({
     mutationFn: async () => {
       const t = target.trim();
@@ -183,7 +190,7 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   });
   return (
     <>
-      <Panel title={`Contacts · ${book.length}`}>
+      <Panel title={`Contacts · ${book.length}`} action={book.length > 1 ? <Btn size="sm" variant="ghost" onClick={() => setCsel(csel.length === book.length ? [] : book.map((b) => b.id))}>{csel.length === book.length ? "Clear" : "Select all"}</Btn> : null}>
         <form className="grid grid-cols-[1fr_1.4fr_auto] gap-2 p-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <input aria-label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="name" className="h-9 min-w-0 si-input px-2 text-sm" />
           <input aria-label="Address, ENS, Basename or @fname" value={target} onChange={(e) => { setTarget(e.target.value); setPreview(null); }} onBlur={() => target.trim() && !preview && lookup.mutate()} placeholder="0x / ens / .base / @fname" className="h-9 min-w-0 si-input px-2 font-mono text-sm" />
@@ -207,15 +214,23 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
           <Empty title="No contacts" body='Save people once, then just say "send 10 USDC to mom".' />
         ) : (
           <ul className="divide-y divide-[var(--si-line)]">
-            {book.map((c) => (
-              <li key={c.id} className="flex items-center gap-2 px-3 py-2 text-xs">
-                <span className="font-bold">{c.label}</span>
-                {c.name && <span className="truncate text-[10px] text-[var(--si-cyan)]">{c.name}</span>}
-                <span className="font-mono text-[var(--si-dim)]">{shortAddr(c.address)}</span>
-                <button className="ml-auto text-[var(--si-dim)] hover:text-[var(--si-cyan)]" aria-label={`Edit ${c.label}`} onClick={() => { setEditId(c.id); setLabel(c.label); setTarget(c.name ?? c.address); setPreview(null); add.reset(); lookup.reset(); }}><Pencil className="size-3.5" /></button>
-                <button className="text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete ${c.label}`} onClick={() => { setBook(book.filter((b) => b.id !== c.id)); if (editId === c.id) { setEditId(null); setLabel(""); setTarget(""); } add.reset(); }}><X className="size-3.5" /></button>
-              </li>
-            ))}
+            {book.map((c) => {
+              const on = picked.has(c.id);
+              return (
+                <li key={c.id} className={cn("flex items-center gap-1 px-1.5 py-1 text-xs", on && "bg-[rgba(76,141,255,.10)]")}>
+                  <button type="button" role="checkbox" aria-checked={on} aria-label={`Select ${c.label}`} onClick={() => toggle(c.id)} className="grid size-10 shrink-0 place-items-center">
+                    <span className={cn("grid size-5 place-items-center rounded-md border", on ? "border-[var(--si-accent)] bg-[var(--si-accent)] text-black" : "border-[var(--si-line)]")}>{on && <Check className="size-3.5" strokeWidth={3} />}</span>
+                  </button>
+                  <button type="button" onClick={() => toggle(c.id)} className="min-w-0 flex-1 py-1 text-left" aria-label={`${on ? "Unselect" : "Select"} ${c.label}`}>
+                    <span className="flex items-baseline gap-1.5"><b className="truncate">{c.label}</b>{c.name && <span className="truncate text-[10px] text-[var(--si-cyan)]">{c.name}</span>}</span>
+                    <span className="block font-mono text-[10px] text-[var(--si-dim)]">{shortAddr(c.address)}</span>
+                  </button>
+                  <button className="grid size-9 place-items-center rounded-lg text-[var(--si-accent)] hover:bg-[rgba(76,141,255,.14)]" aria-label={`Send to ${c.label}`} title={`Send to ${c.label}`} onClick={() => quickSend([c.id])}><Send className="size-4" /></button>
+                  <button className="grid size-9 place-items-center text-[var(--si-dim)] hover:text-[var(--si-cyan)]" aria-label={`Edit ${c.label}`} onClick={() => { setEditId(c.id); setLabel(c.label); setTarget(c.name ?? c.address); setPreview(null); add.reset(); lookup.reset(); }}><Pencil className="size-3.5" /></button>
+                  <button className="grid size-9 place-items-center text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete ${c.label}`} onClick={() => { setBook(book.filter((b) => b.id !== c.id)); setCsel((s) => s.filter((x) => x !== c.id)); if (editId === c.id) { setEditId(null); setLabel(""); setTarget(""); } add.reset(); }}><X className="size-3.5" /></button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Panel>
@@ -228,6 +243,7 @@ function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
   const book = useAtomValue(addressBookAtom);
   const [crews, setCrews] = useAtom(crewsAtom);
   const setScreen = useSetAtom(screenAtom);
+  const setCsel = useSetAtom(contactSelectionAtom);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [assetId, setAssetId] = useState("");
@@ -274,11 +290,12 @@ function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
       ) : (
         <ul className="divide-y divide-[var(--si-line)]">
           {crews.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 px-3 py-2 text-xs">
+            <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
               <Users className="size-3.5 text-[var(--si-cyan)]" />
               <span className="font-bold">{c.name}</span>
               <span className="text-[var(--si-dim)]">{c.members.length} · {c.symbol}{c.lastRunAt ? ` · last ${new Date(c.lastRunAt).toLocaleDateString()}` : ""}</span>
-              <Btn size="sm" className="ml-auto" onClick={() => repeat(c)}><Repeat className="size-3.5" /> Repeat</Btn>
+              <Btn size="sm" variant="ghost" className="ml-auto" aria-label={`Select the members of ${c.name} in Contacts`} title="Select these people in Contacts, then Send to N with your own amounts" onClick={() => setCsel(c.members.map((m) => m.contactId).filter((id) => book.some((b) => b.id === id)))}>Select</Btn>
+              <Btn size="sm" onClick={() => repeat(c)}><Repeat className="size-3.5" /> Repeat</Btn>
               <button className="text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete crew ${c.name}`} onClick={() => setCrews(crews.filter((x) => x.id !== c.id))}><X className="size-3.5" /></button>
             </li>
           ))}
