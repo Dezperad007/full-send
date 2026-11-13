@@ -15,7 +15,7 @@ import { useAccountSwitchWatcher } from "@/features/app/hooks/use-account-switch
 import { Btn, PlanetEye, Segmented, Wordmark } from "@/features/app/components/ui";
 import { BootSequence } from "@/features/app/components/hud";
 import { fmtUsd } from "@/features/app/lib/format";
-import { contactsToRecipients } from "@/features/app/lib/contacts-send";
+import { contactsToDraft } from "@/features/app/lib/contacts-smart";
 import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
 import { usePayLink, useCastTip } from "@/features/app/components/request-links";
@@ -141,7 +141,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
         </div>
         <div className={cn(tab !== "scheduled" && "hidden", wide && "lg:hidden")}><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
         <div className={cn(tab !== "scheduled" && "hidden", wide && "lg:hidden")}>{w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}<SolanaPanel /></div>
-        <div className={cn(tab !== "history" && "hidden", wide && "lg:hidden")}><HistoryPanel /></div>
+        <div className={cn(tab !== "history" && "hidden", wide && "lg:hidden")}><HistoryPanel assets={ws.assets} /></div>
         <div className={cn(tab !== "contacts" && "hidden", wide && "lg:hidden")}><ContactsPanel assets={ws.assets} /></div>
         <div className={cn(wide ? "lg:hidden" : "")}><InsightsCard w={w} /></div>
       </div>
@@ -150,7 +150,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
           <SchedulesPanel assets={ws.assets} account={w.account ?? undefined} />
           {w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}
           <SolanaPanel />
-          <HistoryPanel />
+          <HistoryPanel assets={ws.assets} />
           <ContactsPanel assets={ws.assets} />
         </div>
       )}
@@ -217,7 +217,8 @@ function ActionBar({ contactsVisible }: { contactsVisible: boolean }) {
   useEffect(() => setMounted(true), []);
   const ids = Object.keys(sel);
   // Contacts ticked on the Contacts tab take the bar over (they need to go to the composer; picked coins come along).
-  const picked = useMemo(() => contactsToRecipients(book, csel), [book, csel]);
+  const picked = useMemo(() => contactsToDraft(book, csel, w.assets), [book, csel, w.assets]);
+  const useDefaults = ids.length === 0 && !!picked.lines;
   const showContacts = contactsVisible && picked.recipients.length > 0;
   const open = showContacts || ids.length > 0;
   useEffect(() => {
@@ -236,7 +237,7 @@ function ActionBar({ contactsVisible }: { contactsVisible: boolean }) {
               <span className="si-tele block truncate" aria-live="polite">{n} contact{n === 1 ? "" : "s"} selected{picked.capped ? " (max 50)" : ""}{ids.length ? ` · ${ids.length} coin${ids.length === 1 ? "" : "s"} ready` : ""}</span>
               <button className="text-[10px] uppercase tracking-wider text-[var(--si-dim)] underline-offset-2 hover:text-[var(--si-text)] hover:underline" onClick={() => setCsel([])}>Clear selection</button>
             </span>
-            <Btn onClick={() => { setScreen({ name: "send", recipients: picked.recipients }); setCsel([]); }}>Send to {n}</Btn>
+            <Btn onClick={() => { setScreen(useDefaults && picked.lines ? { name: "send", prefill: picked.lines, note: `Quick send to ${n} contact${n === 1 ? "" : "s"} using their saved coin and amount. Review before you sign.` } : { name: "send", recipients: picked.recipients }); setCsel([]); }}>Send to {n}{useDefaults ? " · defaults" : ""}</Btn>
           </>
         ) : (
           <>

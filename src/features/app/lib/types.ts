@@ -110,4 +110,14 @@ export type AddressBookEntry = {
   /** ENS / Basename / @fname it was looked up from (re-checked on save only). */
   name?: string;
   source?: "address" | "ens" | "basename" | "farcaster";
+  /** v3.40: short tags ("family", "rent") for filtering and group sends. */
+  tags?: string[];
+  /** v3.40: what "Send" pre-fills for this person. Only used when that coin is held; still reviewed and signed as usual. */
+  defaultChainId?: number;
+  defaultToken?: Address | null;
+  defaultSymbol?: string;
+  defaultAmount?: string;
+  /** Farcaster id when imported from follows. */
+  fid?: number;
+  updatedAt?: number;
 };

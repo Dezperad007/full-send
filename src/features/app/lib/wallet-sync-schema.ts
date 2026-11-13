@@ -47,6 +47,10 @@ export function dataSchema(kind: SyncKind, owner: string) {
       return z.object({
         id: z.string().min(1).max(80), label: z.string().min(1).max(80), address: addr, createdAt: ts,
         name: z.string().max(120).optional(), source: z.enum(["address", "ens", "basename", "farcaster"]).optional(), updatedAt: ts.optional(),
+        tags: z.array(z.string().min(1).max(24)).max(8).optional(),
+        defaultChainId: z.number().int().positive().optional(), defaultToken: addr.nullable().optional(),
+        defaultSymbol: z.string().min(1).max(20).optional(), defaultAmount: z.string().regex(/^\d+(\.\d+)?$/).max(40).optional(),
+        fid: z.number().int().positive().optional(),
       });
     case "crew":
       return z.object({

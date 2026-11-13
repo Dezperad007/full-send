@@ -6,13 +6,15 @@ import type { ChainKey } from "@/features/app/lib/chains";
 import { useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
 import { addressBookAtom, historyAtom } from "@/features/app/state/atoms";
-import { checkRecipient, knownAddresses } from "@/features/app/lib/recipient-safety";
+import { assessRecipient, buildSafetyContext, recipientWarnings } from "@/features/app/lib/recipient-safety";
+import { whatWillHappen } from "@/features/app/lib/what-happens";
+import type { ActivityItem } from "@/features/app/lib/activity";
 import { LARGE_SHARE, portfolioShare } from "@/features/app/lib/amounts";
 import { LIFI_DIAMOND } from "@/features/app/lib/quote-guard";
 import type { ResolvedRecipient , ExecLine , Address } from "@/features/app/lib/types";
 import { formatUnits } from "viem";
 import dynamic from "next/dynamic";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { CHAINS, chainById, txUrl } from "@/features/app/lib/chains";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
@@ -125,12 +127,24 @@ export function ReviewPanel(props: {
   const totalUsd = plan.batches.reduce((s, b) => s + b.calls.reduce((t, c) => t + (c.kind === "approve" ? 0 : c.valueUsd), 0), 0) || (props.totalUsd ?? 0);
   const share = portfolioShare(totalUsd, props.portfolioUsd);
   const large = share >= LARGE_SHARE;
+  // Public onchain activity (same query the History tab uses): folded in when it has loaded; the check never waits for it.
+  const activity = useQuery({
+    queryKey: ["activity", props.account?.toLowerCase()],
+    enabled: !!props.account && !props.isDemo && props.mode === "send",
+    staleTime: 120_000,
+    retry: false,
+    queryFn: async () => {
+      const r = await fetch(`/api/activity?address=${props.account}`, { cache: "no-store" });
+      if (!r.ok) throw new Error("activity unavailable");
+      return ((await r.json()) as { items: ActivityItem[] }).items;
+    },
+  });
   const checks = useMemo(() => {
-    const known = knownAddresses(history, book);
-    return (props.recipients ?? []).map((r) => ({ r, c: checkRecipient(r.address, known, props.account) }));
-  }, [history, book, props.recipients, props.account]);
-  const risky = checks.some(({ c }) => c.flags.includes("lookalike"));
-  const [okRisky, setOkRisky] = useState(false);
+    const ctx = buildSafetyContext({ history, book, activity: activity.data ?? null });
+    return (props.recipients ?? []).map((r) => { const c = assessRecipient(r.address, ctx, props.account); return { r, c, warnings: recipientWarnings(c, r.label) }; });
+  }, [history, book, activity.data, props.recipients, props.account]);
+  // Warnings never block Confirm; each can be dismissed for this send only.
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const extraNative = plan.batches.flatMap((b) => b.calls.filter((c) => c.extraNative).map((c) => ({ chain: b.chain, v: c.extraNative! })));
   const sim = useSimulation(plan.batches, props.account as Address | undefined, !props.isDemo, plan.expiresAt);
   const simBlocked = !props.isDemo && (sim.isPending || !!sim.data?.some((r) => r.blocked));
@@ -138,8 +152,8 @@ export function ReviewPanel(props: {
   const [okSim, setOkSim] = useState(false);
   const priceFlags = useMemo(() => priceRisks(plan.routes), [plan.routes]);
   const priceBlocked = priceFlags.some((f) => f.level === "block");
-  const confirmReason = priceBlocked ? "The price moved too much — tap Re-quote." : expired ? "This quote expired — tap Re-quote." : simBlocked ? "Blocked by the safety check — see the warning above." : !sig || !plan.batches.length ? "Still preparing… one moment." : !ok ? "Tick “I checked who gets it and how much” above first." : large && !okLarge ? "Tick “Yes, move …% of my portfolio” above first." : risky && !okRisky ? "Confirm the address check box above first." : simWarn && !okSim ? "Acknowledge the safety warning above first." : "Not ready yet.";
-  const canConfirm = !priceBlocked && ok && (!large || okLarge) && (!risky || okRisky) && (!simWarn || okSim) && !simBlocked && !expired && !!sig && plan.batches.length > 0;
+  const confirmReason = priceBlocked ? "The price moved too much — tap Re-quote." : expired ? "This quote expired — tap Re-quote." : simBlocked ? "Blocked by the safety check — see the warning above." : !sig || !plan.batches.length ? "Still preparing… one moment." : !ok ? "Tick “I checked who gets it and how much” above first." : large && !okLarge ? "Tick “Yes, move …% of my portfolio” above first." : simWarn && !okSim ? "Acknowledge the safety warning above first." : "Not ready yet.";
+  const canConfirm = !priceBlocked && ok && (!large || okLarge) && (!simWarn || okSim) && !simBlocked && !expired && !!sig && plan.batches.length > 0;
   const callCount = plan.batches.reduce((s, b) => s + b.calls.length, 0);
   const explain = useMutation({
     mutationFn: async () => {
@@ -166,9 +180,7 @@ export function ReviewPanel(props: {
   const approvals = plan.batches.reduce((t, b) => t + b.calls.filter((c) => c.kind === "approve").length, 0);
   const chainNames = [...new Set(plan.batches.map((b) => CHAINS[b.chain].name))];
   const recips = props.recipients ?? [];
-  const what = props.mode === "send"
-    ? `Send ${fmtUsd(totalUsd)} to ${recips.length === 1 ? recips[0].label : `${recips.length} people`}${plan.routes.some((r) => r.crossChain) ? ", moving it to another chain on the way" : ""}.`
-    : `Swap ${fmtUsd(totalUsd)} of your tokens into ${plan.routes[0]?.toSymbol ?? "the token you picked"}${plan.routes.some((r) => r.crossChain) ? ` and collect it on ${CHAINS[plan.routes[0].toChain].name}` : ""}. It stays in your wallet.`;
+  const what = whatWillHappen({ mode: props.mode, batches: plan.batches, totalUsd, signatures: sig?.total ?? null, recipientCount: recips.length });
 
   return (
     <div className="space-y-3">
@@ -204,22 +216,29 @@ export function ReviewPanel(props: {
           {priceFlags.filter((f) => f.level !== "info").map((f) => <Notice key={f.code + f.callId} tone={f.level === "block" ? "error" : "warn"}>{f.message}</Notice>)}
           {checks.length > 0 && (
             <section aria-label="Recipients">
-              <p className="si-tele mb-1">WHO GETS IT · CHECK THE ADDRESS</p>
+              <p className="si-tele mb-1">WHO GETS IT · CHECK THE ADDRESS{activity.isFetching ? " · checking onchain history…" : activity.data ? " · onchain history checked" : ""}</p>
               <ul className="space-y-1.5">
-                {checks.map(({ r, c }) => (
-                  <li key={c.address} className={cn("rounded-lg border-[length:var(--si-hair)] border-solid p-2 text-[11px]", c.flags.includes("lookalike") ? "border-[var(--si-red)] bg-[var(--si-red)]/10" : "border-[var(--si-line)] bg-[rgba(4,10,24,.35)]")}>
-                    <p className="flex flex-wrap items-center gap-1.5">
-                      <b className="text-white">{r.label}</b>
-                      <span className="rounded bg-white/5 px-1 text-[9px] uppercase tracking-wider text-[var(--si-dim)]">{r.source === "ens" ? "ENS" : r.source === "farcaster" ? `Farcaster${r.fid ? ` · fid ${r.fid}` : ""}` : r.source === "addressBook" ? "Contact" : "Address"}</span>
-                      {c.flags.includes("new") && <span className="rounded bg-[var(--si-amber)]/15 px-1 text-[9px] font-bold uppercase text-[var(--si-amber)]">First time</span>}
-                      {c.flags.includes("self") && <span className="rounded bg-white/10 px-1 text-[9px] font-bold uppercase">Your wallet</span>}
-                    </p>
-                    <p className="si-num mt-1 break-all font-mono text-[11px] leading-snug text-[var(--si-text)]" aria-label={`Address ${c.checksum.split("").join(" ")}`}>{c.checksum}</p>
-                    {c.flags.includes("lookalike") && (
-                      <p role="alert" className="mt-1 font-bold text-[var(--si-red)]">Looks like {shortAddr(c.resembles ?? "", 6)} you&apos;ve used before but is a DIFFERENT address — possible address-poisoning scam.</p>
-                    )}
-                  </li>
-                ))}
+                {checks.map(({ r, c, warnings }) => {
+                  const shown = warnings.filter((w) => !dismissed.has(w.key));
+                  const worst = shown.some((w) => w.level === "alert") ? "alert" : shown.some((w) => w.level === "warn") ? "warn" : null;
+                  return (
+                    <li key={c.address} className={cn("rounded-lg border-[length:var(--si-hair)] border-solid p-2 text-[11px]", worst === "alert" ? "border-[var(--si-red)] bg-[var(--si-red)]/10" : worst === "warn" ? "border-[var(--si-amber)]/70 bg-[var(--si-amber)]/10" : "border-[var(--si-line)] bg-[rgba(4,10,24,.35)]")}>
+                      <p className="flex flex-wrap items-center gap-1.5">
+                        <b className="text-white">{r.label}</b>
+                        <span className="rounded bg-white/5 px-1 text-[9px] uppercase tracking-wider text-[var(--si-dim)]">{r.source === "ens" ? "ENS" : r.source === "farcaster" ? `Farcaster${r.fid ? ` · fid ${r.fid}` : ""}` : r.source === "addressBook" ? "Contact" : r.source === "basename" ? "Basename" : "Address"}</span>
+                        {c.flags.includes("new") && <span className="rounded bg-[var(--si-amber)]/15 px-1 text-[9px] font-bold uppercase text-[var(--si-amber)]">First time</span>}
+                        {c.flags.includes("self") && <span className="rounded bg-white/10 px-1 text-[9px] font-bold uppercase">Your wallet</span>}
+                      </p>
+                      <p className="si-num mt-1 break-all font-mono text-[11px] leading-snug text-[var(--si-text)]" aria-label={`Address ${c.checksum.split("").join(" ")}`}>{c.checksum}</p>
+                      {shown.map((w) => (
+                        <p key={w.key} role={w.level === "alert" ? "alert" : "status"} className={cn("mt-1.5 flex items-start gap-2 leading-snug", w.level === "alert" ? "font-bold text-[var(--si-red)]" : w.level === "warn" ? "text-[var(--si-amber)]" : "text-[var(--si-muted)]")}>
+                          <span className="min-w-0 flex-1">{w.text}</span>
+                          <button type="button" className="shrink-0 rounded border border-current px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide opacity-90 hover:opacity-100" onClick={() => setDismissed((d) => new Set(d).add(w.key))} aria-label={`Dismiss this warning about ${r.label}`}>Dismiss</button>
+                        </p>
+                      ))}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -277,12 +296,6 @@ export function ReviewPanel(props: {
             <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--si-amber)]">
               <input type="checkbox" checked={okSim} onChange={(e) => setOkSim(e.target.checked)} className="mt-0.5 accent-[var(--si-amber)]" />
               <span>I read the warnings in the safety check above.</span>
-            </label>
-          )}
-          {risky && (
-            <label className="flex cursor-pointer items-start gap-2 text-xs font-bold text-[var(--si-red)]">
-              <input type="checkbox" checked={okRisky} onChange={(e) => setOkRisky(e.target.checked)} className="mt-0.5 accent-[var(--si-red)]" />
-              <span>I double-checked this address with the person (outside this app) and still want to send.</span>
             </label>
           )}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
-import { Check, Download, Pencil, Repeat, Send, Users, X } from "lucide-react";
+import { Check, Download, Pencil, Repeat, Send, Users, X, RotateCcw } from "lucide-react";
 
 import { useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -14,7 +14,7 @@ import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app
 import type { Address, HistoryEntry, ResolvedRecipient, TokenAsset } from "@/features/app/lib/types";
 import { chainStatuses, historyToCsv } from "@/features/app/lib/history-export";
 import { crewError, crewToLines, type Crew } from "@/features/app/lib/crews";
-import { contactsToRecipients } from "@/features/app/lib/contacts-send";
+import { allTags, contactsToDraft, parseTags, recentRecipients, sendAgainLines } from "@/features/app/lib/contacts-smart";
 import { cn } from "@/lib/cn";
 import { SyncHint } from "@/features/app/components/sync-hint";
 import { addressBookAtom, contactSelectionAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
@@ -66,7 +66,7 @@ function OnchainActivity({ history }: { history: HistoryEntry[] }) {
   );
 }
 
-export function HistoryPanel() {
+export function HistoryPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   const ask = useConfirm();
   const [history, setHistory] = useAtom(historyAtom);
   return (
@@ -76,7 +76,7 @@ export function HistoryPanel() {
       {history.length === 0 ? (
         <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
-        <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{history.map((h) => <HistoryRow key={h.id} h={h} />)}</ol>
+        <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{history.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
       )}
     </Panel>
     <OnchainActivity history={history} />
@@ -95,7 +95,10 @@ function downloadCsv(history: HistoryEntry[]) {
 
 const STATE_TONE = { done: "text-[var(--si-ok)] border-[var(--si-ok)]/40", partial: "text-[var(--si-amber)] border-[var(--si-amber)]/40", failed: "text-[var(--si-red)] border-[var(--si-red)]/40", pending: "text-[var(--si-cyan)] border-[var(--si-cyan)]/40 animate-pulse" } as const;
 
-function HistoryRow({ h }: { h: HistoryEntry }) {
+function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
+  const book = useAtomValue(addressBookAtom);
+  const setScreen = useSetAtom(screenAtom);
+  const again = h.mode === "send" && !h.demo ? sendAgainLines(h, assets, book) : { lines: [], skipped: 0 };
   const per = chainStatuses(h);
   const worst = per.some((c) => c.state === "pending") ? "pending" : per.every((c) => c.state === "done") ? "done" : per.every((c) => c.state === "failed") ? "failed" : "partial";
   const [open, setOpen] = useState(false);
@@ -139,6 +142,9 @@ function HistoryRow({ h }: { h: HistoryEntry }) {
               {l.hash && !h.demo && <a className="text-[var(--si-cyan)] underline" href={txUrl(l.chain, l.hash)} target="_blank" rel="noreferrer">tx</a>}
             </p>
           ))}
+          {again.lines.length > 0 && (
+            <Btn size="sm" variant="ghost" onClick={() => setScreen({ name: "send", prefill: again.lines, note: `Send again: ${again.lines.length} payment${again.lines.length === 1 ? "" : "s"} from ${new Date(h.timestamp).toLocaleDateString()}${again.skipped ? ` · ${again.skipped} not repeatable (bridged, or a coin you no longer hold)` : ""}. Review before you sign.` })}><RotateCcw className="size-3.5" /> Send again</Btn>
+          )}
           <Btn size="sm" variant="ghost" loading={explain.isPending} onClick={() => explain.mutate()}>Explain with Grok</Btn>
           {explain.data && <pre className="whitespace-pre-wrap border-l-2 border-[var(--si-cyan)]/60 pl-2 font-sans text-[var(--si-text)]">{explain.data.text}</pre>}
           {explain.error && <Notice tone="error">{explain.error.message}</Notice>}
@@ -160,7 +166,24 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   const setScreen = useSetAtom(screenAtom);
   const picked = new Set(csel);
   const toggle = (id: string) => setCsel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const quickSend = (ids: string[]) => { const { recipients } = contactsToRecipients(book, ids); if (recipients.length) { setScreen({ name: "send", recipients }); setCsel([]); } };
+  const history = useAtomValue(historyAtom);
+  const { address: me } = useAccount();
+  const [tagF, setTagF] = useState<string | null>(null);
+  const [tagsIn, setTagsIn] = useState("");
+  const [defCoin, setDefCoin] = useState("");
+  const [defAmt, setDefAmt] = useState("");
+  const [showFc, setShowFc] = useState(false);
+  const resetExtras = () => { setTagsIn(""); setDefCoin(""); setDefAmt(""); };
+  const tags = allTags(book);
+  const shownBook = tagF ? book.filter((c) => c.tags?.includes(tagF)) : book;
+  const recents = recentRecipients(history, book, me, 6);
+  const heldCoins = assets.filter((a) => !a.spam);
+  const quickSend = (ids: string[]) => {
+    const d = contactsToDraft(book, ids, assets);
+    if (!d.recipients.length) return;
+    setScreen(d.lines ? { name: "send", prefill: d.lines, note: `Quick send using ${d.lines.length === 1 ? "their" : "each contact's"} saved coin and amount. Review before you sign.` } : { name: "send", recipients: d.recipients });
+    setCsel([]);
+  };
   const lookup = useMutation({
     mutationFn: async () => {
       const t = target.trim();
@@ -179,13 +202,18 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
       const r = preview && preview.input === target.trim() ? preview : await lookup.mutateAsync();
       if (book.some((b) => b.id !== editId && b.address.toLowerCase() === r.address.toLowerCase()) && !(await ask({ title: "Address already saved", body: "That address is already saved under another name. Save anyway?", confirm: "Save anyway" }))) return;
       const src = r.source === "addressBook" ? "address" : r.source;
-      const entry = { label: name, address: r.address, name: src === "address" ? undefined : r.label, source: src };
+      const dc = heldCoins.find((a) => a.id === defCoin);
+      if (defAmt.trim() && !dc) throw new Error("Pick a default coin for that amount");
+      if (defAmt.trim() && !/^\d+(\.\d+)?$/.test(defAmt.trim())) throw new Error("Default amount must be a number");
+      const extras = { tags: parseTags(tagsIn), defaultChainId: dc?.chainId, defaultToken: dc ? ((dc.isNative ? null : (dc.contractAddress as Address)) ?? null) : undefined, defaultSymbol: dc?.symbol, defaultAmount: dc && defAmt.trim() ? defAmt.trim() : undefined };
+      const entry = { label: name, address: r.address, name: src === "address" ? undefined : r.label, source: src, ...extras, tags: extras.tags.length ? extras.tags : undefined, fid: r.fid ?? book.find((b) => b.id === editId)?.fid };
       // Editing keeps the id so crews that include this contact stay intact.
       setBook(editId ? book.map((b) => (b.id === editId ? { ...b, ...entry } : b)) : [...book, { id: uid(), createdAt: Date.now(), ...entry }]);
       setEditId(null);
       setLabel("");
       setTarget("");
       setPreview(null);
+      resetExtras();
     },
   });
   return (
@@ -196,10 +224,18 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
           <input aria-label="Address, ENS, Basename or @fname" value={target} onChange={(e) => { setTarget(e.target.value); setPreview(null); }} onBlur={() => target.trim() && !preview && lookup.mutate()} placeholder="0x / ens / .base / @fname" className="h-9 min-w-0 si-input px-2 font-mono text-sm" />
           <Btn type="submit" size="sm" className="h-9" loading={add.isPending || lookup.isPending}>{editId ? "Update" : "Save"}</Btn>
         </form>
+        <div className="grid grid-cols-[1.2fr_1fr_.8fr] gap-2 px-3 pb-3" aria-label="Optional contact details">
+          <input aria-label="Tags (comma separated)" value={tagsIn} onChange={(e) => setTagsIn(e.target.value)} placeholder="tags: family, rent" className="h-8 min-w-0 si-input px-2 text-xs" />
+          <select aria-label="Default coin" value={defCoin} onChange={(e) => setDefCoin(e.target.value)} className="h-8 min-w-0 si-input px-1 text-xs">
+            <option value="">default coin…</option>
+            {heldCoins.slice(0, 80).map((a) => <option key={a.id} value={a.id}>{a.symbol} · {CHAINS[a.chain]?.short}</option>)}
+          </select>
+          <input aria-label="Default amount" inputMode="decimal" value={defAmt} onChange={(e) => setDefAmt(e.target.value)} placeholder="amount" className="h-8 min-w-0 si-input px-2 text-xs" />
+        </div>
         {editId && (
           <p className="flex items-center gap-2 px-3 pb-2 text-[11px] text-[var(--si-dim)]">
             Editing a contact
-            <button type="button" className="ml-auto underline" onClick={() => { setEditId(null); setLabel(""); setTarget(""); setPreview(null); add.reset(); lookup.reset(); }}>Cancel edit</button>
+            <button type="button" className="ml-auto underline" onClick={() => { setEditId(null); setLabel(""); setTarget(""); setPreview(null); resetExtras(); add.reset(); lookup.reset(); }}>Cancel edit</button>
           </p>
         )}
         {preview && (
@@ -210,11 +246,35 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
           </p>
         )}
         {(add.error ?? lookup.error) && <div className="px-3 pb-2"><Notice tone="error">{(add.error ?? lookup.error)!.message}</Notice></div>}
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="group" aria-label="Filter by tag">
+            {tags.map((t) => <button key={t} type="button" aria-pressed={tagF === t} onClick={() => setTagF(tagF === t ? null : t)} className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", tagF === t ? "border-[var(--si-accent)] bg-[var(--si-accent)] text-black" : "border-[var(--si-line)] text-[var(--si-dim)]")}>#{t}</button>)}
+            {tagF && shownBook.length > 1 && <button type="button" className="text-[10px] uppercase underline text-[var(--si-dim)]" onClick={() => setCsel(shownBook.map((b) => b.id))}>Select all #{tagF}</button>}
+          </div>
+        )}
+        {recents.length > 0 && (
+          <div className="border-t border-[var(--si-line)] px-3 py-2" aria-label="Recent recipients">
+            <p className="si-tele mb-1">RECENT RECIPIENTS</p>
+            <ul className="space-y-1">
+              {recents.map((r) => (
+                <li key={r.address} className="flex items-center gap-2 text-xs">
+                  <span className="min-w-0 flex-1 truncate"><b>{r.label}</b> <span className="font-mono text-[10px] text-[var(--si-dim)]">{shortAddr(r.address)} · {r.count}×</span></span>
+                  {!r.contactId && <button type="button" className="text-[10px] uppercase underline text-[var(--si-dim)]" onClick={() => { setLabel(r.label.startsWith("0x") ? "" : r.label); setTarget(r.address); setPreview(null); }}>Save</button>}
+                  <button type="button" className="grid size-8 place-items-center rounded-lg text-[var(--si-accent)] hover:bg-[rgba(76,141,255,.14)]" aria-label={`Send to ${r.label}`} onClick={() => (r.contactId ? quickSend([r.contactId]) : setScreen({ name: "send", recipients: [{ input: r.label, address: r.address, label: r.label, source: "address" }] }))}><Send className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="px-3 pb-2">
+          <button type="button" className="text-[11px] uppercase tracking-wide underline text-[var(--si-dim)]" onClick={() => setShowFc(!showFc)} aria-expanded={showFc}>{showFc ? "Hide" : "Import"} from Farcaster follows</button>
+          {showFc && <FollowsImport />}
+        </div>
         {book.length === 0 ? (
           <Empty title="No contacts" body='Save people once, then just say "send 10 USDC to mom".' />
         ) : (
           <ul className="divide-y divide-[var(--si-line)]">
-            {book.map((c) => {
+            {shownBook.map((c) => {
               const on = picked.has(c.id);
               return (
                 <li key={c.id} className={cn("flex items-center gap-1 px-1.5 py-1 text-xs", on && "bg-[rgba(76,141,255,.10)]")}>
@@ -223,10 +283,10 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
                   </button>
                   <button type="button" onClick={() => toggle(c.id)} className="min-w-0 flex-1 py-1 text-left" aria-label={`${on ? "Unselect" : "Select"} ${c.label}`}>
                     <span className="flex items-baseline gap-1.5"><b className="truncate">{c.label}</b>{c.name && <span className="truncate text-[10px] text-[var(--si-cyan)]">{c.name}</span>}</span>
-                    <span className="block font-mono text-[10px] text-[var(--si-dim)]">{shortAddr(c.address)}</span>
+                    <span className="block font-mono text-[10px] text-[var(--si-dim)]">{shortAddr(c.address)}{c.defaultAmount && c.defaultSymbol ? ` · ${c.defaultAmount} ${c.defaultSymbol}` : ""}{c.tags?.length ? ` · ${c.tags.map((t) => `#${t}`).join(" ")}` : ""}</span>
                   </button>
                   <button className="grid size-9 place-items-center rounded-lg text-[var(--si-accent)] hover:bg-[rgba(76,141,255,.14)]" aria-label={`Send to ${c.label}`} title={`Send to ${c.label}`} onClick={() => quickSend([c.id])}><Send className="size-4" /></button>
-                  <button className="grid size-9 place-items-center text-[var(--si-dim)] hover:text-[var(--si-cyan)]" aria-label={`Edit ${c.label}`} onClick={() => { setEditId(c.id); setLabel(c.label); setTarget(c.name ?? c.address); setPreview(null); add.reset(); lookup.reset(); }}><Pencil className="size-3.5" /></button>
+                  <button className="grid size-9 place-items-center text-[var(--si-dim)] hover:text-[var(--si-cyan)]" aria-label={`Edit ${c.label}`} onClick={() => { setEditId(c.id); setLabel(c.label); setTarget(c.name ?? c.address); setPreview(null); setTagsIn((c.tags ?? []).join(", ")); const dc = c.defaultChainId ? heldCoins.find((a) => a.chainId === c.defaultChainId && (c.defaultToken ? a.contractAddress?.toLowerCase() === c.defaultToken.toLowerCase() : a.isNative)) : undefined; setDefCoin(dc?.id ?? ""); setDefAmt(dc ? c.defaultAmount ?? "" : ""); add.reset(); lookup.reset(); }}><Pencil className="size-3.5" /></button>
                   <button className="grid size-9 place-items-center text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Delete ${c.label}`} onClick={() => { setBook(book.filter((b) => b.id !== c.id)); setCsel((s) => s.filter((x) => x !== c.id)); if (editId === c.id) { setEditId(null); setLabel(""); setTarget(""); } add.reset(); }}><X className="size-3.5" /></button>
                 </li>
               );
@@ -302,5 +362,77 @@ function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
         </ul>
       )}
     </Panel>
+  );
+}
+
+type FollowUser = { fid: number; username: string; displayName: string; pfp: string | null; address: Address | null };
+type FollowRes = { fid: number; username: string | null; users: FollowUser[]; next: string | null; error?: string };
+
+/** Pick contacts from who an account follows on Farcaster (public data, no sign-in). Only adds names + wallets; nothing is sent. */
+function FollowsImport() {
+  const [book, setBook] = useAtom(addressBookAtom);
+  const [q, setQ] = useState("");
+  const [users, setUsers] = useState<FollowUser[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [pick, setPick] = useState<Record<number, boolean>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useMutation({
+    mutationFn: async (more: boolean) => {
+      const r = await fetch(`/api/fc/following?q=${encodeURIComponent(q.trim())}${more && next ? `&cursor=${encodeURIComponent(next)}` : ""}`);
+      const j = (await r.json()) as FollowRes;
+      if (!r.ok) throw new Error(j.error ?? "Couldn't load follows");
+      setUsers((u) => (more ? [...u, ...j.users] : j.users));
+      setNext(j.next);
+      if (!more) setPick({});
+      setMsg(null);
+    },
+  });
+  const have = new Set(book.map((b) => b.address.toLowerCase()));
+  const chosen = users.filter((u) => pick[u.fid] && u.address && !have.has(u.address.toLowerCase()));
+  const doImport = () => {
+    const labels = new Set(book.map((b) => b.label.toLowerCase()));
+    const add = chosen.map((u) => {
+      let label = u.username.slice(0, 60);
+      if (labels.has(label.toLowerCase())) label = `${label.slice(0, 50)}-fc${u.fid}`;
+      labels.add(label.toLowerCase());
+      return { id: uid(), label, address: u.address!, createdAt: Date.now(), name: `@${u.username}`, source: "farcaster" as const, fid: u.fid, tags: ["farcaster"] };
+    });
+    setBook([...book, ...add]);
+    setPick({});
+    setMsg(`Added ${add.length} contact${add.length === 1 ? "" : "s"} (tagged #farcaster).`);
+  };
+  return (
+    <div className="mt-2 space-y-2 rounded-lg border border-[var(--si-line)] p-2 text-xs">
+      <p className="text-[11px] text-[var(--si-dim)]">Type a Farcaster name or FID (yours, or anyone you follow along with). We read their public follow list and each person&apos;s verified wallet — free, no sign-in.</p>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) load.mutate(false); }}>
+        <input aria-label="Farcaster username or FID" value={q} onChange={(e) => setQ(e.target.value)} placeholder="@username or FID" className="h-8 min-w-0 flex-1 si-input px-2 text-xs" />
+        <Btn type="submit" size="sm" loading={load.isPending}>Load</Btn>
+      </form>
+      {load.error && <Notice tone="error">{load.error.message}</Notice>}
+      {msg && <p role="status" className="text-[var(--si-ok)]">{msg}</p>}
+      {users.length > 0 && (
+        <>
+          <ul className="max-h-56 divide-y divide-[var(--si-line)] overflow-y-auto">
+            {users.map((u) => {
+              const dup = !!u.address && have.has(u.address.toLowerCase());
+              const off = !u.address || dup;
+              return (
+                <li key={u.fid}>
+                  <label className={cn("flex items-center gap-2 py-1.5", off && "opacity-50")}>
+                    <input type="checkbox" disabled={off} checked={!!pick[u.fid] && !off} onChange={(e) => setPick((p) => ({ ...p, [u.fid]: e.target.checked }))} aria-label={`Import ${u.username}`} />
+                    <span className="min-w-0 flex-1 truncate"><b>{u.displayName}</b> <span className="text-[var(--si-cyan)]">@{u.username}</span></span>
+                    <span className="font-mono text-[10px] text-[var(--si-dim)]">{dup ? "saved" : u.address ? shortAddr(u.address) : "no wallet"}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex items-center gap-2">
+            <Btn size="sm" disabled={!chosen.length} onClick={doImport}>Add {chosen.length || ""} selected</Btn>
+            {next && <Btn size="sm" variant="ghost" loading={load.isPending} onClick={() => load.mutate(true)}>Load more</Btn>}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
