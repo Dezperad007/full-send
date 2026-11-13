@@ -1,3 +1,14 @@
+# v3.46 — Referral attribution + points (server-side, invisible)
+
+Tracks, in the background only (no UI, no new public endpoint), which invite brought a new wallet and what that wallet does in the app.
+
+- **Attribution:** a captured `?ref=CODE` (also from the Farcaster embed launch URL) travels with the first verified sign-in (`/api/auth/link`, `/api/auth/session`). First touch, immutable; only wallets new to the app; invalid/unknown codes, self-referrals and throwaway/test wallets ignored; a referrer over 100 new attributions/24h is `held`. The client drops the code after one successful sign-in.
+- **Every successful in-app transaction** by a referred wallet (send, batch send, swap, bridge, sweep, scheduled/Auto-pay payment) is recorded once, deduped by chain + tx hash, after an onchain check (receipt success, mined after attribution, the wallet itself sent it; receiving never counts). Sources: synced history (on `/api/sync` push) and executed Auto-pay runs (read-only reconcile on sync pull; Auto-pay itself is untouched). USD is an estimate from the app's own history value (or exact for stablecoin Auto-pay).
+- **Points** (`REFERRAL_RULES` v1, in code): signup 10; each tx 5; first tx +50; volume 1 per $100 capped 20/day; max 10 points-earning txs per wallet per day; dust (<$1) earns 0.
+- **Tables** (migration `0012`, server-only, FORCE RLS, no anon/authenticated access, no views): `si_wallet_seen` (backfilled with every existing wallet), `si_referral_attributions`, `si_referral_events`. Supabase security advisors: no findings; performance: only INFO "unused index" on the new empty tables.
+- Privacy page discloses referral attribution.
+- Leaderboard SQL and details: docs/referrals-v346.md. Tests: tests/v346-referral-attribution.test.ts.
+
 # v3.45 — Share cards redesign (shipped)
 
 New space/HUD card system across home, send (single/batch/multi-chain/Zora), sweep/swap, trade, bridge, scheduled sends (weekly/monthly/daily/once), receipts, requests, milestones and referral invites. Fixes the flat-blue Base disc (`chain-base.png` was a flat square) and the label overlap; the bottom-left ~460×120 px is kept clear for X's own overlay label. See docs/share-cards-v345.md.

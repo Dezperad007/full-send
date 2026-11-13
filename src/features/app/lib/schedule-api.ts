@@ -1,6 +1,7 @@
 "use client";
 
 import type { Address } from "@/features/app/lib/types";
+import { clearRef, readRef } from "@/features/app/lib/referral-ref";
 
 /** Thin client for /api/auth + /api/schedules. The session is a short-lived bearer token kept in sessionStorage. */
 const key = (a: string) => `sendit:sess:${a.toLowerCase()}`;
@@ -27,10 +28,12 @@ function save(address: string, token: string) {
 
 /** v3.38 silent sign-in: trade a Privy access token / Farcaster Quick Auth token for the wallet session (no wallet prompt). */
 export async function linkSession(address: string, kind: "privy" | "farcaster", token: string): Promise<{ ok: true } | { ok: false; status: number }> {
-  const r = await fetch("/api/auth/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, token, address }) }).catch(() => null);
+  const ref = readRef();
+  const r = await fetch("/api/auth/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, token, address, ...(ref ? { ref } : {}) }) }).catch(() => null);
   if (!r) return { ok: false, status: 0 };
   const j = (await r.json().catch(() => ({}))) as { token?: string };
   if (!r.ok || !j.token) return { ok: false, status: r.status };
+  if (ref) clearRef();
   save(address, j.token);
   return { ok: true };
 }
@@ -47,9 +50,11 @@ export async function signIn(address: Address, chainId: number, signMessage: (m:
     `Nonce: ${nonce}`,
   ].join("\n");
   const signature = await signMessage(message);
-  const r = await fetch("/api/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, chainId, nonce, signature }) });
+  const ref = readRef();
+  const r = await fetch("/api/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, chainId, nonce, signature, ...(ref ? { ref } : {}) }) });
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string };
   if (!r.ok || !j.token) throw new Error(j.error ?? "Sign-in failed");
+  if (ref) clearRef();
   save(address, j.token);
   return j.token;
 }

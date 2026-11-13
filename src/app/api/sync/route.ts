@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { privateConfig } from "@/config/private-config";
 import { guard } from "@/lib/server/guard";
+import { trackAutopay, trackSyncedTxs } from "@/lib/server/referral-attribution";
 import { sessionAddress } from "@/lib/server/session";
 import { getWalletDataStore } from "@/lib/server/wallet-data-store";
 import { cleanRecord, MAX_PUSH_BYTES, pushSchema } from "@/features/app/lib/wallet-sync-schema";
@@ -27,6 +28,7 @@ export async function GET(req: Request): Promise<NextResponse> {
   const since = Math.max(0, Number(new URL(req.url).searchParams.get("since") ?? 0) || 0);
   const now = Date.now();
   const rows = await a.store.pull(a.owner, since);
+  await trackAutopay(a.owner); // v3.46: referral ledger for executed Auto-pay runs (read-only, best-effort, invisible)
   return NextResponse.json({ now, full: since === 0, records: rows.map((r) => ({ kind: r.kind, id: r.id, u: r.u, data: r.data })), cursor: rows.reduce((m, r) => Math.max(m, r.syncedAt), since) }, { headers: NO_STORE });
 }
 
@@ -49,5 +51,6 @@ export async function POST(req: Request): Promise<NextResponse> {
     if (typeof c === "string") rejected.push(c); else clean.push(c);
   }
   const res = clean.length ? await a.store.push(a.owner, clean, now) : { applied: 0, stale: 0, capped: 0 };
+  if (res.applied) await trackSyncedTxs(a.owner, clean); // v3.46: referral tx ledger (verified onchain; best-effort, invisible)
   return NextResponse.json({ ...res, rejected: rejected.slice(0, 20), rejectedCount: rejected.length, now }, { headers: NO_STORE });
 }

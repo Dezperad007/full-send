@@ -1,4 +1,4 @@
-import { pgTable, text , bigint, boolean, index, integer, jsonb, primaryKey, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text , bigint, boolean, index, integer, jsonb, numeric, primaryKey, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Key-Value Store Table
@@ -90,6 +90,39 @@ export const referrals = pgTable("si_referrals", {
   owner: text("owner").notNull().unique(),
   clicks: integer("clicks").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+/** v3.46 referral attribution + points (server-only, invisible in the UI; see drizzle/0012). */
+export const walletSeen = pgTable("si_wallet_seen", {
+  owner: text("owner").primaryKey(),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
+});
+export const referralAttributions = pgTable("si_referral_attributions", {
+  referred: text("referred").primaryKey(),
+  referrer: text("referrer").notNull(),
+  code: text("code").notNull(),
+  status: text("status").notNull().default("active"), // active | held
+  attributedAt: timestamp("attributed_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("si_ref_attr_referrer_at").on(t.referrer, t.attributedAt)]);
+export const referralEvents = pgTable("si_referral_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  referred: text("referred").notNull(),
+  referrer: text("referrer").notNull(),
+  kind: text("kind").notNull(), // signup | tx
+  txKind: text("tx_kind"), // send | batch_send | swap | bridge | sweep | scheduled
+  points: integer("points").notNull(),
+  basePoints: integer("base_points").notNull().default(0),
+  volPoints: integer("vol_points").notNull().default(0),
+  bonusPoints: integer("bonus_points").notNull().default(0),
+  isFirst: boolean("is_first").notNull().default(false),
+  ruleV: integer("rule_v").notNull().default(1),
+  dedupeKey: text("dedupe_key").notNull().default("once"),
+  tx: text("tx"),
+  chainId: integer("chain_id"),
+  usdEst: numeric("usd_est", { precision: 18, scale: 2 }), // estimate
+  usdBasis: text("usd_basis"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 /** Farcaster mini app notification tokens, one per (fid, client app key). Written only by the verified webhook. */

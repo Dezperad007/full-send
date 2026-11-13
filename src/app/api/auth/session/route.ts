@@ -3,6 +3,7 @@ import { z } from "zod";
 import { privateConfig } from "@/config/private-config";
 import { serverClient } from "@/lib/server/chain-client";
 import { guard } from "@/lib/server/guard";
+import { trackSignIn } from "@/lib/server/referral-attribution";
 import { checkNonce, issueSession, SESSION_TTL, sessionMessage } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,8 @@ const body = z.object({
   chainId: z.number().int().positive(),
   nonce: z.string().max(200),
   signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000),
+  /** Captured ?ref= (attribution only; ignored unless this wallet is brand new). Never affects sign-in. */
+  ref: z.string().max(40).optional(),
 });
 
 export async function POST(req: Request) {
@@ -30,6 +33,7 @@ export async function POST(req: Request) {
   // verifyMessage handles EOAs, deployed smart wallets (1271) and counterfactual ones (6492).
   const ok = await client.verifyMessage({ address: address as `0x${string}`, message, signature: signature as `0x${string}` }).catch(() => false);
   if (!ok) return NextResponse.json({ error: "Signature didn't match this wallet" }, { status: 401 });
+  await trackSignIn(address, p.data.ref);
   // Bearer token (not a cookie): mini apps run in third-party iframes where
   // cookies are partitioned/blocked, and a header token is CSRF-immune.
   return NextResponse.json(

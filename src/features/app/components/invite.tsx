@@ -5,20 +5,17 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Btn } from "@/features/app/components/ui";
 import { useShareResult } from "@/features/app/hooks/use-share-result";
+import { REF_CODE, storeRef } from "@/features/app/lib/referral-ref";
 
-const REF_KEY = "sendit:ref";
 
 /** Records an inbound ?ref= once per device (attribution only). */
 export function captureReferral() {
   const u = new URL(window.location.href);
   const code = u.searchParams.get("ref");
-  if (!code || !/^[A-Za-z0-9]{10}$/.test(code)) return;
+  if (!code || !REF_CODE.test(code)) return;
   u.searchParams.delete("ref");
   window.history.replaceState(null, "", u.toString());
-  try {
-    if (localStorage.getItem(REF_KEY)) return;
-    localStorage.setItem(REF_KEY, code);
-  } catch { /* private mode */ }
+  if (!storeRef(code)) return; // first touch per device; carried to the server on the next sign-in (v3.46)
   fetch("/api/referrals/click", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) }).catch(() => undefined);
 }
 
