@@ -270,7 +270,7 @@ function Landing({ onConnect, signIn }: { onConnect: () => void; signIn: boolean
       <p className="si-display mt-4 text-[11px] tracking-[0.32em] text-[var(--si-accent)] lg:text-sm">One tap. Every chain. Full Send.</p>
       <ul className="mt-8 grid w-full gap-2 text-left text-xs text-[var(--si-text)] sm:grid-cols-3">
         <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-accent)]">{ALL_CHAINS.length} chains</b><br />One portfolio, every EVM L1 & L2.</li>
-        <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-accent)]">1 signature</b><br />Per chain with smart wallets (EIP-5792 / ERC-4337).</li>
+        <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-accent)]">1 review</b><br />As few signatures as your wallet allows: 1 per chain on smart wallets (EIP-5792 / ERC-4337).</li>
         <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-violet)]">Grok commands</b><br />Say it, review it, sign it.</li>
       </ul>
       <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row">

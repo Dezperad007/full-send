@@ -26,6 +26,8 @@ export type LaunchCard = {
   ta?: { c: ChainKey; a: string } | null;
   /** Plan: next run date "YYYY-MM-DD" (shown on the card only when details are opted in). */
   nx?: string | null;
+  /** Wallet confirmations this run really used (1..99). Cards only say "one signature" when this is 1; absent = no claim. */
+  sg?: number | null;
 };
 
 export const SHARE_KINDS: ShareKind[] = ["send", "swap", "trade", "bridge", "plan", "milestone"];
@@ -61,6 +63,7 @@ export function launchQuery(c: LaunchCard, showAmount: boolean, showDate = false
   if (c.ta && isChain(c.ta.c) && /^0x[0-9a-fA-F]{40}$/.test(c.ta.a)) q.set("ta", `${c.ta.c}:${c.ta.a.toLowerCase()}`);
   if (typeof c.v === "number" && Number.isFinite(c.v)) q.set("v", String(Math.abs(Math.floor(c.v)) % 100));
   if (showAmount && c.usd !== null && Number.isFinite(c.usd) && c.usd > 0) q.set("usd", c.usd.toFixed(2));
+  if (c.k !== "plan" && c.k !== "milestone" && typeof c.sg === "number" && Number.isInteger(c.sg) && c.sg >= 1 && c.sg <= 99) q.set("sg", String(c.sg));
   if (showDate && c.k === "plan" && validDay(c.nx)) q.set("nx", c.nx);
   return q.toString();
 }
@@ -77,6 +80,7 @@ export function parseLaunch(sp: URLSearchParams): Required<LaunchCard> {
   const cad = sp.get("cad") as Cadence;
   const [tc, tAddr] = (sp.get("ta") ?? "").split(":");
   const v = parseInt(sp.get("v") ?? "0", 10);
+  const sg = parseInt(sp.get("sg") ?? "", 10);
   return {
     k,
     count: Number.isFinite(n) ? Math.min(Math.max(1, n), 999) : 1,
@@ -88,6 +92,7 @@ export function parseLaunch(sp: URLSearchParams): Required<LaunchCard> {
     cad: CADS.includes(cad) ? cad : null,
     v: Number.isFinite(v) ? Math.abs(v) % 100 : 0,
     ta: isChain(tc) && /^0x[0-9a-fA-F]{40}$/.test(tAddr ?? "") ? { c: tc, a: tAddr.toLowerCase() } : null,
+    sg: k !== "plan" && k !== "milestone" && Number.isInteger(sg) && sg >= 1 && sg <= 99 ? sg : null,
     nx: k === "plan" && validDay(sp.get("nx")) ? sp.get("nx")! : null,
   };
 }

@@ -27,6 +27,8 @@ export type CardData = {
   split?: number | null;
   /** Plan cards: next run date, "YYYY-MM-DD" (opt-in, strictly shaped). */
   nx?: string | null;
+  /** wallet confirmations the run really used; absent = no signature claim */
+  sg?: number | null;
   /** Receipt cards: short non-reversible reference (hash of the receipt id). */
   ref?: string | null;
   /** data: URIs, resolved by the route. */
@@ -288,6 +290,9 @@ function RequestVisual({ d, S }: { d: CardData; S: number }) {
 // ─── copy on the card ───────────────────────────────────────────────────────
 const CAD_LONG: Record<string, string> = { daily: "Every day", weekly: "Every week", biweekly: "Every 2 weeks", monthly: "Every month", once: "One date, locked in" };
 type CardText = { pill: string; eyebrow: string; title: string; sub: string; stats: [string, string][] };
+/** Signature claims on a card are only as strong as what really happened. Unknown (old links, home) = no number. */
+const sigLine = (sg?: number | null) => (sg === 1 ? "One review. One signature." : sg && sg > 1 ? `One review. ${sg} confirmations.` : "One review. Fewest signatures your wallet allows.");
+const sigStat = (sg?: number | null): [string, string] | null => (sg && sg >= 1 ? ["SIGNATURES", pad2(sg)] : null);
 export function cardText(d: CardData): CardText {
   const amt = d.usd ? fmtUsd(d.usd) : null;
   const n = d.count, chainsN = d.chains.length;
@@ -296,18 +301,18 @@ export function cardText(d: CardData): CardText {
   const refStat: [string, string][] = d.ref ? [["REF", d.ref]] : [];
   const take = (...xs: ([string, string] | null | false | "" | 0 | undefined)[]) => xs.filter(Boolean) as [string, string][];
   switch (d.kind) {
-    case "send": return { pill: rcpt ?? (n > 1 ? "BATCH SEND" : "SEND"), eyebrow: d.ref ? "// TRANSFER RECEIPT" : "// DELIVERED IN ONE TAP", title: n > 1 ? `${n} transfers` : "Sent.", sub: "One review. One signature.", stats: take(amt && ["TOTAL", amt], ["RECIPIENTS", pad2(n)], ["CHAINS", chainsV], !d.ref && !amt && ["SIGNATURES", "01"], ...refStat).slice(0, 3) };
+    case "send": return { pill: rcpt ?? (n > 1 ? "BATCH SEND" : "SEND"), eyebrow: d.ref ? "// TRANSFER RECEIPT" : "// DELIVERED", title: n > 1 ? `${n} transfers` : "Sent.", sub: sigLine(d.sg), stats: take(amt && ["TOTAL", amt], ["RECIPIENTS", pad2(n)], ["CHAINS", chainsV], !amt && sigStat(d.sg), ...refStat).slice(0, 3) };
     case "swap": {
       const fromTxt = d.from.length ? d.from.slice(0, 2).join(" + ") + (d.from.length > 2 ? ` +${d.from.length - 2}` : "") : `${n} tokens`;
       return { pill: rcpt ?? "SWAP", eyebrow: d.ref ? "// SWAP RECEIPT" : "// SWEPT & SETTLED", title: `${fromTxt} → ${d.target ?? "?"}`, sub: `${n} token${n === 1 ? "" : "s"} in, one out`, stats: take(amt && ["TOTAL", amt], ["TOKENS IN", pad2(n)], ["TARGET", d.target ?? "?"], ["CHAINS", chainsV], ...refStat).slice(0, 3) };
     }
     case "trade": return { pill: "TRADE", eyebrow: "// NEW POSITION", title: d.target ?? "Token", sub: d.chains[0] ? `on ${CHAINS[d.chains[0]].name}` : "", stats: take(amt && ["AMOUNT", amt], ["ASSET", d.target ?? "?"], d.chains[0] && ["CHAIN", CHAINS[d.chains[0]].short.toUpperCase()], ["FEES", "UPFRONT"]).slice(0, 3) };
-    case "bridge": { const a = d.chains[0], b = d.dest ?? d.chains[1]; return { pill: "CROSS-CHAIN", eyebrow: "// ACROSS THE GAP", title: `${a ? CHAINS[a].name : "?"} → ${b ? CHAINS[b].name : "?"}`, sub: amt ? `${amt}${d.target ? ` · ${d.target}` : ""}` : d.target ? d.target : "Single signature", stats: take(amt && ["AMOUNT", amt], ["FROM", a ? CHAINS[a].short.toUpperCase() : "?"], ["TO", b ? CHAINS[b].short.toUpperCase() : "?"], ["SIGNATURES", "01"]).slice(0, 3) }; }
+    case "bridge": { const a = d.chains[0], b = d.dest ?? d.chains[1]; return { pill: "CROSS-CHAIN", eyebrow: "// ACROSS THE GAP", title: `${a ? CHAINS[a].name : "?"} → ${b ? CHAINS[b].name : "?"}`, sub: amt ? `${amt}${d.target ? ` · ${d.target}` : ""}` : d.target ? d.target : d.sg === 1 ? "Single signature" : "One review", stats: take(amt && ["AMOUNT", amt], ["FROM", a ? CHAINS[a].short.toUpperCase() : "?"], ["TO", b ? CHAINS[b].short.toUpperCase() : "?"], sigStat(d.sg)).slice(0, 3) }; }
     case "plan": { const nx = fmtNext(d.nx); return { pill: "SCHEDULED", eyebrow: "// PAYMENTS ON A SCHEDULE", title: CAD_LONG[d.cad ?? ""] ?? "On repeat", sub: amt ? `${amt} per run` : "Full Send keeps time.", stats: take(["CADENCE", CAD_SHORT[d.cad ?? ""] ?? "REPEAT"], ["RECIPIENTS", pad2(n)], nx ? ["NEXT RUN", nx] : ["CHAINS", chainsV], amt && nx && ["PER RUN", amt]).slice(0, 3) }; }
-    case "milestone": return { pill: "MILESTONE", eyebrow: "// AND COUNTING", title: `${n} sends`, sub: "Still one tap each.", stats: take(["SENDS", pad2(n)], ["CHAINS", chainsV], ["PER SEND", "ONE TAP"]) };
+    case "milestone": return { pill: "MILESTONE", eyebrow: "// AND COUNTING", title: `${n} sends`, sub: "Every one reviewed first.", stats: take(["SENDS", pad2(n)], ["CHAINS", chainsV], ["EACH SEND", "REVIEWED"]) };
     case "request": return { pill: d.split ? "SPLIT" : "PAYMENT REQUEST", eyebrow: d.split ? `// YOUR SHARE · 1 OF ${d.split}` : "// REQUESTED", title: `${d.amount ?? ""} ${d.sym ?? ""}`.trim(), sub: "Review before you pay.", stats: take(d.payee && ["PAYEE", d.payee], d.chains[0] && ["CHAIN", CHAINS[d.chains[0]].short.toUpperCase()], d.split && ["SPLIT", `1/${d.split}`]).slice(0, 3) };
     case "invite": return { pill: "INVITE", eyebrow: "// YOU'RE INVITED", title: "Send smarter.", sub: "One tap. Every chain. A friend sent you.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["FEES", "UPFRONT"], ["KEYS", "YOURS"]) };
-    default: return { pill: "MULTI-CHAIN", eyebrow: "// SEND · SWAP · TRADE", title: "One tap. Every chain.", sub: "Batch sends, sweeps and swaps — reviewed once, signed once.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["REVIEW", "ONCE"], ["SIGN", "ONCE"]) };
+    default: return { pill: "MULTI-CHAIN", eyebrow: "// SEND · SWAP · TRADE", title: "One tap. Every chain.", sub: "Batch sends, sweeps and swaps — one review, as few signatures as your wallet allows.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["REVIEW", "ONCE"], ["SIGNATURES", "FEWEST"]) };
   }
 }
 

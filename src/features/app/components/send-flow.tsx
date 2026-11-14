@@ -153,6 +153,7 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
         ok={runner.ok}
         lines={runner.lines}
         modes={runner.modes}
+        confirmations={runner.confirmations}
         isDemo={w.isDemo}
         card={{ k: "send", target: null, usd: totalUsd > 0 ? totalUsd : null, count: composed.length }}
         onDone={exit}

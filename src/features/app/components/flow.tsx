@@ -20,7 +20,7 @@ import { CHAINS, chainById, txUrl } from "@/features/app/lib/chains";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
 import type { ChainBatch } from "@/features/app/lib/calls";
 import type { Plan, RouteInfo } from "@/features/app/lib/plan";
-import type { SignaturePlan } from "@/features/app/lib/executor";
+import type { SignaturePlan, UiMode } from "@/features/app/lib/executor";
 import { Check, X } from "lucide-react";
 import { Btn, ChainBadge, Hint, Notice, Panel, Spinner, Steps, TokenLogo } from "@/features/app/components/ui";
 import { RouteArcs } from "@/features/app/components/hud";
@@ -66,6 +66,15 @@ export function RouteTable({ routes }: { routes: RouteInfo[] }) {
   );
 }
 
+/** What the wallet will do with this chain's steps, in plain words (never claims more than the route guarantees). */
+export function sigNote(mode: SignaturePlan["perChain"][number]["mode"], calls: number): string {
+  if (calls <= 1) return "single step";
+  if (mode === "smart" || mode === "atomic") return "all at once, one signature";
+  if (mode === "multicall") return "one transaction";
+  if (mode === "batch") return "one confirmation, sent in order";
+  return "one by one — your wallet can't bundle these";
+}
+
 export function SignatureSummary({ batches, sig, isDemo }: { batches: ChainBatch[]; sig: SignaturePlan | null; isDemo: boolean }) {
   return (
     <div className="rounded-xl border-[length:var(--si-hair)] border-solid border-[var(--si-cyan)]/50 bg-[var(--si-cyan)]/[.05] p-3.5 shadow-[inset_0_0_24px_-12px_rgba(127,220,255,.5)]">
@@ -82,7 +91,7 @@ export function SignatureSummary({ batches, sig, isDemo }: { batches: ChainBatch
               <span className="ml-auto text-right">
                 {p ? (
                   <>
-                    <b>{p.signatures}</b> tap{p.signatures === 1 ? "" : "s"} · {p.atomic ? "all at once" : "one by one"}
+                    <b>{p.signatures}</b> tap{p.signatures === 1 ? "" : "s"} · {sigNote(p.mode, p.calls)}
                     {p.gasless && <span className="ml-1 text-[var(--si-accent)]">· {p.gasMode === "erc20" ? "network fee paid in USDC" : "no network fee for you"}</span>}
                   </>
                 ) : "…"}
@@ -326,7 +335,7 @@ function useNow(intervalMs: number) {
 const STATUS: Record<ExecLine["status"], string> = { queued: "Waiting", signing: "Approve in your wallet", pending: "Processing on the network", success: "Done", error: "Didn't go through" };
 const KIND: Record<string, string> = { approve: "allow", bridge: "move", swap: "swap", transfer: "send" };
 
-export function ExecStepper({ lines, modes }: { lines: ExecLine[]; modes: Record<number, "atomic" | "sequential"> }) {
+export function ExecStepper({ lines, modes }: { lines: ExecLine[]; modes: Record<number, UiMode> }) {
   const done = lines.filter((l) => l.status === "success" || l.status === "error").length;
   return (
     <Panel title={done === lines.length ? `Finished · ${done} of ${lines.length}` : `In progress · ${done} of ${lines.length} done`}>
@@ -343,7 +352,7 @@ export function ExecStepper({ lines, modes }: { lines: ExecLine[]; modes: Record
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{l.label}</span>
                 <span className="text-[10px] text-[var(--si-dim)]">
-                  {CHAINS[l.chain].name} · {modes[chainId] === "atomic" ? "together" : modes[chainId] === "sequential" ? "one by one" : "…"} · {STATUS[l.status]}
+                  {CHAINS[l.chain].name} · {modes[chainId] === "atomic" ? "together" : modes[chainId] === "batch" ? "one confirmation" : modes[chainId] === "sequential" ? "one by one" : "…"} · {STATUS[l.status]}
                   {l.error && <span className="text-[var(--si-red)]"> — {l.error}</span>}
                   {l.bridgeStatus && <BridgeTag l={l} />}
                 </span>
@@ -384,7 +393,9 @@ function BridgeTag({ l }: { l: ExecLine }) {
 export function ResultView(props: {
   ok: boolean;
   lines: ExecLine[];
-  modes: Record<number, "atomic" | "sequential">;
+  modes: Record<number, UiMode>;
+  /** wallet prompts this run actually used */
+  confirmations?: number | null;
   isDemo: boolean;
   /** Launch card data; usd is only put on the card if the user ticks "show amount". */
   card?: Omit<LaunchCard, "chains" | "count"> & { count?: number };
@@ -400,7 +411,7 @@ export function ResultView(props: {
   // Demo results are only shareable in the ?fcsim=1 QA mode (screenshots); real results always.
   const [sim] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fcsim") === "1");
   const canShare = props.ok && (!props.isDemo || sim);
-  const card: LaunchCard = { k: props.card?.k ?? "send", target: props.card?.target ?? null, usd: props.card?.usd ?? null, from: props.card?.from, dest: props.card?.dest, ta: props.card?.ta, count: props.card?.count ?? Math.max(succeeded, 1), chains: [...new Set(props.lines.map((l) => l.chain))] as ChainKey[] };
+  const card: LaunchCard = { k: props.card?.k ?? "send", target: props.card?.target ?? null, usd: props.card?.usd ?? null, from: props.card?.from, dest: props.card?.dest, ta: props.card?.ta, sg: props.confirmations ?? null, count: props.card?.count ?? Math.max(succeeded, 1), chains: [...new Set(props.lines.map((l) => l.chain))] as ChainKey[] };
   return (
     <div className="space-y-3">
       {props.ok && !launched && <RocketLaunch count={Math.max(succeeded, 1)} chains={Array.from(new Set(props.lines.map((l) => l.chain)))} isSuccess onComplete={() => setLaunched(true)} />}

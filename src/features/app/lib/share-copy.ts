@@ -12,6 +12,8 @@ type CopyInput = {
   from?: string[];
   dest?: ChainKey | null;
   cad?: string | null;
+  /** confirmations the wallet really asked for; "one signature" is only said when this is exactly 1 */
+  sg?: number | null;
 };
 
 const name = (c: ChainKey) => CHAINS[c].name;
@@ -23,14 +25,14 @@ const CAD: Record<string, string> = { daily: "every day", weekly: "every week", 
 /** Template table. Each entry receives resolved fragments. */
 export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
   send: [
-    (f) => f.n === 1 ? `Sent${f.amtSp} ${f.where}. Reviewed once, signed once, landed. Full Send.` : `${plural(f.n, "transfer")}, ${f.whereShort}, one signature${f.amtDash}. That's a Full Send.`,
-    (f) => f.n === 1 ? `One payment out the door${f.amtDash} ${f.where}. No tab juggling.` : `Paid ${plural(f.n, "wallet")} in a single tap${f.amtDash}. No copy-paste marathon.`,
+    (f) => f.n === 1 ? `Sent${f.amtSp} ${f.where}. Reviewed first, then landed. Full Send.` : `${plural(f.n, "transfer")}, ${f.whereShort}, one review${f.one ? ", one signature" : ""}${f.amtDash}. That's a Full Send.`,
+    (f) => f.n === 1 ? `One payment out the door${f.amtDash} ${f.where}. No tab juggling.` : `Paid ${plural(f.n, "wallet")} off one review${f.amtDash}. No copy-paste marathon.`,
     (f) => `Batched ${plural(f.n, "payment")} ${f.where}${f.amtDash}. Every fee shown before I signed.`,
-    (f) => `One tap. ${plural(f.n, "transfer")}${f.amtDash}. Full Send handled the rest.`,
+    (f) => `One review. ${plural(f.n, "transfer")}${f.amtDash}. Full Send handled the rest.`,
   ],
   swap: [
-    (f) => `Swept ${f.fromList} into ${f.to}${f.amtDash}. One review, one signature.`,
-    (f) => `Consolidated ${plural(f.n, "token")} into ${f.to} ${f.where}${f.amtDash}. Clean wallet, one tap.`,
+    (f) => `Swept ${f.fromList} into ${f.to}${f.amtDash}. One review${f.one ? ", one signature" : ""}.`,
+    (f) => `Consolidated ${plural(f.n, "token")} into ${f.to} ${f.where}${f.amtDash}. Clean wallet, one review.`,
     (f) => `${f.fromArrow} → ${f.to}${f.amtDash}. Batched, routed, settled with Full Send.`,
   ],
   trade: [
@@ -39,8 +41,8 @@ export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
     (f) => `Bought ${f.to} ${f.where}${f.amtDash}. Browse, tap, done.`,
   ],
   bridge: [
-    (f) => `Moved ${f.what} from ${f.a} to ${f.b}${f.amtDash} in one tap. No bridge-hopping.`,
-    (f) => `${f.a} → ${f.b}${f.amtDash}. Cross-chain, single signature.`,
+    (f) => `Moved ${f.what} from ${f.a} to ${f.b}${f.amtDash}. One review, no bridge-hopping.`,
+    (f) => `${f.a} → ${f.b}${f.amtDash}. Cross-chain, ${f.one ? "single signature" : "one review"}.`,
     (f) => `Crossed chains without the usual ceremony: ${f.a} → ${f.b}${f.amtDash}.`,
   ],
   plan: [
@@ -49,7 +51,7 @@ export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
     (f) => `Set up a recurring send — ${f.cad}, ${plural(f.n, "recipient")}${f.whereComma}. One less thing to remember.`,
   ],
   milestone: [
-    (f) => `${f.n} sends and counting with Full Send. Still one tap each.`,
+    (f) => `${f.n} sends and counting with Full Send. Every one reviewed first.`,
     (f) => `Milestone: ${plural(f.n, "transaction")} ${f.where}. Full Send.`,
   ],
 };
@@ -57,6 +59,8 @@ export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
 type Frags = {
   n: number; to: string; fromList: string; fromArrow: string; what: string; a: string; b: string; cad: string;
   where: string; whereShort: string; whereComma: string; amtDash: string; amtSp: string;
+  /** exactly one wallet signature was used */
+  one: boolean;
 };
 
 export function frags(c: CopyInput, showAmount: boolean): Frags {
@@ -77,6 +81,7 @@ export function frags(c: CopyInput, showAmount: boolean): Frags {
     whereComma: chains.length ? `, ${where}` : "",
     amtDash: amt ? ` — ${amt}` : "",
     amtSp: amt ? ` ${amt}` : "",
+    one: c.sg === 1,
   };
 }
 

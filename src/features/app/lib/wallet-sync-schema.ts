@@ -28,7 +28,7 @@ export function dataSchema(kind: SyncKind, owner: string) {
       return z.object({
         id: z.string().min(1).max(80), timestamp: ts, mode: z.enum(["send", "swap"]),
         account: addr.refine((a) => a.toLowerCase() === owner, "history belongs to another wallet"),
-        lines: z.array(line).max(60), totalUsd: z.number().finite(), summary: z.string().max(400), batched: z.boolean(),
+        lines: z.array(line).max(60), totalUsd: z.number().finite(), summary: z.string().max(400), batched: z.boolean(), confirmations: z.number().int().min(0).max(500).optional(),
         demo: z.literal(false).optional(),
         // app metadata: free-form labels/notes the app may attach later (bounded)
         note: z.string().max(500).optional(), label: z.string().max(120).optional(), groupId: z.string().max(60).optional(),

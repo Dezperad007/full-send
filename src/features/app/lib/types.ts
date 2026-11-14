@@ -99,6 +99,8 @@ export type HistoryEntry = {
   totalUsd: number;
   summary: string;
   batched: boolean;
+  /** wallet prompts this run actually asked for (honest "signed once" copy); absent on older entries */
+  confirmations?: number;
   demo?: boolean;
 };
 

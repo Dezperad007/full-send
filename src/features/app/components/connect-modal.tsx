@@ -13,7 +13,7 @@ import { isFramedHost } from "@/features/app/lib/fc-sdk";
 import { orderConnectors } from "@/features/app/lib/connector-order";
 
 const META: Record<string, { title: string; sub: string; glyph: string }> = {
-  coinbaseWalletSDK: { title: "Coinbase / Smart Wallet", sub: "Passkey smart wallet · 1 signature per chain", glyph: "◆" },
+  coinbaseWalletSDK: { title: "Coinbase / Smart Wallet", sub: "Passkey smart wallet · 1 confirmation per chain", glyph: "◆" },
   injected: { title: "Browser wallet", sub: "MetaMask, Rabby, Brave, Coinbase extension", glyph: "▣" },
   walletConnect: { title: "WalletConnect", sub: "Scan with any mobile wallet", glyph: "⌁" },
   farcaster: { title: "Farcaster wallet", sub: "Inside Farcaster clients", glyph: "▲" },

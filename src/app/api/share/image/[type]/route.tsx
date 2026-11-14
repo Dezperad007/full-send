@@ -38,7 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (type === "launch") {
     const c = parseLaunch(sp);
-    base = { kind: c.k, count: c.count, chains: c.chains, target: c.target, from: c.from, dest: c.dest, cad: c.cad, usd: c.usd, nx: c.nx, ref: null };
+    base = { kind: c.k, count: c.count, chains: c.chains, target: c.target, from: c.from, dest: c.dest, cad: c.cad, usd: c.usd, nx: c.nx, sg: c.sg, ref: null };
     ta = c.ta;
   } else if (type === "send" || type === "swap") {
     // Legacy params (old casts). Strictly shaped; recipient is never drawn.
@@ -65,10 +65,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const { getWalletDataStore } = await import("@/lib/server/wallet-data-store");
       const store = await getWalletDataStore();
       const hit = store ? await store.get(chk.payload.o, "history", chk.payload.id) : null;
-      const h = hit?.data as { mode?: string; totalUsd?: number; lines?: { chain?: string }[] } | undefined;
+      const h = hit?.data as { mode?: string; totalUsd?: number; confirmations?: number; lines?: { chain?: string }[] } | undefined;
       if (h) {
         const chains = [...new Set((h.lines ?? []).map((l) => l.chain).filter(Boolean))] as ChainKey[];
-        base = { ...base, kind: h.mode === "swap" ? "swap" : "send", count: Math.min((h.lines ?? []).length || 1, 99), chains: chains.length ? chains : ["base"], usd: typeof h.totalUsd === "number" ? h.totalUsd : null, ref: receiptRef(chk.payload.o, chk.payload.id) };
+        base = { ...base, kind: h.mode === "swap" ? "swap" : "send", count: Math.min((h.lines ?? []).length || 1, 99), chains: chains.length ? chains : ["base"], usd: typeof h.totalUsd === "number" ? h.totalUsd : null, sg: Number.isInteger(h.confirmations) && h.confirmations! >= 1 && h.confirmations! <= 99 ? h.confirmations! : null, ref: receiptRef(chk.payload.o, chk.payload.id) };
       }
     }
   }

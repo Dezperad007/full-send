@@ -42,7 +42,7 @@ describe("executor", () => {
     m.sendCalls.mockResolvedValue({ id: "x" });
     m.waitForCallsStatus.mockResolvedValue({ status: "success", receipts: [{ transactionHash: "0xab" }] });
     const { r } = await run([batch(2)]);
-    expect(r).toEqual({ batched: true, ok: true });
+    expect(r).toMatchObject({ batched: true, ok: true, confirmations: 1 });
     expect(m.sendTransaction).not.toHaveBeenCalled();
   });
   it("rejected bundle does NOT re-prompt sequentially", async () => {

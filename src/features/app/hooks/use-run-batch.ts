@@ -4,7 +4,7 @@ import { interpretBridgeStatus, type StatusReply } from "@/features/app/lib/brid
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfig } from "wagmi";
 import { useAtomValue, useSetAtom } from "jotai";
-import { executeBatches, planSignatures, type SignaturePlan } from "@/features/app/lib/executor";
+import { executeBatches, planSignatures, type SignaturePlan, type UiMode } from "@/features/app/lib/executor";
 import type { ChainBatch } from "@/features/app/lib/calls";
 import { chainById } from "@/features/app/lib/chains";
 import { historyAtom, smartWalletAtom } from "@/features/app/state/atoms";
@@ -30,7 +30,7 @@ export function useSignaturePlan(batches: ChainBatch[] | null, isDemo: boolean) 
         if (live)
           setPlan({
             total: batches.length,
-            perChain: batches.map((b) => ({ chainId: b.chainId, calls: b.calls.length, signatures: 1, atomic: true, gasless: false })),
+            perChain: batches.map((b) => ({ chainId: b.chainId, calls: b.calls.length, signatures: 1, atomic: true, mode: "smart" as const, gasless: false })),
           });
       });
     } else {
@@ -51,8 +51,9 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
   const setHistory = useSetAtom(historyAtom);
   const [phase, setPhase] = useState<RunPhase>("review");
   const [lines, setLines] = useState<ExecLine[]>([]);
-  const [modes, setModes] = useState<Record<number, "atomic" | "sequential">>({});
+  const [modes, setModes] = useState<Record<number, UiMode>>({});
   const [ok, setOk] = useState(false);
+  const [confirmations, setConfirmations] = useState<number | null>(null);
   const linesRef = useRef<ExecLine[]>([]);
 
   const run = useCallback(
@@ -76,7 +77,7 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
         setLines(linesRef.current);
       };
 
-      let result = { batched: false, ok: false };
+      let result: { batched: boolean; ok: boolean; confirmations?: number; note?: string } = { batched: false, ok: false };
       if (opts.isDemo) {
         // Simulated run — nothing is signed or broadcast in demo mode.
         for (const b of batches) {
@@ -87,7 +88,7 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
           await new Promise((r) => setTimeout(r, 900));
           b.calls.forEach((c) => update(c.id, { status: "success" }));
         }
-        result = { batched: true, ok: true };
+        result = { batched: true, ok: true, confirmations: batches.length };
       } else {
         result = await executeBatches(config, batches, {
           haltOnError: opts.mode === "swap",
@@ -107,10 +108,13 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
           totalUsd: final.filter((l) => l.status === "success").reduce((s, l) => s + l.valueUsd, 0),
           summary,
           batched: result.batched,
+          confirmations: result.confirmations,
           demo: opts.isDemo || undefined,
         };
         setHistory((h) => [entry, ...h].slice(0, 500));
       }
+      if (result.note) console.warn("[full-send] batching fell back:", result.note);
+      setConfirmations(result.confirmations ?? null);
       setOk(result.ok);
       setPhase("done");
 
@@ -152,7 +156,8 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
     setLines([]);
     setModes({});
     setOk(false);
+    setConfirmations(null);
   }, []);
 
-  return { phase, lines, modes, ok, run, reset };
+  return { phase, lines, modes, ok, confirmations, run, reset };
 }

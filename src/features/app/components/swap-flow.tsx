@@ -131,7 +131,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
   if (runner.phase === "running") return <ExecStepper lines={runner.lines} modes={runner.modes} />;
   if (runner.phase === "done")
     return (
-      <ResultView ok={runner.ok} lines={runner.lines} modes={runner.modes} isDemo={w.isDemo} onDone={exit} againLabel="Swap something else" onAgain={exit}
+      <ResultView ok={runner.ok} lines={runner.lines} modes={runner.modes} confirmations={runner.confirmations} isDemo={w.isDemo} onDone={exit} againLabel="Swap something else" onAgain={exit}
         card={{
           k: prefill?.toToken || prefill?.stock ? "trade" : dest !== "same" && active.some((i) => i.asset.chain !== dest) ? "bridge" : "swap",
           target: toSymbol, usd: totalUsd > 0 ? totalUsd : null, count: active.length,
