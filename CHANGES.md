@@ -1,3 +1,12 @@
+# v3.55 — Earn amount field stays typeable after a deposit
+
+**Asked:** after locking up in one of the Earn vaults, the amount field couldn’t be tapped or typed for another deposit.
+
+The Deposit button was hard-disabled whenever the wallet read was zero. After a deposit that read is often stale or still loading (and switching to another vault starts a new read), so the form disappeared and couldn’t be opened — and because the button was natively disabled, it also didn’t show the usual “why” toast. The amount field now stays on screen after a deposit, after switching vaults, and after closing the share sheet; it is never disabled. Deposit/Withdraw are toggles, Max still fills the current wallet or vault balance, and a zero/unknown balance is a hint rather than a lock. You still review and confirm in your wallet; nothing is sent automatically.
+
+- tests/v355-earn-amount.test.ts
+- Rollback target: v3.54 (`dpl_GLBHq14ktqUwBmhxPYcQGpFufXgd`, commit `2b41e4b`).
+
 # v3.54 — Official ETH, Base, and Optimism marks
 
 **Asked:** three badges on the v3.53 card were still wrong or hard to read — the Ethereum diamond was too faint, Base looked like the Coinbase "C", and Optimism was an old red/white mark instead of the official OP token.

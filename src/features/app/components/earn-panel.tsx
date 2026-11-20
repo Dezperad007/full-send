@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import { PiggyBank, Share2 } from "lucide-react";
 import { erc20Abi, erc4626Abi, formatUnits, parseEventLogs, parseUnits, type TransactionReceipt } from "viem";
@@ -97,6 +97,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
   const [sharing, setSharing] = useState(false);
   const [lastEarn, setLastEarn] = useState<string | null>(null);
   const [ack, setAck] = useState<Record<string, boolean>>({});
+  const amtRef = useRef<HTMLInputElement>(null);
   const me = address ?? "0x0000000000000000000000000000000000000000";
   const spender = (v.kind === "aave-v3-supply" ? v.pool : v.address) as `0x${string}`;
 
@@ -139,7 +140,8 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
       { chainId: v.chainId, address: v.asset.address, abi: erc20Abi, functionName: "allowance", args: [me, spender] },
     ],
   });
-  const wallet = (walletReads.data?.[0]?.result as bigint | undefined) ?? BigInt(0);
+  const walletKnown = walletReads.data?.[0]?.status === "success";
+  const wallet = walletKnown ? ((walletReads.data?.[0]?.result as bigint | undefined) ?? BigInt(0)) : BigInt(0);
   const allowance = (walletReads.data?.[1]?.result as bigint | undefined) ?? BigInt(0);
   const shares = sharesById[v.id] ?? BigInt(0);
   const inVault = assetsById[v.id] ?? BigInt(0);
@@ -182,19 +184,20 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
   }
 
   async function go() {
-    if (!address || !mode) return;
+    const act = mode ?? "deposit";
+    if (!address) return;
     setMsg(null);
     let x: bigint;
     try { x = parseUnits(amt || "0", v.asset.decimals); } catch { return setMsg({ tone: "error", text: "Enter a valid amount." }); }
-    const built = buildEarnCalls({ option: v, mode, amount: x, owner: address, allowance, shares, inVault });
+    const built = buildEarnCalls({ option: v, mode: act, amount: x, owner: address, allowance, shares, inVault });
     if (!built.ok) return setMsg({ tone: "error", text: built.error });
     const batch: ChainBatch = { chain: "base", chainId: v.chainId, calls: built.calls };
     const caps = await getChainCaps(config, v.chainId);
     const route = chooseRoute({ smart: !!smart, caps, calls: built.calls, multicall: false });
     const needsApprove = built.calls.some((c) => c.kind === "approve");
     const ok = await confirm({
-      title: mode === "deposit" ? `Deposit ${amt} ${v.asset.symbol}?` : `Withdraw ${amt} ${v.asset.symbol}?`,
-      body: `${v.protocol} · ${v.name}. ${earnSignatureCopy(route.signatures, mode, needsApprove)} Network fees may apply. Yield is not guaranteed and you could lose funds.`,
+      title: act === "deposit" ? `Deposit ${amt} ${v.asset.symbol}?` : `Withdraw ${amt} ${v.asset.symbol}?`,
+      body: `${v.protocol} · ${v.name}. ${earnSignatureCopy(route.signatures, act, needsApprove)} Network fees may apply. Yield is not guaranteed and you could lose funds.`,
       confirm: "Review in wallet",
     });
     if (!ok) return;
@@ -216,9 +219,10 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
             record(rc);
           } catch { /* history will catch up */ }
         }
-        if (mode === "deposit") setLastEarn(v.asset.symbol);
-        setMsg({ tone: "ok", text: mode === "deposit" ? "Deposited. It starts earning right away." : "Withdrawn to your wallet." });
-        setAmt(""); setMode(null);
+        if (act === "deposit") setLastEarn(v.asset.symbol);
+        setMsg({ tone: "ok", text: act === "deposit" ? "Deposited. It starts earning right away." : "Withdrawn to your wallet." });
+        setAmt(""); setSharing(false);
+        setMode(act);
         void posReads.refetch(); void conv.refetch(); void walletReads.refetch(); setTimeout(() => void refreshHistory(), 8_000);
       } else if (hashes.length) {
         setMsg({ tone: "info", text: "Sent. Still waiting for the network to confirm, so balances may take a minute to update." });
@@ -230,12 +234,17 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
   }
 
   const understood = !!ack[v.id];
+  const act = mode ?? "deposit";
+  useEffect(() => {
+    if (address && understood) amtRef.current?.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+  }, [address, understood, selId, act]);
   function select(id: string) {
     if (id === selId) return;
     setSelId(id);
-    setMode(null);
     setAmt("");
     setMsg(null);
+    setSharing(false);
+    setMode("deposit");
   }
 
   const bestApy = options.reduce((m, o) => (o.apyPct !== null && (m === null || o.apyPct > m) ? o.apyPct : m), null as number | null);
@@ -293,24 +302,36 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           {!understood && <Btn size="sm" variant="outline" className="mt-2" onClick={() => setAck((a) => ({ ...a, [v.id]: true }))}>I understand</Btn>}
         </details>
         {address && understood && (
-          mode ? (
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <input inputMode="decimal" aria-label="Amount" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder={`Amount in ${v.asset.symbol}`} className="si-input si-num w-full p-2" />
-                <Btn size="sm" variant="outline" onClick={() => setAmt(formatUnits(mode === "deposit" ? wallet : inVault, v.asset.decimals))}>Max</Btn>
-              </div>
-              <p className="si-tele">{mode === "deposit" ? `WALLET ${fmt(wallet)} ${v.asset.symbol}` : `AVAILABLE ${fmt(inVault)} ${v.asset.symbol}`}</p>
-              <div className="flex gap-2">
-                <Btn loading={busy} onClick={() => void go()}>{mode === "deposit" ? "Review deposit" : "Review withdrawal"}</Btn>
-                <Btn variant="ghost" disabled={busy} onClick={() => { setMode(null); setAmt(""); }}>Cancel</Btn>
-              </div>
-            </div>
-          ) : (
+          <div className="relative z-10 space-y-2" data-testid="earn-amount-row" style={{ pointerEvents: "auto", scrollMarginBottom: "9rem" }}>
             <div className="flex gap-2">
-              <Btn size="sm" onClick={() => setMode("deposit")} disabled={wallet === BigInt(0)} reason={wallet === BigInt(0) ? `No ${v.asset.symbol} on this network yet` : undefined}>Deposit</Btn>
-              <Btn size="sm" variant="outline" onClick={() => setMode("withdraw")} disabled={inVault === BigInt(0)}>Withdraw</Btn>
+              <Btn size="sm" variant={act === "deposit" ? "primary" : "outline"} onClick={() => setMode("deposit")}>Deposit</Btn>
+              <Btn size="sm" variant={act === "withdraw" ? "primary" : "outline"} onClick={() => setMode("withdraw")}>Withdraw</Btn>
             </div>
-          )
+            <div className="flex gap-2">
+              <input
+                ref={amtRef}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-label="Amount"
+                data-testid="earn-amount"
+                value={amt}
+                onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))}
+                placeholder={`Amount in ${v.asset.symbol}`}
+                className="si-input si-num relative z-10 w-full p-2"
+                style={{ pointerEvents: "auto" }}
+              />
+              <Btn size="sm" variant="outline" data-testid="earn-max" onClick={() => setAmt(formatUnits(act === "deposit" ? wallet : inVault, v.asset.decimals))}>Max</Btn>
+            </div>
+            <p className="si-tele">{act === "deposit" ? `WALLET ${walletKnown ? fmt(wallet) : "…"} ${v.asset.symbol}` : `AVAILABLE ${fmt(inVault)} ${v.asset.symbol}`}</p>
+            {act === "deposit" && walletKnown && wallet === BigInt(0) && (
+              <p className="text-[11px] text-[var(--si-muted)]">No {v.asset.symbol} in this wallet on Base yet. You can still enter an amount after you top up.</p>
+            )}
+            <div className="flex gap-2">
+              <Btn loading={busy} onClick={() => void go()}>{act === "deposit" ? "Review deposit" : "Review withdrawal"}</Btn>
+              <Btn variant="ghost" disabled={busy} onClick={() => setAmt("")}>Clear</Btn>
+            </div>
+          </div>
         )}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         {msg?.tone === "ok" && lastEarn && (
