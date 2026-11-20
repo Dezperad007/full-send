@@ -4,6 +4,7 @@ import { Geist, Geist_Mono, Orbitron } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import { publicConfig } from "@/config/public-config";
 import { ReactNode } from "react";
+import { ReferralCapture } from "@/features/app/components/invite";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false, display: "swap" });
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         suppressHydrationWarning
       >
         <a href="#main" className="si-skip">Skip to content</a>
+        <ReferralCapture />
         {children}
       </body>
     </html>

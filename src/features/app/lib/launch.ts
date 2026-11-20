@@ -30,7 +30,7 @@ export type LaunchCard = {
   sg?: number | null;
 };
 
-export const SHARE_KINDS: ShareKind[] = ["send", "swap", "trade", "bridge", "plan", "milestone"];
+export const SHARE_KINDS: ShareKind[] = ["send", "swap", "trade", "bridge", "plan", "milestone", "earn"];
 const CHAIN_KEYS = Object.keys(CHAINS) as ChainKey[];
 const CADS: Cadence[] = ["daily", "weekly", "biweekly", "monthly", "once"];
 const SYM = /^[A-Z0-9]{1,10}$/;
@@ -104,7 +104,7 @@ export function launchText(c: LaunchCard, showAmount: boolean): string {
 
 /** Embed button title per kind (≤32 chars, Farcaster limit). */
 export function embedButton(k: ShareKind): string {
-  return { send: "Send with Full Send", swap: "Swap on Full Send", trade: "Trade on Full Send", bridge: "Bridge on Full Send", plan: "Plan on Full Send", milestone: "Open Full Send" }[k];
+  return { send: "Send with Full Send", swap: "Swap on Full Send", trade: "Trade on Full Send", bridge: "Bridge on Full Send", plan: "Plan on Full Send", milestone: "Open Full Send", earn: "Earn with Full Send" }[k];
 }
 
 export const xIntent = (text: string, url: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;

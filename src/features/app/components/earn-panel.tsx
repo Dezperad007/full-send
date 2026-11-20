@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
-import { PiggyBank } from "lucide-react";
+import { PiggyBank, Share2 } from "lucide-react";
 import { erc20Abi, erc4626Abi, formatUnits, parseEventLogs, parseUnits, type TransactionReceipt } from "viem";
 import { useAccount, useConfig, usePublicClient, useReadContracts } from "wagmi";
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Btn, Notice, Panel } from "@/features/app/components/ui";
+import { ShareSheet } from "@/features/app/components/share-sheet";
 import { errMsg } from "@/features/app/lib/format";
 import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, scanEarnFlows, type Basis, type Flow } from "@/features/app/lib/earn";
 import {
@@ -93,6 +94,8 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
   const [amt, setAmt] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [lastEarn, setLastEarn] = useState<string | null>(null);
   const [ack, setAck] = useState<Record<string, boolean>>({});
   const me = address ?? "0x0000000000000000000000000000000000000000";
   const spender = (v.kind === "aave-v3-supply" ? v.pool : v.address) as `0x${string}`;
@@ -213,6 +216,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
             record(rc);
           } catch { /* history will catch up */ }
         }
+        if (mode === "deposit") setLastEarn(v.asset.symbol);
         setMsg({ tone: "ok", text: mode === "deposit" ? "Deposited. It starts earning right away." : "Withdrawn to your wallet." });
         setAmt(""); setMode(null);
         void posReads.refetch(); void conv.refetch(); void walletReads.refetch(); setTimeout(() => void refreshHistory(), 8_000);
@@ -309,6 +313,10 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           )
         )}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        {msg?.tone === "ok" && lastEarn && (
+          <Btn size="sm" variant="cyan" onClick={() => setSharing(true)}><Share2 className="size-3.5" aria-hidden /> Share</Btn>
+        )}
+        {sharing && lastEarn && <ShareSheet target={{ kind: "earn", asset: lastEarn }} onClose={() => setSharing(false)} />}
         <p className="text-[10px] text-[var(--si-muted)]">{v.kind === "aave-v3-supply"
           ? "Aave balances grow in place, so interest is already included in “In vault.”"
           : "“Earned” is the vault value minus what you put in, from this wallet’s onchain deposits and withdrawals. Shows “—” when that history can’t be verified."}</p>

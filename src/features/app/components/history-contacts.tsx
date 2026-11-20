@@ -22,6 +22,8 @@ import { addressBookAtom, contactSelectionAtom, crewsAtom, historyAtom, screenAt
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { api } from "@/features/app/lib/schedule-api";
 import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
+import { ShareSheet } from "@/features/app/components/share-sheet";
+import { shareOrigin } from "@/features/app/lib/share-url";
 
 type ActivityRes = { items: ActivityItem[]; sources: Record<string, boolean> };
 
@@ -112,6 +114,8 @@ function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
   const per = chainStatuses(h);
   const worst = per.some((c) => c.state === "pending") ? "pending" : per.every((c) => c.state === "done") ? "done" : per.every((c) => c.state === "failed") ? "failed" : "partial";
   const [open, setOpen] = useState(false);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [receiptToken, setReceiptToken] = useState("");
   const ok = h.lines.filter((l) => l.status === "success").length;
   const explain = useMutation({
     mutationFn: async () => {
@@ -153,14 +157,17 @@ function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
             </p>
           ))}
           {!h.demo && h.lines.some((l) => l.hash) && me && (
+            <>
             <Btn size="sm" variant="ghost" onClick={async () => {
               try {
                 const j = await api<{ path: string }>(me, "/api/receipts", { method: "POST", body: JSON.stringify({ id: h.id, names: true }) });
-                const url = `${location.origin}${j.path}`;
-                if (navigator.share) await navigator.share({ title: "Full Send receipt", url });
-                else { await navigator.clipboard.writeText(url); alert("Receipt link copied"); }
+                const token = j.path.split("/").pop() ?? "";
+                setReceipt(`${shareOrigin()}${j.path}`);
+                setReceiptToken(token);
               } catch (e) { alert(e instanceof Error ? e.message : "Receipt failed — sign in to sync first"); }
             }}><Share2 className="size-3.5" /> Share receipt</Btn>
+            {receipt && <ShareSheet target={{ kind: "link", title: "Receipt", text: "I just sent with Full Send. Here's the receipt.", url: receipt, image: receiptToken ? `/api/share/image/receipt?t=${receiptToken}` : undefined }} onClose={() => setReceipt(null)} />}
+            </>
           )}
           {again.lines.length > 0 && (
             <Btn size="sm" variant="ghost" onClick={() => setScreen({ name: "send", prefill: again.lines, note: `Send again: ${again.lines.length} payment${again.lines.length === 1 ? "" : "s"} from ${new Date(h.timestamp).toLocaleDateString()}${again.skipped ? ` · ${again.skipped} not repeatable (bridged, or a coin you no longer hold)` : ""}. Review before you sign.` })}><RotateCcw className="size-3.5" /> Send again</Btn>

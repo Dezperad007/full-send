@@ -1,3 +1,25 @@
+# v3.49 — Share sheet for X, copy, native share, and referrals
+
+**Asked:** add a share function for X posts, copy share, and referrals.
+
+One share sheet (space / metallic-blue, bottom sheet on mobile) is now reused everywhere a share makes sense: after a completed send, swap, trade or bridge; on a scheduled plan; after an Earn deposit; from Invite friends; on a history receipt; and on a payment / split request link.
+
+Options, in that order:
+
+- **Post on X** — opens `x.com/intent/post` with the post text and the share URL so X can unfurl the techy card.
+- **Share** — the device's native share sheet (`navigator.share`), shown only when the browser supports it.
+- **Copy link** and **Copy post text** — separate actions (the old single Copy put both on the clipboard together).
+- **Cast** — only inside a Farcaster / Base-app host that already supports `composeCast`. It is no longer the first button, and the web fallback no longer sends people to farcaster.xyz.
+
+Every shared URL automatically gets the signed-in wallet's referral code (`?ref=CODE`) when one exists, so shares feed v3.46 attribution. The code and any points stay off the screen. Invite links still use `/?ref=CODE` (invite card). Send / swap / Earn shares use `/launch?...&ref=CODE` (launch card). `/launch` now keeps the ref on the home CTA and records the click the same way `/` does, so the hop from an X card does not drop attribution.
+
+Copy stays honest: invite lines say "as few signatures as your wallet allows," never a guaranteed single signature. Earn posts mention the asset and that yield isn't guaranteed. Existing send/swap/plan templates still say "one signature" only when `sg === 1`.
+
+Also: the stale v3.45 manifest test now expects the v3.47 `-v4` hero / Farcaster art.
+
+- tests/v349-share-sheet.test.ts
+- Rollback target: v3.48 (`dpl_6StanBLDNDXdz7werVzDjzYrXGrn`, commit `8e6d545`).
+
 # v3.48 — More Earn options: Morpho vaults + Aave v3 USDC
 
 **Asked:** add more yield options like Morpho (and others), without taking the existing Privy Earn vault away.

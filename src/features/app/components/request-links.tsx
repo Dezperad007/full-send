@@ -11,7 +11,7 @@ import { fromBaseUnits, toBaseUnits, uid } from "@/features/app/lib/format";
 import { linkMessage, sanitizeMemo, type LinkPayload } from "@/features/app/lib/links";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { screenAtom } from "@/features/app/state/atoms";
-import { useShareResult } from "@/features/app/hooks/use-share-result";
+import { ShareSheet } from "@/features/app/components/share-sheet";
 import { parseCastShare, pickTipAsset, tipLine } from "@/features/app/lib/cast-share";
 
 type Opt = { key: string; chainId: number; token: Address | null; sym: string; dec: number };
@@ -48,7 +48,7 @@ export function RequestComposer({ account, assets, isDemo }: { account: Address;
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const { signMessageAsync } = useSignMessage();
-  const share = useShareResult();
+  const [sharing, setSharing] = useState(false);
   const opt = opts.find((o) => o.key === optKey) ?? BASE_USDC;
   const draft = buildLinkPayload({ kind, to: account, opt, amount, people, memo, days: 7 });
   const memoChanged = memo.trim() !== "" && sanitizeMemo(memo) !== memo.trim();
@@ -110,11 +110,11 @@ export function RequestComposer({ account, assets, isDemo }: { account: Address;
           <div className="space-y-2">
             <p className="text-[11px] font-bold text-[var(--si-ok)]">Link ready. Share it — you&apos;ll see the money in your wallet once someone pays.</p>
             <input readOnly value={url} aria-label="Payment link" onFocus={(e) => e.currentTarget.select()} className="si-input si-num w-full p-2 text-[11px]" />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <Btn variant="outline" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Link copied — paste it in any chat"), () => toast.error("Copy failed"))}>Copy</Btn>
-              <Btn variant="outline" onClick={() => share(kind === "split" ? "Splitting this one. Your share is ready — tap to review and pay with Full Send." : "Sent you a payment request. Tap to review the details before you pay — Full Send.", url)}>Share</Btn>
-              <Btn variant="outline" onClick={() => window.open(`https://x.com/intent/post?text=${encodeURIComponent("Pay me with Full Send")}&url=${encodeURIComponent(url)}`, "_blank", "noopener,noreferrer")}>Post on X</Btn>
+              <Btn variant="outline" onClick={() => setSharing(true)}>Share</Btn>
             </div>
+              {sharing && url && <ShareSheet target={{ kind: "link", title: kind === "split" ? "Split request" : "Payment request", text: kind === "split" ? "Splitting this one. Your share is ready — tap to review and pay with Full Send." : "Sent you a payment request. Tap to review the details before you pay — Full Send.", url }} onClose={() => setSharing(false)} />}
             <Btn variant="ghost" size="sm" className="w-full" onClick={() => { setUrl(null); setAmount(""); setMemo(""); }}>Make another link</Btn>
           </div>
         ) : (

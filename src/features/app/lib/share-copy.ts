@@ -1,7 +1,7 @@
 /** Hand-written share copy per card kind. Pure, deterministic by variant seed. No hype, no shilling. */
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 
-export type ShareKind = "send" | "swap" | "trade" | "bridge" | "plan" | "milestone";
+export type ShareKind = "send" | "swap" | "trade" | "bridge" | "plan" | "milestone" | "earn";
 
 type CopyInput = {
   k: ShareKind;
@@ -54,6 +54,11 @@ export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
     (f) => `${f.n} sends and counting with Full Send. Every one reviewed first.`,
     (f) => `Milestone: ${plural(f.n, "transaction")} ${f.where}. Full Send.`,
   ],
+  earn: [
+    (f) => `Parked ${f.to} on Base with Full Send Earn. Yield isn't guaranteed — I reviewed it first.`,
+    (f) => `Put ${f.to} to work on Base with Full Send Earn. Yield isn't guaranteed.`,
+    (f) => `Deposited ${f.to} into Earn on Base. I reviewed it; yield can change or go to zero.`,
+  ],
 };
 
 type Frags = {
@@ -91,3 +96,11 @@ export function pickCopy(c: CopyInput, showAmount: boolean, v: number): string {
 }
 
 export const copyCount = (k: ShareKind) => TEMPLATES[k].length;
+
+
+/** Invite / referral post text. Honest about signatures: never claims "one signature" as a guarantee. */
+export const INVITE_LINES = [
+  "Paying a few people, sweeping dust, or crossing chains? Full Send does it in one review, with as few signatures as your wallet allows. Here's my invite:",
+  "Batch sends, swaps and scheduled payments — you review first, then sign. Here's my invite to Full Send:",
+  "Send to a few people, swap, or schedule a payment. One review, as few signatures as your wallet allows. Here's my invite:",
+];

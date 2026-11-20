@@ -108,19 +108,17 @@ describe("v3.45: static manifest art", async () => {
   const { readFileSync } = await import("node:fs");
   const imgs = (await import("@/settings/app-images.json")).default;
   it("hero 1200x630 and Farcaster image 1200x800, on versioned (cache-busted) names", () => {
-    expect(imgs.heroImageUrl).toMatch(/-v3\.png$/);
-    expect(imgs.imageUrl).toMatch(/-v3\.png$/);
+    expect(imgs.heroImageUrl).toMatch(/-v4\.png$/);
+    expect(imgs.imageUrl).toMatch(/-v4\.png$/);
     for (const [u, h] of [[imgs.heroImageUrl, 630], [imgs.imageUrl, 800]] as const) {
-      for (const f of [`public${u}`, `public${u.replace("-v3", "")}`]) {
-        const b = readFileSync(f);
-        expect(png(b)).toEqual({ sig: "89504e470d0a1a0a", w: 1200, h });
-      }
+      const b = readFileSync(`public${u}`);
+      expect(png(b)).toEqual({ sig: "89504e470d0a1a0a", w: 1200, h });
     }
   });
   it("the share sheet exposes the next-run toggle only for plans that carry a date", () => {
     const src = readFileSync("src/features/app/components/share-sheet.tsx", "utf8");
-    expect(src).toMatch(/card\.k === "plan" && card\.nx/);
-    expect(src).toMatch(/launchQuery\(c, showAmt, showNext\)/);
+    expect(src).toMatch(/\.k === "plan" && \w+\.nx/);
+    expect(src).toMatch(/launchQuery\(c!, showAmt, showNext\)/);
     const sch = readFileSync("src/features/app/components/schedules.tsx", "utf8");
     expect(sch).toMatch(/nx: g\.status === "active" \? nextDay\(g\.nextRunAt, tz\) : null/);
   });
