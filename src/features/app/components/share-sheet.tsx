@@ -10,7 +10,7 @@ import { Btn } from "@/features/app/components/ui";
 import { useShareResult } from "@/features/app/hooks/use-share-result";
 import { useMyReferralCode } from "@/features/app/hooks/use-my-referral";
 import { launchQuery, launchText, xIntent, type LaunchCard } from "@/features/app/lib/launch";
-import { copyCount, INVITE_LINES } from "@/features/app/lib/share-copy";
+import { copyCount, INVITE_LINES, PITCH_LINES } from "@/features/app/lib/share-copy";
 import { environmentAtom } from "@/features/app/state/atoms";
 import { sfx } from "@/features/app/audio/sound-engine";
 import { toast } from "sonner";
@@ -21,7 +21,8 @@ export type ShareSheetTarget =
   | { kind: "launch"; card: LaunchCard }
   | { kind: "invite" }
   | { kind: "earn"; asset: string }
-  | { kind: "link"; title: string; text: string; url: string; image?: string };
+  | { kind: "link"; title: string; text: string; url: string; image?: string }
+  | { kind: "pitch" };
 
 function earnCard(asset: string): LaunchCard {
   return { k: "earn", count: 1, chains: ["base"], target: asset, usd: null };
@@ -35,7 +36,7 @@ export function ShareSheet({ card, target, onClose }: { card?: LaunchCard; targe
   const code = useMyReferralCode(address);
   const env = useAtomValue(environmentAtom);
   const share = useShareResult();
-  const variants = launch ? copyCount(launch.k) : t.kind === "invite" ? INVITE_LINES.length : 1;
+  const variants = launch ? copyCount(launch.k) : t.kind === "invite" ? INVITE_LINES.length : t.kind === "pitch" ? PITCH_LINES.length : 1;
   const [v, setV] = useState(() => Math.floor(Math.random() * Math.max(1, variants)));
   const [showAmt, setShowAmt] = useState(false);
   const [showNext, setShowNext] = useState(false);
@@ -54,6 +55,11 @@ export function ShareSheet({ card, target, onClose }: { card?: LaunchCard; targe
     text = INVITE_LINES[Math.abs(v) % INVITE_LINES.length]!;
     img = "/api/share/image/invite";
     label = "Invite";
+  } else if (t.kind === "pitch") {
+    rawUrl = code ? `${origin}/?ref=${code}` : origin;
+    text = PITCH_LINES[Math.abs(v) % PITCH_LINES.length]!;
+    img = code ? "/api/share/image/invite" : "/api/share/image/og";
+    label = "Full Send";
   } else if (t.kind === "link") {
     rawUrl = t.url;
     text = t.text;
@@ -67,7 +73,7 @@ export function ShareSheet({ card, target, onClose }: { card?: LaunchCard; targe
     label = KIND_LABEL[launch!.k];
   }
   // Invite already embeds the code when we have one; withReferral still fills it in for every other link.
-  const url = t.kind === "invite" && code ? `${origin}/?ref=${code}` : withReferral(rawUrl, code);
+  const url = (t.kind === "invite" || t.kind === "pitch") && code ? `${origin}/?ref=${code}` : withReferral(rawUrl, code);
 
   useEffect(() => { setNative(canNativeShare()); }, []);
   useEffect(() => { setLoaded(false); }, [img]);
@@ -135,7 +141,7 @@ export function ShareSheet({ card, target, onClose }: { card?: LaunchCard; targe
           <Btn variant="outline" onClick={() => { sfx("tap"); copy("link", url); }}>
             {copied === "link" ? <><Check className="size-3.5" aria-hidden /> Copied</> : <><Link2 className="size-3.5" aria-hidden /> Copy link</>}
           </Btn>
-          <Btn variant="outline" onClick={() => { sfx("tap"); copy("text", text); }}>
+          <Btn variant="outline" onClick={() => { sfx("tap"); copy("text", t.kind === "pitch" ? `${text} ${url}` : text); }}>
             {copied === "text" ? <><Check className="size-3.5" aria-hidden /> Copied</> : <><Copy className="size-3.5" aria-hidden /> Copy post text</>}
           </Btn>
         </div>

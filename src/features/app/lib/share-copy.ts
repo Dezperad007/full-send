@@ -104,3 +104,22 @@ export const INVITE_LINES = [
   "Batch sends, swaps and scheduled payments — you review first, then sign. Here's my invite to Full Send:",
   "Send to a few people, swap, or schedule a payment. One review, as few signatures as your wallet allows. Here's my invite:",
 ];
+
+
+/** X counts each URL as this many characters (t.co), regardless of its real length. */
+export const X_URL_WEIGHT = 23;
+
+/** Length of a post as X will count it: caption + a space + one URL. */
+export function xPostLength(text: string, url?: string | null): number {
+  return url ? text.length + 1 + X_URL_WEIGHT : text.length;
+}
+
+/**
+ * On-demand app pitch (header share). Pithy, honest: no guaranteed single signature,
+ * no promised yield, no Farcaster or Solana. Kept short enough for an X post + link.
+ */
+export const PITCH_LINES = [
+  "Full Send: batch-pay many wallets in one review, with as few signatures as yours allows. Swap or bridge, schedule payments, earn on Base (Morpho, Aave — yield isn't guaranteed). Contacts and sleek receipts.",
+  "Pay a group, swap or bridge, schedule sends, earn on Base via Morpho or Aave (yield isn't guaranteed), keep contacts, share a clean receipt. You review first. Full Send.",
+  "One review to send to many wallets, swap, or bridge. Schedule payments, earn on Base — yield isn't guaranteed — and share a receipt. As few signatures as your wallet allows. Full Send.",
+];

@@ -1,3 +1,14 @@
+# v3.50 — On-demand share button with a pithy app pitch
+
+**Asked:** a small always-available button for an on-demand X share or copy, with a concise explainer of what Full Send can do attached to the post or copy.
+
+A compact share icon now sits in the header (next to sound), on every screen, signed-in or not. It opens the v3.49 share sheet on a new **pitch** preset. The post is a short, honest rundown of the real features — batch pay many wallets in one review with as few signatures as the wallet allows, swap or bridge, scheduled payments, Earn on Base via Morpho or Aave (yield isn't guaranteed), contacts, and sleek receipts. Three captions rotate via “Try another line,” and each fits an X post plus the link (X counts a URL as 23 characters).
+
+The link is the signed-in wallet's referral URL (`/?ref=CODE`, invite card) when they have a code, otherwise `https://full-send.tech`. Options are the same sheet: Post on X, native Share when the browser supports it, Copy link, and Copy post text (for this preset, the pitch plus the link). Cast still appears only in hosts that already support it.
+
+- tests/v350-pitch-share.test.ts
+- Rollback target: v3.49 (`dpl_BchkzAdXZxR7uu2qH1aDTZH8MfZM`, commit `1a13026`).
+
 # v3.49 — Share sheet for X, copy, native share, and referrals
 
 **Asked:** add a share function for X posts, copy share, and referrals.

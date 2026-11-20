@@ -2,12 +2,13 @@
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Wordmark } from "@/features/app/components/ui";
+import { ShareSheet } from "@/features/app/components/share-sheet";
 import dynamic from "next/dynamic";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import Link from "next/link";
 import { useActiveAddress } from "@/features/app/hooks/use-active-address";
 import { cn } from "@/lib/cn";
-import { Volume2, VolumeX } from "lucide-react";
+import { Share2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSoundSettings } from "@/features/app/audio/sound-layer";
 import { sfx } from "@/features/app/audio/sound-engine";
@@ -42,6 +43,7 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
           {hostLabel(env.kind)}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          <PitchShareButton />
           <MuteButton />
           {isConnected && address ? (
             <button
@@ -154,5 +156,25 @@ function MuteButton() {
         </div>
       )}
     </div>
+  );
+}
+
+
+/** Compact, always-on share control. Opens the v3.49 sheet on the app-pitch preset. */
+function PitchShareButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => { sfx("tap"); setOpen(true); }}
+        aria-label="Share Full Send"
+        title="Share Full Send"
+        className="inline-flex size-9 items-center justify-center rounded-md border border-[var(--si-line)] bg-[rgba(10,20,42,.4)] text-[var(--si-accent)] transition-colors hover:border-[var(--si-line-strong)] hover:text-white"
+      >
+        <Share2 className="size-4" aria-hidden />
+      </button>
+      {open && <ShareSheet target={{ kind: "pitch" }} onClose={() => setOpen(false)} />}
+    </>
   );
 }
