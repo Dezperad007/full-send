@@ -137,7 +137,7 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
               {broken.has(b.id) ? (
                 <text x={b.x} y={b.y + b.r * 0.36} textAnchor="middle" fontSize={b.r} fontWeight="800" fill={b.color}>{b.short.slice(0, 1)}</text>
               ) : (
-                <image href={b.icon} x={b.x - b.r * k} y={b.y - b.r * k} width={b.r * k * 2} height={b.r * k * 2} clipPath={`url(#rd-clip-${b.id})`} preserveAspectRatio="xMidYMid slice"
+                <image href={b.icon} x={b.x - b.r * k} y={b.y - b.r * k} width={b.r * k * 2} height={b.r * k * 2} clipPath={`url(#rd-clip-${b.id})`} preserveAspectRatio="xMidYMid meet"
                   // eslint-disable-next-line react/no-unknown-property -- SVG <image> fires onError in React
                   onError={() => setBroken((s) => new Set(s).add(b.id))} />
               )}

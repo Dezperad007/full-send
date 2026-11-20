@@ -104,27 +104,41 @@ function TokenOrb({ size, label, logo, glow = ICE, inset = 1 }: { size: number; 
   );
 }
 
-function ChainChip({ c, logo }: { c: ChainKey; logo?: string }) {
+function ChainChip({ c, logo, size = 28 }: { c: ChainKey; logo?: string; size?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 14px 6px 6px", borderRadius: 8, backgroundColor: "rgba(6,14,36,0.82)", border: "1.5px solid rgba(150,195,255,0.3)" }}>
-      {logo ? <img src={logo} width={28} height={28} alt="" style={{ borderRadius: 28 }} /> : <div style={{ display: "flex", width: 28, height: 28, borderRadius: 28, backgroundColor: CHAINS[c].color }} />}
+      {logo ? <img src={logo} width={size} height={size} alt="" style={{ objectFit: "contain" }} /> : <div style={{ display: "flex", width: size, height: size, borderRadius: 8, backgroundColor: CHAINS[c].color }} />}
       <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 17, letterSpacing: 2, color: "#E3EEFF" }}>{CHAINS[c].short.toUpperCase()}</div>
     </div>
   );
 }
 
-/** ≤5 chains: labeled chips. More (the full 16-chain catalog): compact logos so the row stays in the bottom-right and the count matches. */
-function ChainRail({ chains, logos }: { chains: ChainKey[]; logos: Partial<Record<ChainKey, string>> }) {
+/** Catalog (16): two rows of 8 official badges at 32–34px. Few chains: labeled chips. Badges are pre-composited (contain + ring), never cropped. */
+function ChainRail({ chains, logos, tall }: { chains: ChainKey[]; logos: Partial<Record<ChainKey, string>>; tall: boolean }) {
   const compact = chains.length > 5;
+  const size = tall ? 34 : 32;
+  const gap = tall ? 8 : 7;
+  if (!compact) {
+    return (
+      <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        {chains.map((c) => <ChainChip key={c} c={c} logo={logos[c]} size={size} />)}
+      </div>
+    );
+  }
+  const cols = 8;
+  const rows: ChainKey[][] = [];
+  for (let i = 0; i < chains.length; i += cols) rows.push(chains.slice(i, i + cols));
   return (
-    <div style={{ display: "flex", gap: compact ? 5 : 8, marginBottom: 12, alignItems: "center" }}>
-      {compact
-        ? chains.map((c) => (
-            <div key={c} style={{ display: "flex", width: 26, height: 26, borderRadius: 26, overflow: "hidden", backgroundColor: "rgba(6,14,36,0.82)", border: "1.5px solid rgba(150,195,255,0.35)" }}>
-              {logos[c] ? <img src={logos[c]} width={26} height={26} alt="" /> : <div style={{ display: "flex", width: 26, height: 26, borderRadius: 26, backgroundColor: CHAINS[c].color }} />}
-            </div>
-          ))
-        : chains.map((c) => <ChainChip key={c} c={c} logo={logos[c]} />)}
+    <div style={{ display: "flex", flexDirection: "column", gap, marginBottom: 12, alignItems: "flex-end" }}>
+      {rows.map((row, i) => (
+        <div key={i} style={{ display: "flex", gap, alignItems: "center" }}>
+          {row.map((c) => (
+            logos[c]
+              ? <img key={c} src={logos[c]} width={size} height={size} alt="" style={{ objectFit: "contain" }} />
+              : <div key={c} style={{ display: "flex", width: size, height: size, borderRadius: 8, backgroundColor: CHAINS[c].color }} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -391,13 +405,13 @@ export function ShareCard({ d, w = 1200, h = 800 }: { d: CardData; w?: number; h
         <Readouts items={t.stats} />
       </div>
       {/* hero visual */}
-      <div style={{ position: "absolute", display: "flex", right: padX - 10, top: tall ? 130 : 108, bottom: tall ? 150 : 128, alignItems: "center", justifyContent: "center" }}>
+      <div style={{ position: "absolute", display: "flex", right: padX - 10, top: tall ? 130 : 108, bottom: tall ? 170 : 152, alignItems: "center", justifyContent: "center" }}>
         <Visual d={d} S={wide ? Math.round(S * 0.8) : S} />
       </div>
       {/* bottom-right: chains + host (bottom-left stays clear for X's own label) */}
       <div style={{ position: "absolute", display: "flex", flexDirection: "column", alignItems: "flex-end", right: padX, bottom: tall ? 58 : 46 }}>
         {cardChains(d).length > 0 && d.kind !== "bridge" && (
-          <ChainRail chains={cardChains(d)} logos={d.logos.chain} />
+          <ChainRail chains={cardChains(d)} logos={d.logos.chain} tall={tall} />
         )}
         <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 500, fontSize: 16, letterSpacing: 4, color: "#B9CCEA", textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}>{d.host.toUpperCase()}</div>
       </div>

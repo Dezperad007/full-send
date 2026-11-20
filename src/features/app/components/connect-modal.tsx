@@ -81,7 +81,7 @@ export function ConnectModal({ open, onClose }: { open: boolean; onClose: () => 
                       <img src={fcUser.pfpUrl} alt="" className="size-7 rounded-full object-cover" />
                     ) : c.icon ? (
                       // eslint-disable-next-line @next/next/no-img-element -- connector-provided data URI icon
-                      <img src={c.icon} alt="" className="size-5" />
+                      <img src={c.icon} alt="" className="size-5 rounded-[5px] object-contain bg-[rgba(6,14,36,.85)] ring-1 ring-[rgba(150,195,255,.35)]" />
                     ) : (
                       m.glyph
                     )}

@@ -46,9 +46,9 @@ export async function getFarcasterPageMetadata({
 
   // v3.45: referral links (/?ref=CODE) get the invite card. The code itself is never put in the image URL.
   const ref = typeof params.ref === "string" && isReferralCode(params.ref) ? params.ref : null;
-  // v3.52: ?v=352 busts X / CDN caches after the chain-badge fix.
-  const ogImageUrlValue = `${homeUrl}/api/share/image/${ref ? "invite?ar=og&v=352" : "og?v=352"}`;
-  const farcasterImageUrlValue = `${miniappUrl}/api/share/image/${ref ? "invite?v=352" : "farcaster?v=352"}`;
+  // v3.53: ?v=353 busts X / CDN caches after the logo-fit fix.
+  const ogImageUrlValue = `${homeUrl}/api/share/image/${ref ? "invite?ar=og&v=353" : "og?v=353"}`;
+  const farcasterImageUrlValue = `${miniappUrl}/api/share/image/${ref ? "invite?v=353" : "farcaster?v=353"}`;
 
   const embed: MiniAppEmbedNext = {
     version: "next",
@@ -70,7 +70,7 @@ export async function getFarcasterPageMetadata({
     description,
     alternates: { canonical: `${homeUrl}${cleanPath || "/"}` },
     openGraph: {
-      url: ref ? `${homeUrl}/?ref=${ref}` : params.v === "352" ? `${homeUrl}/?v=352` : `${homeUrl}${cleanPath || "/"}`,
+      url: ref ? `${homeUrl}/?ref=${ref}` : params.v === "353" ? `${homeUrl}/?v=353` : `${homeUrl}${cleanPath || "/"}`,
       title,
       description,
       images: [{ url: ogImageUrlValue, width: 1200, height: 630 }],

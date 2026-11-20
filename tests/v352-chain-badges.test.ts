@@ -36,10 +36,10 @@ describe("v3.52: chain badges match the real registry", () => {
     expect(render).toMatch(/chains: \[\.\.\.CHAIN_KEYS\]/);
     expect(render).not.toMatch(/01-home-default[\s\S]{0,80}base", "ethereum", "arbitrum/);
     const meta = src("src/neynar-farcaster-sdk/src/nextjs/get-farcaster-page-metadata.ts");
-    expect(meta).toMatch(/invite\?ar=og&v=352/);
-    expect(meta).toMatch(/og\?v=352/);
+    expect(meta).toMatch(/invite\?ar=og&v=353/);
+    expect(meta).toMatch(/og\?v=353/);
     const imgs = JSON.parse(src("src/settings/app-images.json")) as { heroImageUrl: string; imageUrl: string };
-    expect(imgs.heroImageUrl).toMatch(/-v5\.png$/);
-    expect(imgs.imageUrl).toMatch(/-v5\.png$/);
+    expect(imgs.heroImageUrl).toMatch(/-v6\.png$/);
+    expect(imgs.imageUrl).toMatch(/-v6\.png$/);
   });
 });

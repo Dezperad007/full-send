@@ -1,3 +1,12 @@
+# v3.53 — Official, readable chain logos on share cards
+
+**Asked:** the 16 chain logos on the card were tiny and several looked cropped, squashed, or off-brand.
+
+Each badge is now the official mark, fully visible, correct aspect ratio, centered with padding inside a uniform rounded-square chip with a dark fill and a metallic ring (pre-composited at 256×256 so the OG renderer never has to crop). The catalog rail is two neat rows of 8 at 32px on the 1200×630 card (34px on 1200×800), clear of the bottom-left ~460×120 X label zone and raised so it no longer collides with the orb. The in-app chain icons use the same official assets (`/chains/icons/{key}.png`) with `object-fit: contain` / SVG `meet` instead of cover/slice. Static art bumped to `-v6`; OG / invite URLs use `?v=353`. Test share URL: https://full-send.tech/?v=353
+
+- tests/v353-chain-logos.test.ts
+- Rollback target: v3.52 (`dpl_8gyidScmreNHB3hexcoqm2DQhmTf`, commit `6fc9563`).
+
 # v3.52 — Accurate chain badges on share cards
 
 **Asked:** the share card only showed Base, ETH, and Arbitrum at the bottom right, while the CHAINS readout said 16.

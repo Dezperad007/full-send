@@ -192,7 +192,7 @@ function ChainChip({ on, onClick, label, icon, color }: { on: boolean; onClick: 
       className={`flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[10px] font-semibold ${on ? "border-[var(--si-line-strong)] bg-white/5 text-[var(--si-text)]" : "border-[var(--si-line)] text-[var(--si-muted)]"}`}
       style={on && color ? { boxShadow: `0 0 12px -4px ${color}` } : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- chain icons */}
-      {icon ? <img src={icon} alt="" width={16} height={16} loading="lazy" className="size-4 rounded-full" /> : <span className="size-4 rounded-full bg-[conic-gradient(#7fdcff,#9945FF,#14F195,#7fdcff)]" aria-hidden />}
+      {icon ? <img src={icon} alt="" width={16} height={16} loading="lazy" className="size-4 rounded-[5px] object-contain bg-[rgba(6,14,36,.85)] ring-1 ring-[rgba(150,195,255,.35)]" /> : <span className="size-4 rounded-full bg-[conic-gradient(#7fdcff,#9945FF,#14F195,#7fdcff)]" aria-hidden />}
       {label}
     </button>
   );

@@ -63,7 +63,6 @@ export type ChainInfo = {
   viem: Chain;
 };
 
-const llama = (slug: string) => `https://icons.llamao.fi/icons/chains/rsz_${slug}.jpg`;
 const ETH = { symbol: "ETH", name: "Ether", decimals: 18, logo: "https://assets.coingecko.com/coins/images/279/small/ethereum.png" };
 
 function c(
@@ -82,22 +81,22 @@ function c(
 }
 
 export const CHAINS: Record<ChainKey, ChainInfo> = {
-  ethereum: c("ethereum", mainnet, { name: "Ethereum", short: "ETH", color: "#627EEA", icon: llama("ethereum"), blockscoutUrl: "https://eth.blockscout.com", alchemy: "eth-mainnet", explorerUrl: "https://etherscan.io" }),
-  base: c("base", base, { name: "Base", short: "BASE", color: "#0052FF", icon: "/chains/base.svg", blockscoutUrl: "https://base.blockscout.com", alchemy: "base-mainnet", explorerUrl: "https://basescan.org" }),
-  arbitrum: c("arbitrum", arbitrum, { name: "Arbitrum", short: "ARB", color: "#28A0F0", icon: llama("arbitrum"), blockscoutUrl: "https://arbitrum.blockscout.com", alchemy: "arb-mainnet", explorerUrl: "https://arbiscan.io" }),
-  optimism: c("optimism", optimism, { name: "Optimism", short: "OP", color: "#FF0420", icon: llama("optimism"), blockscoutUrl: "https://optimism.blockscout.com", alchemy: "opt-mainnet", explorerUrl: "https://optimistic.etherscan.io" }),
-  polygon: c("polygon", polygon, { name: "Polygon", short: "POL", color: "#8247E5", icon: llama("polygon"), blockscoutUrl: "https://polygon.blockscout.com", alchemy: "polygon-mainnet", native: { symbol: "POL", name: "Polygon", decimals: 18, logo: "https://assets.coingecko.com/coins/images/32440/small/polygon.png" } }),
-  bsc: c("bsc", bsc, { name: "BNB Chain", short: "BNB", color: "#F0B90B", icon: llama("binance"), blockscoutUrl: null, alchemy: "bnb-mainnet", native: { symbol: "BNB", name: "BNB", decimals: 18, logo: "https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png" } }),
-  avalanche: c("avalanche", avalanche, { name: "Avalanche", short: "AVAX", color: "#E84142", icon: llama("avalanche"), blockscoutUrl: null, alchemy: "avax-mainnet", native: { symbol: "AVAX", name: "Avalanche", decimals: 18, logo: "https://assets.coingecko.com/coins/images/12559/small/Avalanche_Circle_RedWhite_Trans.png" } }),
-  zksync: c("zksync", zksync, { name: "zkSync Era", short: "ZK", color: "#8C8DFC", icon: llama("zksync era"), blockscoutUrl: "https://zksync.blockscout.com", alchemy: "zksync-mainnet" }),
-  linea: c("linea", linea, { name: "Linea", short: "LINEA", color: "#61DFFF", icon: llama("linea"), blockscoutUrl: null, alchemy: "linea-mainnet" }),
-  scroll: c("scroll", scroll, { name: "Scroll", short: "SCR", color: "#FFEEDA", icon: llama("scroll"), blockscoutUrl: "https://scroll.blockscout.com", alchemy: "scroll-mainnet" }),
-  unichain: c("unichain", unichain, { name: "Unichain", short: "UNI", color: "#F50DB4", icon: llama("unichain"), blockscoutUrl: "https://unichain.blockscout.com", alchemy: "unichain-mainnet" }),
-  blast: c("blast", blast, { name: "Blast", short: "BLAST", color: "#FCFC03", icon: llama("blast"), blockscoutUrl: null, alchemy: "blast-mainnet" }),
-  zora: c("zora", zora, { name: "Zora", short: "ZORA", color: ZORA_BLUE, icon: "/chains/zora.png", blockscoutUrl: "https://explorer.zora.energy", alchemy: "zora-mainnet", explorerUrl: "https://explorer.zora.energy" }),
-  gnosis: c("gnosis", gnosis, { name: "Gnosis", short: "GNO", color: "#3E6957", icon: llama("gnosis"), blockscoutUrl: "https://gnosis.blockscout.com", alchemy: "gnosis-mainnet", native: { symbol: "XDAI", name: "xDAI", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11062/small/Identity-Primary-DarkBG.png" } }),
-  mantle: c("mantle", mantle, { name: "Mantle", short: "MNT", color: "#65B3AE", icon: llama("mantle"), blockscoutUrl: "https://explorer.mantle.xyz", alchemy: "mantle-mainnet", native: { symbol: "MNT", name: "Mantle", decimals: 18, logo: "https://assets.coingecko.com/coins/images/30980/small/token-logo.png" } }),
-  celo: c("celo", celo, { name: "Celo", short: "CELO", color: "#FCFF52", icon: llama("celo"), blockscoutUrl: "https://celo.blockscout.com", alchemy: "celo-mainnet", native: { symbol: "CELO", name: "Celo", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11090/small/InjXBNx9_400x400.jpg" } }),
+  ethereum: c("ethereum", mainnet, { name: "Ethereum", short: "ETH", color: "#627EEA", icon: "/chains/icons/ethereum.png", blockscoutUrl: "https://eth.blockscout.com", alchemy: "eth-mainnet", explorerUrl: "https://etherscan.io" }),
+  base: c("base", base, { name: "Base", short: "BASE", color: "#0052FF", icon: "/chains/icons/base.png", blockscoutUrl: "https://base.blockscout.com", alchemy: "base-mainnet", explorerUrl: "https://basescan.org" }),
+  arbitrum: c("arbitrum", arbitrum, { name: "Arbitrum", short: "ARB", color: "#28A0F0", icon: "/chains/icons/arbitrum.png", blockscoutUrl: "https://arbitrum.blockscout.com", alchemy: "arb-mainnet", explorerUrl: "https://arbiscan.io" }),
+  optimism: c("optimism", optimism, { name: "Optimism", short: "OP", color: "#FF0420", icon: "/chains/icons/optimism.png", blockscoutUrl: "https://optimism.blockscout.com", alchemy: "opt-mainnet", explorerUrl: "https://optimistic.etherscan.io" }),
+  polygon: c("polygon", polygon, { name: "Polygon", short: "POL", color: "#8247E5", icon: "/chains/icons/polygon.png", blockscoutUrl: "https://polygon.blockscout.com", alchemy: "polygon-mainnet", native: { symbol: "POL", name: "Polygon", decimals: 18, logo: "https://assets.coingecko.com/coins/images/32440/small/polygon.png" } }),
+  bsc: c("bsc", bsc, { name: "BNB Chain", short: "BNB", color: "#F0B90B", icon: "/chains/icons/bsc.png", blockscoutUrl: null, alchemy: "bnb-mainnet", native: { symbol: "BNB", name: "BNB", decimals: 18, logo: "https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png" } }),
+  avalanche: c("avalanche", avalanche, { name: "Avalanche", short: "AVAX", color: "#E84142", icon: "/chains/icons/avalanche.png", blockscoutUrl: null, alchemy: "avax-mainnet", native: { symbol: "AVAX", name: "Avalanche", decimals: 18, logo: "https://assets.coingecko.com/coins/images/12559/small/Avalanche_Circle_RedWhite_Trans.png" } }),
+  zksync: c("zksync", zksync, { name: "zkSync Era", short: "ZK", color: "#8C8DFC", icon: "/chains/icons/zksync.png", blockscoutUrl: "https://zksync.blockscout.com", alchemy: "zksync-mainnet" }),
+  linea: c("linea", linea, { name: "Linea", short: "LINEA", color: "#61DFFF", icon: "/chains/icons/linea.png", blockscoutUrl: null, alchemy: "linea-mainnet" }),
+  scroll: c("scroll", scroll, { name: "Scroll", short: "SCR", color: "#FFEEDA", icon: "/chains/icons/scroll.png", blockscoutUrl: "https://scroll.blockscout.com", alchemy: "scroll-mainnet" }),
+  unichain: c("unichain", unichain, { name: "Unichain", short: "UNI", color: "#F50DB4", icon: "/chains/icons/unichain.png", blockscoutUrl: "https://unichain.blockscout.com", alchemy: "unichain-mainnet" }),
+  blast: c("blast", blast, { name: "Blast", short: "BLAST", color: "#FCFC03", icon: "/chains/icons/blast.png", blockscoutUrl: null, alchemy: "blast-mainnet" }),
+  zora: c("zora", zora, { name: "Zora", short: "ZORA", color: ZORA_BLUE, icon: "/chains/icons/zora.png", blockscoutUrl: "https://explorer.zora.energy", alchemy: "zora-mainnet", explorerUrl: "https://explorer.zora.energy" }),
+  gnosis: c("gnosis", gnosis, { name: "Gnosis", short: "GNO", color: "#3E6957", icon: "/chains/icons/gnosis.png", blockscoutUrl: "https://gnosis.blockscout.com", alchemy: "gnosis-mainnet", native: { symbol: "XDAI", name: "xDAI", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11062/small/Identity-Primary-DarkBG.png" } }),
+  mantle: c("mantle", mantle, { name: "Mantle", short: "MNT", color: "#65B3AE", icon: "/chains/icons/mantle.png", blockscoutUrl: "https://explorer.mantle.xyz", alchemy: "mantle-mainnet", native: { symbol: "MNT", name: "Mantle", decimals: 18, logo: "https://assets.coingecko.com/coins/images/30980/small/token-logo.png" } }),
+  celo: c("celo", celo, { name: "Celo", short: "CELO", color: "#FCFF52", icon: "/chains/icons/celo.png", blockscoutUrl: "https://celo.blockscout.com", alchemy: "celo-mainnet", native: { symbol: "CELO", name: "Celo", decimals: 18, logo: "https://assets.coingecko.com/coins/images/11090/small/InjXBNx9_400x400.jpg" } }),
 };
 
 export const ALL_CHAINS = CHAIN_KEYS.map((k) => CHAINS[k]);
