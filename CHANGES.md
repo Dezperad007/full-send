@@ -1,3 +1,23 @@
+# v3.48 — More Earn options: Morpho vaults + Aave v3 USDC
+
+**Asked:** add more yield options like Morpho (and others), without taking the existing Privy Earn vault away.
+
+Earn is now a small picker of curated, verified options on Base. The original Privy Earn vault (Steakhouse Prime USDC) is still first and still pinned server-side. New options:
+
+- **Morpho / Gauntlet USDC Prime** `0xeE8F4eC5672F09119b96Ab6fB59C27E1b7e44b61` — listed Morpho vault, `asset()` = USDC, creation block 15327791 (Morpho API + on-chain name/asset).
+- **Morpho / Steakhouse USDC** `0xbeeF010f9cb27031ad51e3333f9aF9C6B1228183` — listed, USDC, creation block 15183452.
+- **Morpho / Moonwell Flagship USDC** `0xc1256Ae5FF1cf2719D4937adb3bbCCab2E00A2Ca` — listed, USDC, creation block 15620450.
+- **Morpho / Moonwell Flagship ETH** `0xa0E430870c4604CcfC7B38Ca7845B1FF653D0ff1` — listed WETH vault, creation block 15620508. Deposits and withdrawals are WETH, not ETH.
+- **Aave v3 USDC** — Pool `0xA238Dd80C259a72e81d7e4664a9801593F98d1c5`, aToken `0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB` (official aave-address-book + on-chain `UNDERLYING_ASSET_ADDRESS()` / `POOL()` / `getReserveData`). Supply and withdraw go through the Pool; the position is aUSDC, which grows in place, so “Earned” is shown as “In balance” rather than a separate figure.
+
+Live APY and TVL come from Morpho’s public GraphQL API (`blue-api.morpho.org`, fallback `api.morpho.org`) and, for Aave, from the on-chain Protocol Data Provider (`liquidityRate` → compounded APY, `totalAToken` → TVL). The server route `/api/earn/options` caches for two minutes and falls back to a dash when an upstream is down. `/api/earn/history` now accepts an allowlisted `vault` (ERC-4626 only); the default is still the pinned Privy vault.
+
+Deposit and withdraw go through the existing review dialog, then `executeBatches` / `chooseRoute` from v3.47: approve + deposit is one signature when the wallet is a smart account or advertises atomic batching, and the copy says so honestly when it will take two prompts. Nothing is signed or sent automatically. Direct Morpho and Aave deposits have no Full Send performance fee; the Privy Earn fee disclosure stays on that option only. Terms updated to match.
+
+- tests/v348-yield-options.test.ts
+- docs/yield-options-v348.md
+- Rollback target: v3.47 (`dpl_EsquE4smmfsrnKCgK6bpbJu2sJyf`, commit `e849b81`).
+
 # v3.47 — One signature where the wallet can do it, honest copy everywhere
 
 **Reported:** a 3-recipient batch on Base from the Coinbase / Base app wallet asked for 3 signatures while the app and cards said "One review. One signature."

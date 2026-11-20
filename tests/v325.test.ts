@@ -29,8 +29,10 @@ describe("v3.25 security guards", () => {
   });
   it("earn approvals are exact-amount, never unlimited", () => {
     const e = src("src/features/app/components/earn-panel.tsx");
-    expect(e).toMatch(/functionName: "approve", args: \[v\.address, x\]/);
+    const o = src("src/features/app/lib/earn-options.ts");
     expect(e).not.toMatch(/maxUint256/);
+    expect(o).toMatch(/encodeApprove\(spender, s\.amount\)/);
+    expect(o).not.toMatch(/encodeApprove\([^)]*MAX_UINT256/);
   });
   it("logo proxy memo is bounded", () => expect(src("src/app/api/logo/route.ts")).toMatch(/memo\.size > 20_000/));
 });

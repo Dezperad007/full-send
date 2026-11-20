@@ -91,7 +91,7 @@ describe("v3.26 Earn — explorer logs", () => {
     const src = readFileSync("src/app/api/earn/history/route.ts", "utf8");
     expect(src).toMatch(/guard\(req, "earn-history"/);
     expect(src).toMatch(/ADDR\.test\(owner\)/);
-    expect(src).toMatch(/earnLogsUrl\(p\.address/);
+    expect(src).toMatch(/earnLogsUrl\(/);
   });
   it("Earn panel no longer uses the old device-only ledger and shows — when unverifiable", () => {
     const src = readFileSync("src/features/app/components/earn-panel.tsx", "utf8");

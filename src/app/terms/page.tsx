@@ -26,19 +26,19 @@ export default function TermsPage() {
         <ul>
           <li><strong>Buying crypto</strong> (card, Apple Pay or exchange) is handled by MoonPay or Coinbase through Privy. Their terms, identity checks and fees apply.</li>
           <li><strong>Swaps and bridges</strong> are routed by LI.FI (EVM chains) and Jupiter (Solana), using third‑party DEXs and bridges.</li>
-          <li><strong>Earn</strong> deposits go into a third‑party vault (currently a Morpho USDC vault on Base) through Privy Earn.</li>
+          <li><strong>Earn</strong> deposits go into independent third‑party protocols you pick in the app (Morpho vaults and Aave v3 on Base, including a Privy Earn vault). Each has its own terms.</li>
           <li>Prices and token data come from sources such as CoinGecko and DexScreener and may be delayed or wrong.</li>
         </ul>
         <p>We aren’t responsible for these services, their availability, or losses they cause.</p>
       </Section>
       <Section n={5} title="Earn">
-        <p>Earn lets you deposit USDC into an independent, third‑party yield vault. The yield comes from that protocol, not from Full Send or Privy. <strong>Yield is not guaranteed</strong>: rates change, and smart‑contract bugs, protocol failures or low liquidity can delay withdrawals or cause a partial or total loss. Deposits are not bank deposits and are not insured. Full Send receives a <strong>performance fee</strong> of part of the yield the vault earns (shown in the app when available). You can withdraw at any time, subject to the vault’s liquidity.</p>
+        <p>Earn lets you deposit supported assets (such as USDC or WETH) into an independent, third‑party yield protocol you choose, including Morpho vaults and Aave v3 on Base. The yield comes from that protocol, not from Full Send. <strong>Yield is not guaranteed</strong>: rates change, and smart‑contract bugs, protocol failures, curator decisions, liquidations (if you also borrow on Aave from the same wallet) or low liquidity can delay withdrawals or cause a partial or total loss. Deposits are not bank deposits and are not insured. For the Privy Earn option, Full Send may receive a <strong>performance fee</strong> of part of the yield (shown in the app when available). Direct deposits to Morpho or Aave do not include an app performance fee. You can withdraw at any time, subject to that protocol’s liquidity. You review and confirm every deposit or withdrawal in your wallet.</p>
       </Section>
       <Section n={6} title="Fees">
         <ul>
           <li><strong>Network (gas) fees</strong> go to blockchain validators, not to us. Some transactions may be gas‑sponsored.</li>
           <li><strong>Route fees</strong> from DEXs, bridges and aggregators are shown on the review screen before you sign. Full Send may add a small integrator fee to swaps, which is included in the fees shown.</li>
-          <li><strong>Earn performance fee</strong>: a share of the vault’s yield, as described above.</li>
+          <li><strong>Earn performance fee</strong>: a share of the yield on the Privy Earn option only, as described above. Direct Morpho or Aave deposits have no Full Send performance fee.</li>
           <li>On‑ramp providers charge their own fees.</li>
         </ul>
       </Section>

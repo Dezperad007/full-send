@@ -1,13 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAtomValue } from "jotai";
 import { PiggyBank } from "lucide-react";
-import { encodeFunctionData, erc20Abi, erc4626Abi, formatUnits, parseEventLogs, parseUnits, type TransactionReceipt } from "viem";
-import { useAccount, usePublicClient, useReadContracts, useSendTransaction, useSwitchChain } from "wagmi";
+import { erc20Abi, erc4626Abi, formatUnits, parseEventLogs, parseUnits, type TransactionReceipt } from "viem";
+import { useAccount, useConfig, usePublicClient, useReadContracts } from "wagmi";
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Btn, Notice, Panel } from "@/features/app/components/ui";
 import { errMsg } from "@/features/app/lib/format";
-import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, PIN_START_BLOCK, DEFAULT_VAULT_PIN, scanEarnFlows, type Basis, type EarnStatus, type EarnVault, type Flow } from "@/features/app/lib/earn";
+import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, scanEarnFlows, type Basis, type Flow } from "@/features/app/lib/earn";
+import {
+  YIELD_OPTIONS,
+  buildEarnCalls,
+  earnSignatureCopy,
+  fmtTvlUsd,
+  optionByAddress,
+  startBlockFor,
+  type YieldOptionView,
+} from "@/features/app/lib/earn-options";
+import { chooseRoute, executeBatches, getChainCaps } from "@/features/app/lib/executor";
+import type { ChainBatch } from "@/features/app/lib/calls";
+import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
+import { smartWalletAtom } from "@/features/app/state/atoms";
 
 /* v3.26: the old "si-earn:" ledger summed raw deposits/withdrawals per device and is ignored (it caused phantom Earned).
  * Primary source is the onchain Deposit/Withdraw history; this per-device cost-basis ledger (built from each tx receipt's
@@ -19,14 +33,14 @@ const readLedger = (k: string): Basis | null => {
 const writeLedger = (k: string, b: Basis) => { try { localStorage.setItem(k, JSON.stringify({ p: b.principal.toString(), s: b.shares.toString() })); } catch { /* storage full/blocked */ } };
 const toFlows = (rows: Array<Record<string, unknown>>): Flow[] => rows.map((r) => ({ kind: r.kind === "withdraw" ? "withdraw" : "deposit", assets: BigInt(String(r.assets)), shares: BigInt(String(r.shares)), block: Number(r.block), index: Number(r.index) }));
 
-/** Onchain history for this wallet: our API first (public RPC logs), then the same RPC scan straight from the browser. */
+/** Onchain history for this wallet + vault: our API first (public RPC logs), then the same RPC scan straight from the browser. */
 async function loadHistory(vault: string, owner: string): Promise<Basis | null> {
   try {
-    const r = await fetch(`/api/earn/history?address=${owner}`, { cache: "no-store" });
+    const r = await fetch(`/api/earn/history?address=${owner}&vault=${vault}`, { cache: "no-store" });
     if (r.ok) { const j = (await r.json()) as { flows?: Array<Record<string, unknown>> }; if (Array.isArray(j.flows)) return costBasis(toFlows(j.flows)); }
   } catch { /* fall through */ }
   try {
-    const from = vault.toLowerCase() === DEFAULT_VAULT_PIN.address ? PIN_START_BLOCK : 0;
+    const from = startBlockFor(vault);
     const s = await scanEarnFlows({ vault, owner, fromBlock: from, parallel: 4 });
     if (s) return costBasis(s.flows);
     const get = async (kind: Flow["kind"]) => { const r = await fetch(earnLogsUrl(vault, owner, kind, from), { cache: "no-store" }); return r.ok ? parseEarnLogs(await r.json(), kind, owner) : null; };
@@ -35,63 +49,126 @@ async function loadHistory(vault: string, owner: string): Promise<Basis | null> 
   } catch { return null; }
 }
 
-/** Fetches the configured Privy Earn vault; renders nothing when Earn isn't set up. */
-export function EarnPanel() {
-  const [v, setV] = useState<EarnStatus | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/earn/vault").then((r) => (r.ok ? r.json() : null)).then((j: EarnStatus | null) => live && setV(j)).catch(() => live && setV(null));
-    return () => { live = false; };
-  }, []);
-  if (!v || !v.enabled) return null;
-  return <EarnBody v={v} />;
+function fallbackFromVault(j: { enabled?: boolean; name?: string; address?: string; chainId?: number; apyPct?: number | null; tvlUsd?: number | null; asset?: { address?: string; symbol?: string; decimals?: number }; provider?: string }): YieldOptionView[] | null {
+  if (!j?.enabled || !j.address) return null;
+  const def = optionByAddress(j.address) ?? YIELD_OPTIONS[0];
+  if (!def) return null;
+  return [{ ...def, name: j.name || def.name, apyPct: j.apyPct ?? null, tvlUsd: j.tvlUsd ?? null }];
 }
 
-function EarnBody({ v }: { v: EarnVault }) {
-  const { address, chainId } = useAccount();
-  const pc = usePublicClient({ chainId: v.chainId });
-  const { sendTransactionAsync } = useSendTransaction();
-  const { switchChainAsync } = useSwitchChain();
+/** Fetches the curated Earn options; renders nothing when the catalog can't be loaded. */
+export function EarnPanel() {
+  const [opts, setOpts] = useState<YieldOptionView[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/earn/options");
+        if (r.ok) {
+          const j = (await r.json()) as { options?: YieldOptionView[] };
+          if (live && Array.isArray(j.options) && j.options.length) { setOpts(j.options); return; }
+        }
+      } catch { /* fall through to the original single-vault route so Earn stays available */ }
+      try {
+        const r = await fetch("/api/earn/vault");
+        const j = r.ok ? await r.json() : null;
+        if (live) setOpts(fallbackFromVault(j) ?? []);
+      } catch { if (live) setOpts([]); }
+    })();
+    return () => { live = false; };
+  }, []);
+  if (!opts || opts.length === 0) return null;
+  return <EarnBody options={opts} />;
+}
+
+function EarnBody({ options }: { options: YieldOptionView[] }) {
+  const { address } = useAccount();
+  const config = useConfig() as AppWagmiConfig;
+  const smart = useAtomValue(smartWalletAtom);
   const confirm = useConfirm();
+  const [selId, setSelId] = useState(options[0]!.id);
+  const v = options.find((o) => o.id === selId) ?? options[0]!;
+  const pc = usePublicClient({ chainId: v.chainId });
   const [mode, setMode] = useState<"deposit" | "withdraw" | null>(null);
   const [amt, setAmt] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
-  const [ack, setAck] = useState(false);
+  const [ack, setAck] = useState<Record<string, boolean>>({});
   const me = address ?? "0x0000000000000000000000000000000000000000";
-  const reads = useReadContracts({
+  const spender = (v.kind === "aave-v3-supply" ? v.pool : v.address) as `0x${string}`;
+
+  const posReads = useReadContracts({
+    allowFailure: true,
+    query: { enabled: !!address, refetchInterval: 30_000 },
+    contracts: options.map((o) => ({ chainId: o.chainId, address: o.address, abi: erc20Abi, functionName: "balanceOf" as const, args: [me] })),
+  });
+  const sharesById = useMemo(() => {
+    const m: Record<string, bigint> = {};
+    options.forEach((o, i) => { m[o.id] = (posReads.data?.[i]?.result as bigint | undefined) ?? BigInt(0); });
+    return m;
+  }, [options, posReads.data]);
+  const convertContracts = options
+    .map((o, i) => ({ o, shares: (posReads.data?.[i]?.result as bigint | undefined) ?? BigInt(0) }))
+    .filter(({ o, shares }) => o.kind === "erc4626" && shares > BigInt(0))
+    .map(({ o, shares }) => ({ chainId: o.chainId, address: o.address, abi: erc4626Abi, functionName: "convertToAssets" as const, args: [shares] }));
+  const conv = useReadContracts({
+    allowFailure: true,
+    query: { enabled: convertContracts.length > 0 },
+    contracts: convertContracts,
+  });
+  const assetsById = useMemo(() => {
+    const m: Record<string, bigint> = {};
+    let k = 0;
+    options.forEach((o, i) => {
+      const shares = (posReads.data?.[i]?.result as bigint | undefined) ?? BigInt(0);
+      if (o.kind === "aave-v3-supply") m[o.id] = shares;
+      else if (shares > BigInt(0)) m[o.id] = (conv.data?.[k++]?.result as bigint | undefined) ?? BigInt(0);
+      else m[o.id] = BigInt(0);
+    });
+    return m;
+  }, [options, posReads.data, conv.data]);
+
+  const walletReads = useReadContracts({
     allowFailure: true,
     query: { enabled: !!address, refetchInterval: 30_000 },
     contracts: [
-      { chainId: v.chainId, address: v.address, abi: erc4626Abi, functionName: "balanceOf", args: [me] },
       { chainId: v.chainId, address: v.asset.address, abi: erc20Abi, functionName: "balanceOf", args: [me] },
-      { chainId: v.chainId, address: v.asset.address, abi: erc20Abi, functionName: "allowance", args: [me, v.address] },
+      { chainId: v.chainId, address: v.asset.address, abi: erc20Abi, functionName: "allowance", args: [me, spender] },
     ],
   });
-  const shares = (reads.data?.[0]?.result as bigint | undefined) ?? BigInt(0);
-  const wallet = (reads.data?.[1]?.result as bigint | undefined) ?? BigInt(0);
-  const allowance = (reads.data?.[2]?.result as bigint | undefined) ?? BigInt(0);
-  const conv = useReadContracts({ query: { enabled: shares > BigInt(0) }, contracts: [{ chainId: v.chainId, address: v.address, abi: erc4626Abi, functionName: "convertToAssets", args: [shares] }] });
-  const inVault = (conv.data?.[0]?.result as bigint | undefined) ?? BigInt(0);
+  const wallet = (walletReads.data?.[0]?.result as bigint | undefined) ?? BigInt(0);
+  const allowance = (walletReads.data?.[1]?.result as bigint | undefined) ?? BigInt(0);
+  const shares = sharesById[v.id] ?? BigInt(0);
+  const inVault = assetsById[v.id] ?? BigInt(0);
+
   const key = ledgerKey(me, v.address);
   const [local, setLocal] = useState<Basis | null>(null);
   const [chain, setChain] = useState<Basis | null>(null);
   useEffect(() => { if (address) setLocal(readLedger(key)); }, [address, key]);
-  const refreshHistory = useCallback(async () => { if (address) setChain(await loadHistory(v.address, address)); }, [address, v.address]);
+  const refreshHistory = useCallback(async () => {
+    if (address && v.kind === "erc4626") setChain(await loadHistory(v.address, address));
+    else setChain(null);
+  }, [address, v.address, v.kind]);
   useEffect(() => {
     setChain(null);
     void refreshHistory();
     const id = setInterval(() => { if (document.visibilityState === "visible") void refreshHistory(); }, 90_000);
     return () => clearInterval(id);
   }, [refreshHistory]);
-  const fmt = (x: bigint) => Number(formatUnits(x, v.asset.decimals)).toLocaleString(undefined, { maximumFractionDigits: 4 });
-  // prefer the onchain basis; use this device's receipt ledger only when it explains the current shares and the chain one doesn't (indexer lag)
+  const fmt = (x: bigint, decimals = v.asset.decimals) => Number(formatUnits(x, decimals)).toLocaleString(undefined, { maximumFractionDigits: 4 });
   const basis = chain && chain.shares === shares ? chain : local && local.shares === shares ? local : chain;
-  const sharesKnown = reads.data?.[0]?.status === "success";
-  const view = !sharesKnown ? { kind: "unknown" as const } : shares > BigInt(0) && conv.data?.[0]?.status !== "success" ? { kind: "unknown" as const } : earnedView(shares, inVault, basis);
+  const selIdx = options.findIndex((o) => o.id === v.id);
+  const sharesKnown = posReads.data?.[selIdx]?.status === "success";
+  const convIdx = options.slice(0, Math.max(selIdx, 0)).filter((o, i) => o.kind === "erc4626" && ((posReads.data?.[i]?.result as bigint | undefined) ?? BigInt(0)) > BigInt(0)).length;
+  const convStatus = v.kind === "erc4626" && shares > BigInt(0) ? conv.data?.[convIdx]?.status : "success";
+  const view = v.kind !== "erc4626"
+    ? { kind: "in-balance" as const }
+    : !sharesKnown || (shares > BigInt(0) && convStatus !== "success")
+      ? { kind: "unknown" as const }
+      : earnedView(shares, inVault, basis);
 
-  /** Records this tx's own Deposit/Withdraw event for this wallet into the local ledger. */
   function record(rc: TransactionReceipt) {
+    if (v.kind !== "erc4626") return;
     const evs = parseEventLogs({ abi: erc4626Abi, logs: rc.logs.filter((l) => l.address.toLowerCase() === v.address.toLowerCase()) });
     let b = readLedger(key) ?? { principal: BigInt(0), shares: BigInt(0) };
     for (const e of evs) {
@@ -101,77 +178,117 @@ function EarnBody({ v }: { v: EarnVault }) {
     writeLedger(key, b); setLocal(b);
   }
 
-  async function send(to: `0x${string}`, data: `0x${string}`) {
-    const hash = await sendTransactionAsync({ to, data, chainId: v.chainId });
-    if (!pc) return null;
-    try { return await pc.waitForTransactionReceipt({ hash, timeout: 90_000 }); }
-    catch { throw Object.assign(new Error("sent"), { sentHash: hash }); } // tx was broadcast: never claim "nothing was moved"
-  }
-
   async function go() {
     if (!address || !mode) return;
     setMsg(null);
     let x: bigint;
     try { x = parseUnits(amt || "0", v.asset.decimals); } catch { return setMsg({ tone: "error", text: "Enter a valid amount." }); }
-    if (x <= BigInt(0)) return setMsg({ tone: "error", text: "Enter an amount above 0." });
-    const max = mode === "deposit" ? wallet : inVault;
-    if (x > max) return setMsg({ tone: "error", text: `You only have ${fmt(max)} ${v.asset.symbol} ${mode === "deposit" ? "in your wallet" : "in the vault"}.` });
-    const steps = mode === "deposit" ? (allowance < x ? 2 : 1) : 1;
+    const built = buildEarnCalls({ option: v, mode, amount: x, owner: address, allowance, shares, inVault });
+    if (!built.ok) return setMsg({ tone: "error", text: built.error });
+    const batch: ChainBatch = { chain: "base", chainId: v.chainId, calls: built.calls };
+    const caps = await getChainCaps(config, v.chainId);
+    const route = chooseRoute({ smart: !!smart, caps, calls: built.calls, multicall: false });
+    const needsApprove = built.calls.some((c) => c.kind === "approve");
     const ok = await confirm({
       title: mode === "deposit" ? `Deposit ${amt} ${v.asset.symbol}?` : `Withdraw ${amt} ${v.asset.symbol}?`,
-      body: `${v.name}. Your wallet will ask you to sign ${steps} transaction${steps > 1 ? "s" : ""}${steps > 1 ? " (allow, then deposit)" : ""}. Network fees may apply. Yield is not guaranteed and you could lose funds.`,
+      body: `${v.protocol} · ${v.name}. ${earnSignatureCopy(route.signatures, mode, needsApprove)} Network fees may apply. Yield is not guaranteed and you could lose funds.`,
       confirm: "Review in wallet",
     });
     if (!ok) return;
     setBusy(true);
+    const hashes: `0x${string}`[] = [];
+    let lastErr = "";
     try {
-      if (chainId !== v.chainId) await switchChainAsync({ chainId: v.chainId });
-      if (mode === "deposit") {
-        if (allowance < x) {
-          setMsg({ tone: "info", text: "Step 1 of 2: allow the vault to use your " + v.asset.symbol + "." });
-          await send(v.asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [v.address, x] }));
-          setMsg({ tone: "info", text: "Step 2 of 2: deposit." });
+      const result = await executeBatches(config, [batch], {
+        haltOnError: true,
+        onUpdate: (u) => {
+          if (u.hash) hashes.push(u.hash);
+          if (u.status === "error" && u.error) lastErr = u.error;
+        },
+      }, smart);
+      if (result.ok) {
+        if (pc && hashes.length && v.kind === "erc4626") {
+          try {
+            const rc = await pc.waitForTransactionReceipt({ hash: hashes[hashes.length - 1]!, timeout: 30_000 });
+            record(rc);
+          } catch { /* history will catch up */ }
         }
-        const rc = await send(v.address, encodeFunctionData({ abi: erc4626Abi, functionName: "deposit", args: [x, address] }));
-        if (rc) record(rc);
-      } else {
-        const all = x === inVault;
-        const rc = await send(v.address, all
-          ? encodeFunctionData({ abi: erc4626Abi, functionName: "redeem", args: [shares, address, address] })
-          : encodeFunctionData({ abi: erc4626Abi, functionName: "withdraw", args: [x, address, address] }));
-        if (rc) record(rc);
-      }
-      setMsg({ tone: "ok", text: mode === "deposit" ? "Deposited. It starts earning right away." : "Withdrawn to your wallet." });
-      setAmt(""); setMode(null);
-      void reads.refetch(); void conv.refetch(); setTimeout(() => void refreshHistory(), 8_000);
-    } catch (e) {
-      if ((e as { sentHash?: string }).sentHash) {
+        setMsg({ tone: "ok", text: mode === "deposit" ? "Deposited. It starts earning right away." : "Withdrawn to your wallet." });
+        setAmt(""); setMode(null);
+        void posReads.refetch(); void conv.refetch(); void walletReads.refetch(); setTimeout(() => void refreshHistory(), 8_000);
+      } else if (hashes.length) {
         setMsg({ tone: "info", text: "Sent. Still waiting for the network to confirm, so balances may take a minute to update." });
-        void reads.refetch(); setTimeout(() => void refreshHistory(), 15_000);
-      } else setMsg({ tone: "error", text: errMsg(e, "Cancelled — nothing was moved.") });
+        void posReads.refetch(); void walletReads.refetch(); setTimeout(() => void refreshHistory(), 15_000);
+      } else setMsg({ tone: "error", text: errMsg(Object.assign(new Error(lastErr || "Cancelled"), { shortMessage: lastErr }), "Cancelled — nothing was moved.") });
+    } catch (e) {
+      setMsg({ tone: "error", text: errMsg(e, "Cancelled — nothing was moved.") });
     } finally { setBusy(false); }
   }
 
+  const understood = !!ack[v.id];
+  function select(id: string) {
+    if (id === selId) return;
+    setSelId(id);
+    setMode(null);
+    setAmt("");
+    setMsg(null);
+  }
+
+  const bestApy = options.reduce((m, o) => (o.apyPct !== null && (m === null || o.apyPct > m) ? o.apyPct : m), null as number | null);
+
   return (
-    <Panel title={<span className="flex items-center gap-2"><PiggyBank className="size-4" aria-hidden /> Earn</span>} action={<span className="si-tele">{v.apyPct === null ? "APY —" : `${v.apyPct.toFixed(2)}% APY`}</span>}>
+    <Panel title={<span className="flex items-center gap-2"><PiggyBank className="size-4" aria-hidden /> Earn</span>} action={<span className="si-tele">{bestApy === null ? "APY —" : `UP TO ${bestApy.toFixed(2)}% APY`}</span>}>
       <div className="space-y-3" data-testid="earn-panel">
-        <p className="text-sm">{v.name} · {v.asset.symbol}{v.tvlUsd !== null && <span className="text-[var(--si-muted)]"> · TVL ${Math.round(v.tvlUsd).toLocaleString()}</span>}</p>
+        <p className="text-xs text-[var(--si-muted)]">Pick a yield source on Base. You review and confirm every deposit or withdrawal in your wallet — nothing is sent automatically.</p>
+        <div className="space-y-2" role="listbox" aria-label="Yield options">
+          {options.map((o) => {
+            const selected = o.id === v.id;
+            const pos = assetsById[o.id] ?? BigInt(0);
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => select(o.id)}
+                className={`si-input w-full p-2.5 text-left transition ${selected ? "si-glow-box border-[var(--si-line-strong)]" : ""}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium truncate">{o.name}</div>
+                    <div className="si-tele mt-0.5">{o.protocol} · {o.asset.symbol} · TVL {fmtTvlUsd(o.tvlUsd)}</div>
+                  </div>
+                  <div className="si-num text-sm text-[var(--si-accent)] whitespace-nowrap">{o.apyPct === null ? "APY —" : `${o.apyPct.toFixed(2)}%`}</div>
+                </div>
+                {address && pos > BigInt(0) && (
+                  <div className="mt-1 text-xs text-[var(--si-ok)]">Your position {fmt(pos, o.asset.decimals)} {o.asset.symbol}</div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {address ? (
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div className="si-input p-2"><div className="si-tele">IN VAULT</div><div className="si-num">{fmt(inVault)} {v.asset.symbol}</div></div>
-            <div className="si-input p-2" data-testid="earn-earned"><div className="si-tele">EARNED</div>{view.kind === "ok"
-              ? <div className="si-num text-[var(--si-ok)]">+{fmt(view.earned)} {v.asset.symbol}</div>
-              : view.kind === "zero"
-                ? <div className="si-num text-[var(--si-muted)]">0 {v.asset.symbol}</div>
-                : <div className="si-num text-[var(--si-muted)]" title="Can't verify this position's deposit history yet">—</div>}</div>
+            <div className="si-input p-2" data-testid="earn-earned"><div className="si-tele">EARNED</div>
+              {view.kind === "ok"
+                ? <div className="si-num text-[var(--si-ok)]">+{fmt(view.earned)} {v.asset.symbol}</div>
+                : view.kind === "zero"
+                  ? <div className="si-num text-[var(--si-muted)]">0 {v.asset.symbol}</div>
+                  : view.kind === "in-balance"
+                    ? <div className="si-num text-[var(--si-muted)]" title="Aave aTokens grow in place, so yield is already in your balance">In balance</div>
+                    : <div className="si-num text-[var(--si-muted)]" title="Can't verify this position's deposit history yet">—</div>}
+            </div>
           </div>
         ) : <p className="text-sm text-[var(--si-muted)]">Connect a wallet to deposit.</p>}
-        <details className="text-xs text-[var(--si-muted)]" open={!ack}>
+
+        <details className="text-xs text-[var(--si-muted)]" open={!understood}>
           <summary className="cursor-pointer">Risks — please read</summary>
-          <p className="mt-1">Yield comes from an independent third‑party protocol ({v.provider || "DeFi vault"}), not from Full Send or Privy. Rates change and are not guaranteed. Smart‑contract bugs, protocol failures or low liquidity can delay withdrawals or lose some or all of your deposit. This isn’t a bank account and isn’t insured. A share of the yield may go to the app as a fee. Not financial advice.</p>
-          {!ack && <Btn size="sm" variant="outline" className="mt-2" onClick={() => setAck(true)}>I understand</Btn>}
+          <p className="mt-1">{v.risk} This isn’t financial advice.</p>
+          {!understood && <Btn size="sm" variant="outline" className="mt-2" onClick={() => setAck((a) => ({ ...a, [v.id]: true }))}>I understand</Btn>}
         </details>
-        {address && ack && (
+        {address && understood && (
           mode ? (
             <div className="space-y-2">
               <div className="flex gap-2">
@@ -192,7 +309,9 @@ function EarnBody({ v }: { v: EarnVault }) {
           )
         )}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-        <p className="text-[10px] text-[var(--si-muted)]">“Earned” is the vault value minus what you put in, from this wallet’s onchain deposits and withdrawals. Shows “—” when that history can’t be verified.</p>
+        <p className="text-[10px] text-[var(--si-muted)]">{v.kind === "aave-v3-supply"
+          ? "Aave balances grow in place, so interest is already included in “In vault.”"
+          : "“Earned” is the vault value minus what you put in, from this wallet’s onchain deposits and withdrawals. Shows “—” when that history can’t be verified."}</p>
       </div>
     </Panel>
   );

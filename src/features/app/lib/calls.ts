@@ -10,7 +10,7 @@ export type PreparedCall = {
   value?: bigint;
   label: string;
   valueUsd: number;
-  kind: "transfer" | "approve" | "swap" | "bridge" | "fee";
+  kind: "transfer" | "approve" | "swap" | "bridge" | "fee" | "deposit" | "withdraw";
   /** Who ultimately receives value (transfers / cross-chain sends). */
   recipient?: Address;
   /** Extra native value beyond the input (bridge messaging fee), base units. */
