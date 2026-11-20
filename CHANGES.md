@@ -1,3 +1,12 @@
+# v3.52 — Accurate chain badges on share cards
+
+**Asked:** the share card only showed Base, ETH, and Arbitrum at the bottom right, while the CHAINS readout said 16.
+
+Catalog cards (home OG, invite / pitch, the static hero and Farcaster embed art) now take their badge list from `CHAIN_KEYS` — the same registry the app uses — so the badges and the CHAINS number always agree. Up to five chains stay as labeled chips; the full set is a compact row of logos (all 16 fit in the bottom-right, and the bottom-left ~460×120 stays clear for X's label). Send / swap / plan / receipt / Earn cards still show only the chains that share actually used. Art bumped to `app-hero-v5.png` / `app-farcaster-image-v5.png`, and OG / invite image URLs use `?v=352` so X and the CDN pick up the new card. Test share URL: https://full-send.tech/?v=352
+
+- tests/v352-chain-badges.test.ts
+- Rollback target: v3.51 (`dpl_B4uyNW6f49VZVRRMw4L6cWe2RVCP`, commit `0151fe3`).
+
 # v3.51 — Drop "yield isn't guaranteed" from share captions
 
 **Asked:** get rid of all the "yield isn't guaranteed" in parentheses (and the same phrase in other share/post copy).

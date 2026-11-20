@@ -77,16 +77,16 @@ describe("v3.45: referral links use the invite card", async () => {
 
   it("valid ref -> invite OG (1.91:1) + invite Farcaster embed; the code is not in any image URL", async () => {
     const { og, fc } = imgs(await meta({ ref: "aB3dE5gH7j" }));
-    expect(og).toBe("https://full-send.tech/api/share/image/invite?ar=og");
-    expect(fc.imageUrl).toBe("https://full-send.tech/api/share/image/invite");
+    expect(og).toBe("https://full-send.tech/api/share/image/invite?ar=og&v=352");
+    expect(fc.imageUrl).toBe("https://full-send.tech/api/share/image/invite?v=352");
     expect(og + fc.imageUrl).not.toMatch(/aB3dE5gH7j/);
     expect(fc.button.action.url).toBe("https://full-send.tech?ref=aB3dE5gH7j"); // attribution survives the launch
   });
   it("no ref / malformed ref -> the normal brand card, ref never echoed", async () => {
     for (const sp of [{} as Record<string, string>, { ref: "short" }, { ref: "aB3dE5gH7j<script>" }, { ref: "aB3dE5gH7j1" }]) {
       const { og, fc } = imgs(await meta(sp));
-      expect(og).toBe("https://full-send.tech/api/share/image/og");
-      expect(fc.imageUrl).toBe("https://full-send.tech/api/share/image/farcaster");
+      expect(og).toBe("https://full-send.tech/api/share/image/og?v=352");
+      expect(fc.imageUrl).toBe("https://full-send.tech/api/share/image/farcaster?v=352");
       expect(fc.button.action.url).toBe("https://full-send.tech");
     }
   });
@@ -108,8 +108,8 @@ describe("v3.45: static manifest art", async () => {
   const { readFileSync } = await import("node:fs");
   const imgs = (await import("@/settings/app-images.json")).default;
   it("hero 1200x630 and Farcaster image 1200x800, on versioned (cache-busted) names", () => {
-    expect(imgs.heroImageUrl).toMatch(/-v4\.png$/);
-    expect(imgs.imageUrl).toMatch(/-v4\.png$/);
+    expect(imgs.heroImageUrl).toMatch(/-v5\.png$/);
+    expect(imgs.imageUrl).toMatch(/-v5\.png$/);
     for (const [u, h] of [[imgs.heroImageUrl, 630], [imgs.imageUrl, 800]] as const) {
       const b = readFileSync(`public${u}`);
       expect(png(b)).toEqual({ sig: "89504e470d0a1a0a", w: 1200, h });

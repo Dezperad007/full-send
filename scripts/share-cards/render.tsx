@@ -6,9 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { cardFonts, localLogo, ShareCard, type CardData } from "@/lib/server/share-card";
-import type { ChainKey } from "@/features/app/lib/chains";
+import { CHAIN_KEYS, type ChainKey } from "@/features/app/lib/chains";
 
-const out = process.argv[2] ?? "/workspace/share-cards-v345";
+const out = process.argv[2] ?? "/workspace/share-cards-v352";
 fs.mkdirSync(out, { recursive: true });
 const chainLogos = (cs: ChainKey[]) => Object.fromEntries(cs.map((c) => [c, localLogo(`chain-${c}`) ?? undefined])) as CardData["logos"]["chain"];
 const tok = (s: string) => localLogo(`token-${s}`) ?? undefined;
@@ -20,7 +20,7 @@ const mk = (kind: CardData["kind"], o: Partial<CardData>, from: string[] = [], t
 };
 
 export const VARIANTS: { name: string; label: string; d: CardData }[] = [
-  { name: "01-home-default", label: "Home / default OG", d: mk("brand", { chains: ["base", "ethereum", "arbitrum"] }) },
+  { name: "01-home-default", label: "Home / default OG", d: mk("brand", { chains: [...CHAIN_KEYS] }) },
   { name: "02-send-single", label: "Send · 1 recipient", d: mk("send", { count: 1, chains: ["base"] }) },
   { name: "03-send-batch", label: "Batch send · 3 recipients · 2 chains", d: mk("send", { count: 3, chains: ["base", "ethereum"] }) },
   { name: "04-send-batch-amount", label: "Batch send · 12 recipients · amount opt-in", d: mk("send", { count: 12, chains: ["base", "arbitrum", "optimism"], usd: 1240 }) },
@@ -39,7 +39,7 @@ export const VARIANTS: { name: string; label: string; d: CardData }[] = [
   { name: "17-request", label: "Payment request", d: mk("request", { chains: ["base"], amount: "25", sym: "USDC", payee: "0x6593…c700" }, [], "USDC") },
   { name: "18-request-split", label: "Split request · your share 1 of 4", d: mk("request", { chains: ["base"], amount: "12.5", sym: "USDC", payee: "0x3da5…df16", split: 4 }, [], "USDC") },
   { name: "19-milestone", label: "Milestone · 100 sends", d: mk("milestone", { count: 100, chains: ["base", "ethereum", "arbitrum", "optimism"] }) },
-  { name: "20-invite", label: "Invite / referral (proposed)", d: mk("invite", { chains: ["base", "ethereum", "arbitrum"] }) },
+  { name: "20-invite", label: "Invite / referral", d: mk("invite", { chains: [...CHAIN_KEYS] }) },
 ];
 
 async function render(d: CardData, w: number, h: number) {

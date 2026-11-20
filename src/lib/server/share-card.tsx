@@ -7,7 +7,7 @@ import { safeLogo } from "@/lib/server/token-index";
 import fs from "fs";
 import path from "path";
 import type { CSSProperties, ReactElement } from "react";
-import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
+import { CHAINS, CHAIN_KEYS, type ChainKey } from "@/features/app/lib/chains";
 import type { ShareKind } from "@/features/app/lib/share-copy";
 
 export type CardKind = ShareKind | "request" | "brand" | "invite";
@@ -43,7 +43,13 @@ const DIM = "#7B93B6";
 const TXT = "#EAF4FF";
 const CHROME = "linear-gradient(180deg, #FFFFFF 0%, #DCE8F8 38%, #8FA6C6 52%, #E9F2FF 70%, #A9BEDB 100%)";
 const BLUE_METAL = "linear-gradient(135deg, #BFE0FF 0%, #4C8DFF 35%, #1B3F9A 60%, #7FB7FF 100%)";
-const CHAIN_COUNT = Object.keys(CHAINS).length;
+export const CHAIN_COUNT = CHAIN_KEYS.length;
+
+/** Catalog cards (home / invite / brand) show the real registry, not a hardcoded trio. Transaction cards keep the chains they actually used. */
+export function cardChains(d: { kind: CardKind; chains: ChainKey[] }): ChainKey[] {
+  if (d.kind === "brand" || d.kind === "invite") return [...CHAIN_KEYS];
+  return d.chains;
+}
 
 // ─── fonts (static instances, OFL: Orbitron, Inter Tight, JetBrains Mono) ───
 type CardFont = { name: string; data: Buffer; weight: 500 | 700 | 800; style: "normal" };
@@ -103,6 +109,22 @@ function ChainChip({ c, logo }: { c: ChainKey; logo?: string }) {
     <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 14px 6px 6px", borderRadius: 8, backgroundColor: "rgba(6,14,36,0.82)", border: "1.5px solid rgba(150,195,255,0.3)" }}>
       {logo ? <img src={logo} width={28} height={28} alt="" style={{ borderRadius: 28 }} /> : <div style={{ display: "flex", width: 28, height: 28, borderRadius: 28, backgroundColor: CHAINS[c].color }} />}
       <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 17, letterSpacing: 2, color: "#E3EEFF" }}>{CHAINS[c].short.toUpperCase()}</div>
+    </div>
+  );
+}
+
+/** ≤5 chains: labeled chips. More (the full 16-chain catalog): compact logos so the row stays in the bottom-right and the count matches. */
+function ChainRail({ chains, logos }: { chains: ChainKey[]; logos: Partial<Record<ChainKey, string>> }) {
+  const compact = chains.length > 5;
+  return (
+    <div style={{ display: "flex", gap: compact ? 5 : 8, marginBottom: 12, alignItems: "center" }}>
+      {compact
+        ? chains.map((c) => (
+            <div key={c} style={{ display: "flex", width: 26, height: 26, borderRadius: 26, overflow: "hidden", backgroundColor: "rgba(6,14,36,0.82)", border: "1.5px solid rgba(150,195,255,0.35)" }}>
+              {logos[c] ? <img src={logos[c]} width={26} height={26} alt="" /> : <div style={{ display: "flex", width: 26, height: 26, borderRadius: 26, backgroundColor: CHAINS[c].color }} />}
+            </div>
+          ))
+        : chains.map((c) => <ChainChip key={c} c={c} logo={logos[c]} />)}
     </div>
   );
 }
@@ -374,11 +396,8 @@ export function ShareCard({ d, w = 1200, h = 800 }: { d: CardData; w?: number; h
       </div>
       {/* bottom-right: chains + host (bottom-left stays clear for X's own label) */}
       <div style={{ position: "absolute", display: "flex", flexDirection: "column", alignItems: "flex-end", right: padX, bottom: tall ? 58 : 46 }}>
-        {d.chains.length > 0 && d.kind !== "bridge" && (
-          <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
-            {d.chains.slice(0, 4).map((c) => <ChainChip key={c} c={c} logo={d.logos.chain[c]} />)}
-            {d.chains.length > 4 && <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 700, fontSize: 18, color: DIM }}>{`+${d.chains.length - 4}`}</div>}
-          </div>
+        {cardChains(d).length > 0 && d.kind !== "bridge" && (
+          <ChainRail chains={cardChains(d)} logos={d.logos.chain} />
         )}
         <div style={{ display: "flex", fontFamily: "Mono", fontWeight: 500, fontSize: 16, letterSpacing: 4, color: "#B9CCEA", textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}>{d.host.toUpperCase()}</div>
       </div>

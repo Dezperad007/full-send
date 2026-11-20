@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { formatUnits } from "viem";
 import { privateConfig } from "@/config/private-config";
 import { publicConfig } from "@/config/public-config";
-import { chainById, type ChainKey } from "@/features/app/lib/chains";
+import { CHAIN_KEYS, chainById, type ChainKey } from "@/features/app/lib/chains";
 import { parseLaunch } from "@/features/app/lib/launch";
 import { clientIp, rateLimited } from "@/lib/server/guard";
 import { verifyLink } from "@/lib/server/links";
@@ -17,7 +17,7 @@ const receiptRef = (o: string, id: string) => { const h = createHash("sha256").u
 
 // Warm the instance on import: fonts + bundled logos are read once and memoised.
 cardFonts();
-for (const c of ["base", "ethereum", "arbitrum", "optimism", "polygon"]) localLogo(`chain-${c}`);
+for (const c of CHAIN_KEYS) localLogo(`chain-${c}`);
 for (const k of ["send", "swap", "trade", "bridge", "plan", "milestone", "request", "brand"]) localAsset("bg", `bg-${k}-800`, "jpeg");
 localLogo("orb-brand"); localLogo("orb-zora");
 
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const host = new URL(publicConfig.homeUrl).host;
   const origin = publicConfig.homeUrl;
 
-  let base: Omit<CardData, "logos" | "host"> = { kind: "brand", count: 1, chains: ["base", "ethereum", "arbitrum"] as ChainKey[], target: null, from: [], dest: null, cad: null, usd: null, nx: null, ref: null };
+  let base: Omit<CardData, "logos" | "host"> = { kind: "brand", count: 1, chains: [...CHAIN_KEYS], target: null, from: [], dest: null, cad: null, usd: null, nx: null, ref: null };
   let ta: { c: string; a: string } | null = null;
   let cacheable = true;
 
