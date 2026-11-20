@@ -1,3 +1,12 @@
+# v3.54 — Official ETH, Base, and Optimism marks
+
+**Asked:** three badges on the v3.53 card were still wrong or hard to read — the Ethereum diamond was too faint, Base looked like the Coinbase "C", and Optimism was an old red/white mark instead of the official OP token.
+
+Ethereum now uses the official grey-purple diamond from ethereum.org on a lighter chip so the facets stay readable at 32px. Base uses The Square (Base Blue) from the official base.org / base/brand-kit. Optimism uses the official red circle with white "OP" from the Optimism brand kit. The other 13 badges are unchanged. Same official marks are used for in-app `/chains/icons`. Static art bumped to `-v7`; OG / invite URLs use `?v=354`. Test share URL: https://full-send.tech/?v=354
+
+- tests/v354-chain-marks.test.ts
+- Rollback target: v3.53 (`dpl_RSPqsBYVk1WALj5nMu9uh34G569G`, commit `c6079b9`).
+
 # v3.53 — Official, readable chain logos on share cards
 
 **Asked:** the 16 chain logos on the card were tiny and several looked cropped, squashed, or off-brand.

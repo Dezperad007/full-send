@@ -5,10 +5,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC_PICK = {
-    "ethereum": Path("/tmp/chain-logos/orig/chain-ethereum.png"),
-    "base": Path("/tmp/chain-logos/orig/chain-base.png"),
+    "ethereum": Path(__file__).parent / "official-marks/ethereum.png",
+    "base": Path(__file__).parent / "official-marks/base.png",
     "arbitrum": Path("/tmp/chain-logos/fetch/tw-arbitrum.png"),
-    "optimism": Path("/tmp/chain-logos/orig/chain-optimism.png"),
+    "optimism": Path(__file__).parent / "official-marks/optimism.png",
     "polygon": Path("/tmp/chain-logos/fetch/tw-polygon.png"),
     "bsc": Path("/tmp/chain-logos/fetch/tw-bsc.png"),
     "avalanche": Path("/tmp/chain-logos/fetch/tw-avalanche.png"),
@@ -27,6 +27,8 @@ SIZE = 256
 PAD = 30  # ~12% — mark fully visible, still large
 RADIUS = 60
 FILL = (8, 16, 34, 255)
+# Ethereum diamond is official grey-purple facets; a lighter chip keeps them readable at 32px.
+FILL_BY_KEY = {"ethereum": (226, 232, 244, 255)}
 RING = (196, 220, 255, 150)
 RING_W = 6
 INNER = (255, 255, 255, 36)
@@ -62,10 +64,10 @@ def rounded_mask(size: int, radius: int) -> Image.Image:
     ImageDraw.Draw(m).rounded_rectangle((0, 0, size - 1, size - 1), radius=radius, fill=255)
     return m
 
-def badge(mark: Image.Image) -> Image.Image:
+def badge(mark: Image.Image, fill=FILL) -> Image.Image:
     canvas = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle((1, 1, SIZE - 2, SIZE - 2), radius=RADIUS, fill=FILL)
+    d.rounded_rectangle((1, 1, SIZE - 2, SIZE - 2), radius=RADIUS, fill=fill)
     # inner highlight just inside the ring
     d.rounded_rectangle((RING_W + 1, RING_W + 1, SIZE - RING_W - 2, SIZE - RING_W - 2), radius=max(8, RADIUS - RING_W), outline=INNER, width=2)
     d.rounded_rectangle((2, 2, SIZE - 3, SIZE - 3), radius=RADIUS, outline=RING, width=RING_W)
@@ -88,7 +90,7 @@ def main():
     icon_dir.mkdir(parents=True, exist_ok=True)
     for key, src in SRC_PICK.items():
         mark = load(src)
-        b = badge(mark)
+        b = badge(mark, FILL_BY_KEY.get(key, FILL))
         b.save(badge_dir / f"chain-{key}.png", optimize=True)
         ic = icon(mark)
         ic.save(icon_dir / f"{key}.png", optimize=True)

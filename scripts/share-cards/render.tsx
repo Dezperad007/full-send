@@ -8,7 +8,7 @@ import { ImageResponse } from "next/og";
 import { cardFonts, localLogo, ShareCard, type CardData } from "@/lib/server/share-card";
 import { CHAIN_KEYS, type ChainKey } from "@/features/app/lib/chains";
 
-const out = process.argv[2] ?? "/workspace/share-cards-v353";
+const out = process.argv[2] ?? "/workspace/share-cards-v354";
 fs.mkdirSync(out, { recursive: true });
 const chainLogos = (cs: ChainKey[]) => Object.fromEntries(cs.map((c) => [c, localLogo(`chain-${c}`) ?? undefined])) as CardData["logos"]["chain"];
 const tok = (s: string) => localLogo(`token-${s}`) ?? undefined;

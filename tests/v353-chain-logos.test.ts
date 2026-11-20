@@ -18,7 +18,7 @@ describe("v3.53: official, uncropped chain badges", () => {
     }
   });
 
-  it("the catalog rail is two rows of 8 at 32–34px, contain (never cover/crop), and art is v6 / v=353", () => {
+  it("the catalog rail is two rows of 8 at 32–34px, contain (never cover/crop), and art is v6 / v=354", () => {
     const card = src("src/lib/server/share-card.tsx");
     expect(card).toMatch(/const size = tall \? 34 : 32/);
     expect(card).toMatch(/const cols = 8/);
@@ -29,11 +29,11 @@ describe("v3.53: official, uncropped chain badges", () => {
     expect(hud).toMatch(/preserveAspectRatio="xMidYMid meet"/);
     expect(hud).not.toMatch(/xMidYMid slice/);
     const meta = src("src/neynar-farcaster-sdk/src/nextjs/get-farcaster-page-metadata.ts");
-    expect(meta).toMatch(/og\?v=353/);
-    expect(meta).toMatch(/invite\?ar=og&v=353/);
+    expect(meta).toMatch(/og\?v=354/);
+    expect(meta).toMatch(/invite\?ar=og&v=354/);
     const imgs = JSON.parse(src("src/settings/app-images.json")) as { heroImageUrl: string; imageUrl: string };
-    expect(imgs.heroImageUrl).toMatch(/-v6\.png$/);
-    expect(imgs.imageUrl).toMatch(/-v6\.png$/);
+    expect(imgs.heroImageUrl).toMatch(/-v7\.png$/);
+    expect(imgs.imageUrl).toMatch(/-v7\.png$/);
     expect(existsSync("scripts/share-cards/build-chain-badges.py")).toBe(true);
   });
 });
