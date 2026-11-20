@@ -1,3 +1,12 @@
+# v3.51 — Drop "yield isn't guaranteed" from share captions
+
+**Asked:** get rid of all the "yield isn't guaranteed" in parentheses (and the same phrase in other share/post copy).
+
+The three header-pitch captions, the Earn deposit share lines, and the Earn share card no longer mention that yield isn't guaranteed. Sentences are cleaned up so they still read naturally and still fit an X post plus the link. The Earn panel risk notes and the terms page are unchanged.
+
+- tests/v350-pitch-share.test.ts, tests/v349-share-sheet.test.ts
+- Rollback target: v3.50 (`dpl_7apE1VgMTwdJLzaEDntPyzYMwpUX`, commit `4e5cb6e`).
+
 # v3.50 — On-demand share button with a pithy app pitch
 
 **Asked:** a small always-available button for an on-demand X share or copy, with a concise explainer of what Full Send can do attached to the post or copy.

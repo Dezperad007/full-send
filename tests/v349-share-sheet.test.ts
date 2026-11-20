@@ -34,7 +34,7 @@ describe("v3.49: honest invite + earn copy", () => {
     expect(copyCount("earn")).toBeGreaterThanOrEqual(2);
     const line = pickCopy({ k: "earn", count: 1, chains: ["base"], target: "USDC", usd: null }, false, 0);
     expect(line).toMatch(/USDC/);
-    expect(line).toMatch(/yield isn't guaranteed/i);
+    expect(line).not.toMatch(/yield isn.?t guaranteed|yield can change/i);
     const card: LaunchCard = { k: "earn", count: 1, chains: ["base"], target: "USDC", usd: null };
     const q = launchQuery(card, false);
     expect(q).toMatch(/k=earn/);
@@ -42,7 +42,8 @@ describe("v3.49: honest invite + earn copy", () => {
     expect(parseLaunch(new URLSearchParams(q)).k).toBe("earn");
     expect(launchText(card, false)).toMatch(/USDC/);
     const t = JSON.stringify(cardText({ kind: "earn", count: 1, chains: ["base"], target: "USDC", from: [], dest: null, cad: null, usd: null, logos: { chain: {}, from: {} }, host: "full-send.tech" } as never));
-    expect(t).toMatch(/Yield isn't guaranteed/i);
+    expect(t).not.toMatch(/Yield isn.?t guaranteed|yield can change/i);
+    expect(t).toMatch(/I reviewed it first/i);
     expect(t).not.toMatch(/farcaster|solana/i);
   });
 });

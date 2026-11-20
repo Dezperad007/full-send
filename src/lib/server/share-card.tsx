@@ -312,7 +312,7 @@ export function cardText(d: CardData): CardText {
     case "milestone": return { pill: "MILESTONE", eyebrow: "// AND COUNTING", title: `${n} sends`, sub: "Every one reviewed first.", stats: take(["SENDS", pad2(n)], ["CHAINS", chainsV], ["EACH SEND", "REVIEWED"]) };
     case "request": return { pill: d.split ? "SPLIT" : "PAYMENT REQUEST", eyebrow: d.split ? `// YOUR SHARE · 1 OF ${d.split}` : "// REQUESTED", title: `${d.amount ?? ""} ${d.sym ?? ""}`.trim(), sub: "Review before you pay.", stats: take(d.payee && ["PAYEE", d.payee], d.chains[0] && ["CHAIN", CHAINS[d.chains[0]].short.toUpperCase()], d.split && ["SPLIT", `1/${d.split}`]).slice(0, 3) };
     case "invite": return { pill: "INVITE", eyebrow: "// YOU'RE INVITED", title: "Send smarter.", sub: "One tap. Every chain. A friend sent you.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["FEES", "UPFRONT"], ["KEYS", "YOURS"]) };
-    case "earn": return { pill: "EARN", eyebrow: "// YIELD ON BASE", title: d.target ? `${d.target} on Base` : "Earn on Base", sub: "Yield isn't guaranteed. I reviewed it first.", stats: take(d.target && ["ASSET", d.target], ["CHAIN", "BASE"], ["YIELD", "VARIABLE"]) };
+    case "earn": return { pill: "EARN", eyebrow: "// YIELD ON BASE", title: d.target ? `${d.target} on Base` : "Earn on Base", sub: "I reviewed it first.", stats: take(d.target && ["ASSET", d.target], ["CHAIN", "BASE"], ["YIELD", "VARIABLE"]) };
     default: return { pill: "MULTI-CHAIN", eyebrow: "// SEND · SWAP · TRADE", title: "One tap. Every chain.", sub: "Batch sends, sweeps and swaps — one review, as few signatures as your wallet allows.", stats: take(["CHAINS", String(CHAIN_COUNT)], ["REVIEW", "ONCE"], ["SIGNATURES", "FEWEST"]) };
   }
 }

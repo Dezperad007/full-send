@@ -12,7 +12,7 @@ describe("v3.50: on-demand app-pitch share", () => {
     expect(all).not.toMatch(/one signature/i);
     expect(all).not.toMatch(/farcaster|solana/i);
     expect(all).not.toMatch(/points|score/i);
-    expect(all).toMatch(/yield isn't guaranteed/i);
+    expect(all).not.toMatch(/yield isn.?t guaranteed|yield can change/i);
     expect(all).toMatch(/review/i);
     expect(all).toMatch(/batch-pay|many wallets|pay a group|send to many/i);
     expect(all).toMatch(/swap/i);

@@ -55,9 +55,9 @@ export const TEMPLATES: Record<ShareKind, ((f: Frags) => string)[]> = {
     (f) => `Milestone: ${plural(f.n, "transaction")} ${f.where}. Full Send.`,
   ],
   earn: [
-    (f) => `Parked ${f.to} on Base with Full Send Earn. Yield isn't guaranteed — I reviewed it first.`,
-    (f) => `Put ${f.to} to work on Base with Full Send Earn. Yield isn't guaranteed.`,
-    (f) => `Deposited ${f.to} into Earn on Base. I reviewed it; yield can change or go to zero.`,
+    (f) => `Parked ${f.to} on Base with Full Send Earn. I reviewed it first.`,
+    (f) => `Put ${f.to} to work on Base with Full Send Earn.`,
+    (f) => `Deposited ${f.to} into Earn on Base. I reviewed it first.`,
   ],
 };
 
@@ -119,7 +119,7 @@ export function xPostLength(text: string, url?: string | null): number {
  * no promised yield, no Farcaster or Solana. Kept short enough for an X post + link.
  */
 export const PITCH_LINES = [
-  "Full Send: batch-pay many wallets in one review, with as few signatures as yours allows. Swap or bridge, schedule payments, earn on Base (Morpho, Aave — yield isn't guaranteed). Contacts and sleek receipts.",
-  "Pay a group, swap or bridge, schedule sends, earn on Base via Morpho or Aave (yield isn't guaranteed), keep contacts, share a clean receipt. You review first. Full Send.",
-  "One review to send to many wallets, swap, or bridge. Schedule payments, earn on Base — yield isn't guaranteed — and share a receipt. As few signatures as your wallet allows. Full Send.",
+  "Full Send: batch-pay many wallets in one review, with as few signatures as yours allows. Swap or bridge, schedule payments, earn on Base (Morpho, Aave). Contacts and sleek receipts.",
+  "Pay a group, swap or bridge, schedule sends, earn on Base via Morpho or Aave, keep contacts, share a clean receipt. You review first. Full Send.",
+  "One review to send to many wallets, swap, or bridge. Schedule payments, earn on Base, and share a receipt. As few signatures as your wallet allows. Full Send.",
 ];
