@@ -209,14 +209,18 @@ export type EarnSpend = {
   allowance: bigint;
   shares?: bigint;
   inVault: bigint;
+  /** Full exit: ERC-4626 redeem(all shares), Aave Pool.withdraw(type(uint256).max). */
+  all?: boolean;
 };
 
 /** Builds wallet calls for a deposit or withdrawal. The caller must still get a user confirmation before sending. */
 export function buildEarnCalls(s: EarnSpend): { ok: true; calls: PreparedCall[] } | { ok: false; error: string } {
   if (!ADDR.test(s.owner)) return { ok: false, error: "Wallet not connected." };
-  if (s.amount <= 0n) return { ok: false, error: "Enter an amount above 0." };
+  const full = s.mode === "withdraw" && (s.all === true || (s.amount === s.inVault && (s.option.kind === "aave-v3-supply" || (s.shares !== undefined && s.shares > 0n))));
+  if (!full && s.amount <= 0n) return { ok: false, error: "Enter an amount above 0." };
+  if (full && s.inVault <= 0n && !(s.shares !== undefined && s.shares > 0n)) return { ok: false, error: "Nothing to withdraw." };
   const max = s.mode === "deposit" ? null : s.inVault;
-  if (max !== null && s.amount > max) return { ok: false, error: "Amount is more than you have in this position." };
+  if (!full && max !== null && s.amount > max) return { ok: false, error: "Amount is more than you have in this position." };
   const spender: Address = (s.option.kind === "aave-v3-supply" ? s.option.pool : s.option.address) as Address;
   if (!spender || !ADDR.test(spender)) return { ok: false, error: "This option isn't available." };
   const calls: PreparedCall[] = [];
@@ -235,14 +239,13 @@ export function buildEarnCalls(s: EarnSpend): { ok: true; calls: PreparedCall[] 
     if (s.mode === "deposit") {
       data = encodeFunctionData({ abi: AAVE_POOL_ABI, functionName: "supply", args: [s.option.asset.address as Address, s.amount, s.owner, 0] });
     } else {
-      const all = s.amount === s.inVault;
-      data = encodeFunctionData({ abi: AAVE_POOL_ABI, functionName: "withdraw", args: [s.option.asset.address as Address, all ? MAX_UINT256 : s.amount, s.owner] });
+      data = encodeFunctionData({ abi: AAVE_POOL_ABI, functionName: "withdraw", args: [s.option.asset.address as Address, full ? MAX_UINT256 : s.amount, s.owner] });
     }
   } else if (s.mode === "deposit") {
     data = encodeFunctionData({ abi: erc4626Abi, functionName: "deposit", args: [s.amount, s.owner] });
   } else {
-    const all = s.amount === s.inVault && s.shares !== undefined && s.shares > 0n;
-    data = all
+    if (full && !(s.shares !== undefined && s.shares > 0n)) return { ok: false, error: "Can't exit the full position until the share balance is known." };
+    data = full
       ? encodeFunctionData({ abi: erc4626Abi, functionName: "redeem", args: [s.shares!, s.owner, s.owner] })
       : encodeFunctionData({ abi: erc4626Abi, functionName: "withdraw", args: [s.amount, s.owner, s.owner] });
   }
@@ -267,6 +270,24 @@ export function earnSignatureCopy(signatures: number, mode: "deposit" | "withdra
   return mode === "deposit" && needsApprove
     ? `Your wallet will ask you to sign ${signatures} times (allow, then deposit).`
     : `Your wallet will ask you to sign ${signatures} transaction${signatures > 1 ? "s" : ""}.`;
+}
+
+/** Short display for an Earn amount (max 4 fraction digits, no grouping). Exact values stay in bigint state. */
+export function fmtEarnAmount(x: bigint, decimals: number): string {
+  if (decimals < 0 || decimals > 36) return "0";
+  const keep = Math.min(4, decimals);
+  const extra = decimals - keep;
+  let n = x;
+  if (extra > 0) {
+    const div = 10n ** BigInt(extra);
+    n = (x + div / 2n) / div;
+  }
+  const neg = n < 0n;
+  if (neg) n = -n;
+  const s = n.toString().padStart(keep + 1, "0");
+  const i = s.slice(0, s.length - keep) || "0";
+  const f = (keep ? s.slice(s.length - keep) : "").replace(/0+$/, "");
+  return `${neg ? "-" : ""}${i}${f ? `.${f}` : ""}`;
 }
 
 /** Compact TVL for the picker (dash when unknown). */

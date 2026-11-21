@@ -38,9 +38,9 @@ export function Btn({ variant = "primary", size = "md", loading, className, chil
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "si-display si-magnet inline-flex items-center justify-center gap-2 rounded-[var(--si-radius-sm)] font-bold tracking-[0.16em] select-none",
+        "si-display si-magnet inline-flex min-w-0 items-center justify-center gap-2 rounded-[var(--si-radius-sm)] font-bold tracking-[0.1em] select-none",
         "disabled:opacity-40 disabled:cursor-not-allowed data-[blocked]:opacity-50 data-[blocked]:cursor-help active:scale-[0.97] hover:-translate-y-px",
-        size === "sm" && "h-8 px-3 text-[10px]",
+        size === "sm" && "h-8 min-h-8 px-2.5 text-[10px] tracking-[0.06em] leading-tight",
         size === "md" && "h-11 px-4 text-xs",
         size === "lg" && "h-14 px-5 text-sm",
         variant === "primary" && "si-btn-chrome",
@@ -69,10 +69,10 @@ export function Spinner({ className }: { className?: string }) {
 
 export function Panel({ className, children, title, action }: { className?: string; children: ReactNode; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cn("si-panel", className)}>
+    <section className={cn("si-panel min-w-0 max-w-full", className)}>
       {(title || action) && (
-        <header className="flex min-h-11 items-center justify-between gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
-          <h2 className="si-label flex items-center gap-2"><OrbDot />{title}</h2>
+        <header className="flex min-h-11 min-w-0 items-center justify-between gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
+          <h2 className="si-label flex min-w-0 items-center gap-2 truncate"><OrbDot />{title}</h2>
           {action}
         </header>
       )}

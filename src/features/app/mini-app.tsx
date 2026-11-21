@@ -146,7 +146,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
         <div className={cn(wide ? "lg:hidden" : "")}><InsightsCard w={w} /></div>
       </div>
       {wide && (
-        <div className="hidden space-y-3 lg:block">
+        <div className="hidden min-w-0 space-y-3 lg:block">
           <div data-plans-anchor className="scroll-mt-16"><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
           {w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}
           <SolanaPanel />

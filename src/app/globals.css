@@ -83,7 +83,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 
 /* ── HUD glass panels with corner brackets ───────────────────────────── */
 .si-panel {
-  position: relative;
+  position: relative; min-width: 0; max-width: 100%;
   background: linear-gradient(180deg, rgba(18, 34, 66, 0.55), rgba(6, 12, 28, 0.62));
   border: var(--si-hair) solid var(--si-line);
   border-radius: var(--si-radius);

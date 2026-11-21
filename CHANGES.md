@@ -1,3 +1,14 @@
+# v3.56 — Withdraw earned or all, and text that fits
+
+**Asked:** can Earn withdraw just the earned yield, or the whole position? And can we make sure wording/text actually fits (the crew edit panel was clipped)? Then a quick polish pass.
+
+Withdraw now has **Earned** and **All** chips. Earned fills the exact earned amount and is explained (not silently disabled) when yield is unknown, zero, or already in the Aave balance. All exits the full position: ERC-4626 `redeem`s every share, Aave uses `type(uint256).max`, so you don’t leave dust behind even when the display is rounded. The amount field shows a short number (up to 4 decimal places); the exact value is what gets reviewed. The review dialog says whether it’s earned, all, or a typed amount. You still confirm in your wallet — nothing is sent automatically.
+
+The crew edit panel (and the contact add form) now stack and shrink in the narrow desktop column, so “Save changes” and token labels aren’t cut off. Buttons use slightly tighter letter-spacing so uppercase labels fit. A few other tight grids (Solana send rows) wrap on small widths.
+
+- tests/v356-earn-withdraw-fit.test.ts
+- Rollback target: v3.55 (`dpl_8oGCWArG827mGPoXyEW4deUpUKpC`, commit `705c29a`).
+
 # v3.55 — Earn amount field stays typeable after a deposit
 
 **Asked:** after locking up in one of the Earn vaults, the amount field couldn’t be tapped or typed for another deposit.

@@ -63,8 +63,8 @@ export function SolanaPanel() {
       {!review ? (
         <div className="space-y-2">
           {rows.map((r, i) => (
-            <div key={r.id} className="grid grid-cols-[1fr_auto_6rem] gap-2">
-              <input aria-label={`Recipient ${i + 1}`} className="si-input" placeholder="Solana address" value={r.to} onChange={(e) => setRows(rows.map((x) => x.id === r.id ? { ...x, to: e.target.value } : x))} />
+            <div key={r.id} className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_6rem]">
+              <input aria-label={`Recipient ${i + 1}`} className="si-input min-w-0 w-full" placeholder="Solana address" value={r.to} onChange={(e) => setRows(rows.map((x) => x.id === r.id ? { ...x, to: e.target.value } : x))} />
               <select aria-label="Asset" className="si-input" value={r.mint} onChange={(e) => setRows(rows.map((x) => x.id === r.id ? { ...x, mint: e.target.value } : x))}>
                 {(assets ?? []).map((a) => <option key={keyOf(a)} value={keyOf(a)}>{a.symbol}{a.program === "token2022" ? " (2022)" : ""}</option>)}
               </select>

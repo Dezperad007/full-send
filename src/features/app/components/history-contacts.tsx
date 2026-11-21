@@ -245,12 +245,12 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   return (
     <>
       <Panel title={`Contacts · ${book.length}`} action={book.length > 1 ? <Btn size="sm" variant="ghost" onClick={() => setCsel(csel.length === book.length ? [] : book.map((b) => b.id))}>{csel.length === book.length ? "Clear" : "Select all"}</Btn> : null}>
-        <form className="grid grid-cols-[1fr_1.4fr_auto] gap-2 p-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+        <form className="grid min-w-0 grid-cols-1 gap-2 p-3" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <input aria-label="Name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="name" className="h-9 min-w-0 si-input px-2 text-sm" />
-          <input aria-label="Address, ENS, Basename or @fname" value={target} onChange={(e) => { setTarget(e.target.value); setPreview(null); }} onBlur={() => target.trim() && !preview && lookup.mutate()} placeholder="0x / ens / .base / @fname" className="h-9 min-w-0 si-input px-2 font-mono text-sm" />
+          <input aria-label="Address, ENS, Basename or @fname" value={target} onChange={(e) => { setTarget(e.target.value); setPreview(null); }} onBlur={() => target.trim() && !preview && lookup.mutate()} placeholder="0x / ens / @name" className="h-9 min-w-0 si-input px-2 font-mono text-sm" />
           <Btn type="submit" size="sm" className="h-9" loading={add.isPending || lookup.isPending}>{editId ? "Update" : "Save"}</Btn>
         </form>
-        <div className="grid grid-cols-[1.2fr_1fr_.8fr] gap-2 px-3 pb-3" aria-label="Optional contact details">
+        <div className="grid min-w-0 grid-cols-1 gap-2 px-3 pb-3" aria-label="Optional contact details">
           <input aria-label="Tags (comma separated)" value={tagsIn} onChange={(e) => setTagsIn(e.target.value)} placeholder="tags: family, rent" className="h-8 min-w-0 si-input px-2 text-xs" />
           <select aria-label="Default coin" value={defCoin} onChange={(e) => setDefCoin(e.target.value)} className="h-8 min-w-0 si-input px-1 text-xs">
             <option value="">default coin…</option>
@@ -343,26 +343,29 @@ function CrewForm({ initial, assets, onSave, onCancel }: { initial?: Crew; asset
     onSave({ name: name.trim(), ...tok, members, lastRunAt: initial?.lastRunAt });
   };
   return (
-    <div className="space-y-2 p-3 text-xs" role="group" aria-label={initial ? `Edit crew ${initial.name}` : "New crew"}>
-      <div className="grid grid-cols-2 gap-2">
-        <input aria-label="Crew name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="crew name (e.g. rent)" className="h-9 si-input px-2 text-sm" />
-        <select aria-label="Token" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-9 si-input px-2 text-sm">
+    <div className="min-w-0 max-w-full space-y-2 overflow-x-hidden p-3 text-xs" role="group" aria-label={initial ? `Edit crew ${initial.name}` : "New crew"}>
+      <div className="grid min-w-0 grid-cols-1 gap-2">
+        <input aria-label="Crew name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="crew name (e.g. rent)" className="h-9 w-full min-w-0 si-input px-2 text-sm" />
+        <select aria-label="Token" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-9 w-full min-w-0 max-w-full si-input px-2 text-sm">
           {keep && <option value="keep">{initial!.symbol} (not in your wallet now)</option>}
           {held.map((a) => <option key={a.id} value={a.id}>{a.symbol} · {CHAINS[a.chain]?.short}</option>)}
         </select>
       </div>
       <p className="text-[var(--si-dim)]">Type an amount for each person who&apos;s in this crew. Leave it blank (or clear it) to leave them out. <b>{count} in crew</b>.</p>
       {gone > 0 && <Notice tone="warn">{gone} saved member{gone === 1 ? " is" : "s are"} no longer in your contacts and will be dropped when you save.</Notice>}
-      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+      <div className="max-h-72 min-w-0 space-y-1 overflow-y-auto pr-1">
         {book.map((b) => (
-          <label key={b.id} className="flex items-center gap-2">
+          <label key={b.id} className="flex min-w-0 items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{b.label} <span className="font-mono text-[var(--si-dim)]">{shortAddr(b.address)}</span></span>
-            <input aria-label={`Amount for ${b.label}`} inputMode="decimal" value={amounts[b.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [b.id]: e.target.value.replace(/[^0-9.]/g, "") })} placeholder="—" className="si-num h-8 w-24 si-input px-2 text-right" />
+            <input aria-label={`Amount for ${b.label}`} inputMode="decimal" value={amounts[b.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [b.id]: e.target.value.replace(/[^0-9.]/g, "") })} placeholder="—" className="si-num h-8 w-20 shrink-0 si-input px-2 text-right sm:w-24" />
           </label>
         ))}
       </div>
       {err && <Notice tone="error">{err}</Notice>}
-      <div className="flex gap-2"><Btn size="sm" variant="ghost" onClick={onCancel}>Cancel</Btn><Btn size="sm" className="flex-1" onClick={save}>{initial ? "Save changes" : "Save crew"}</Btn></div>
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <Btn size="sm" variant="ghost" className="shrink-0" onClick={onCancel}>Cancel</Btn>
+        <Btn size="sm" className="min-w-0 flex-1 whitespace-normal" onClick={save}>{initial ? "Save changes" : "Save crew"}</Btn>
+      </div>
     </div>
   );
 }
@@ -391,7 +394,7 @@ function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
       ) : (
         <ul className="divide-y divide-[var(--si-line)]">
           {crews.map((c) => (
-            <li key={c.id} className="text-xs">
+            <li key={c.id} className="min-w-0 text-xs">
               {editing === c.id ? (
                 <CrewForm initial={c} assets={assets} onCancel={() => setEditing(null)} onSave={(n) => { setCrews(crews.map((x) => (x.id === c.id ? { ...x, ...n } : x))); setEditing(null); }} />
               ) : (
