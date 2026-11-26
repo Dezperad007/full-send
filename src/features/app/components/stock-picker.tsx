@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChainBadge, Notice } from "@/features/app/components/ui";
 import { fmtUsd } from "@/features/app/lib/format";
-import { geoRestricted, SESSION_LABEL, visibleStocks, STOCK_ISSUERS, type MarketSession, type StockChain, type StockIssuerId, type StockToken } from "@/features/app/lib/stocks";
+import { geoRestricted, isUsViewer, SESSION_LABEL, visibleStocks, STOCK_ISSUERS, COINBASE_STOCKS_URL, type MarketSession, type StockChain, type StockIssuerId, type StockToken } from "@/features/app/lib/stocks";
 
 export type StockPick = { symbol: string; chain: StockChain; issuer: StockIssuerId; address: string };
 export type StocksInfo = { country: string | null; session: MarketSession; prices: Record<string, number>; hidden?: string[] };
@@ -98,6 +98,17 @@ function StockRow({ t, value, onPick, info }: { t: StockToken; value: StockPick 
   );
 }
 
+/** Compact, in-flow link-out for US viewers only. Renders nothing otherwise — never overlapping or floating. */
+export function CoinbaseStocksLink({ country }: { country: string | null | undefined }) {
+  if (!isUsViewer(country)) return null;
+  return (
+    <p className="px-3 py-1 text-[10px] leading-snug text-[var(--si-dim)]">
+      <a href={COINBASE_STOCKS_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--si-accent)] underline underline-offset-2">Trade stocks on Coinbase</a>
+      <span> · Opens an external site. Full Send isn&apos;t affiliated.</span>
+    </p>
+  );
+}
+
 /** Issuer, eligibility (geo warning — detect and warn, never bypass), market hours, liquidity. Returns the blocking reason, if any. */
 export function stockBlockReason(pick: StockPick | null, info: StocksInfo | undefined, attested: boolean): string | null {
   if (!pick) return "Pick a stock token";
@@ -117,7 +128,10 @@ export function StockNotices({ pick, info, attested, onAttest }: { pick: StockPi
         <a className="underline" href={`${pick.chain === "solana" ? "https://solscan.io/token/" : pick.chain === "bsc" ? "https://bscscan.com/token/" : "https://etherscan.io/token/"}${pick.address}`} target="_blank" rel="noreferrer">Check it&apos;s the real token</a>
       </Notice>
       {restricted ? (
-        <Notice tone="error">Your connection appears to be from <b>{info?.country}</b>. {iss.restrictionText} Buying is disabled — we won&apos;t help you get around this.</Notice>
+        <>
+          <Notice tone="error">Your connection appears to be from <b>{info?.country}</b>. {iss.restrictionText} Buying is disabled — we won&apos;t help you get around this.</Notice>
+          <CoinbaseStocksLink country={info?.country} />
+        </>
       ) : (
         <Notice tone="warn">{iss.restrictionText} Using a VPN to get around this breaks the issuer&apos;s terms.</Notice>
       )}

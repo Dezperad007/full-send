@@ -11,7 +11,7 @@ import { allStocksRestricted, visibleStocks, type StockToken } from "@/features/
 import { screenAtom, selectionAtom, type SwapPrefill } from "@/features/app/state/atoms";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
-import { useStocksInfo, type StockPick } from "@/features/app/components/stock-picker";
+import { CoinbaseStocksLink, useStocksInfo, type StockPick } from "@/features/app/components/stock-picker";
 import { Btn, Empty, Notice, Panel, Skeleton, Spinner, TokenLogo } from "@/features/app/components/ui";
 
 type MarketData = { coins: MarketCoin[]; source: "coingecko" | "lifi"; trending: string[] };
@@ -142,7 +142,10 @@ export function TradePage({ w }: { w: WalletAssets }) {
       {cat === "stocks" ? (
         <Panel title={`Tokenized stocks & ETFs (${stocks.length})`}>
           {allStocksRestricted(stocksInfo.data?.country)
-            ? <Notice tone="warn">Stock tokens can&apos;t be bought from your region ({stocksInfo.data?.country}). Both issuers we list (xStocks and Ondo) exclude US and Canadian persons, so buying is turned off. Prices are shown for reference only.</Notice>
+            ? <>
+                <Notice tone="warn">Stock tokens can&apos;t be bought from your region ({stocksInfo.data?.country}). Both issuers we list (xStocks and Ondo) exclude US and Canadian persons, so buying is turned off. Prices are shown for reference only.</Notice>
+                <CoinbaseStocksLink country={stocksInfo.data?.country} />
+              </>
             : <Notice tone="info">Stock tokens track a share price; they aren&apos;t shares. Not available in some countries (including the US) — the swap screen checks before you buy.</Notice>}
           <ul className="divide-y divide-[var(--si-line)]">
             {stocks.map((s) => {

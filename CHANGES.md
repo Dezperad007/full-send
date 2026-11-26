@@ -1,3 +1,11 @@
+# v3.59 — Coinbase stocks link-out for US viewers
+
+**Asked:** add a Coinbase stock-trading link for US users, since they can't buy tokenized stocks on Full Send, and keep it out of the way.
+
+- US viewers (same `x-vercel-ip-country` geo signal that turns buying off) see a compact "Trade stocks on Coinbase" text link under the Stocks-tab unavailable note and under the swap-screen buy-blocked notice. Canada stays restricted with no link — Coinbase's stock desk is US-only.
+- Opens https://www.coinbase.com/stocks in a new tab (`rel="noopener noreferrer"`), with a one-line "Opens an external site. Full Send isn't affiliated." note. In-flow, not floating; no endorsement.
+- **Rollback:** v3.58 — dpl_FtAR3XgDzq9wQgNZajepp3YqevxH / df7203d.
+
 # v3.58 — Activity CSV, plain-English failures, nightly stock route check, Zora creator search
 
 **Asked:** US stocks via Coinbase? Zora coins? Would nightly stock checks cost credits? Add #7 (activity CSV) and #8 (failed-tx explanations).

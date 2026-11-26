@@ -128,6 +128,14 @@ export function allStocksRestricted(country: string | null | undefined): boolean
   return !!country && (Object.keys(STOCK_ISSUERS) as StockIssuerId[]).every((i) => geoRestricted(i, country));
 }
 
+/** Same geo header that disables stock buys; Coinbase's stock desk is US-only, so this is narrower than allStocksRestricted. */
+export function isUsViewer(country: string | null | undefined): boolean {
+  return country?.toUpperCase() === "US";
+}
+
+/** Public Coinbase stock-trading page. Link-out only; we have no trading API and are not affiliated. */
+export const COINBASE_STOCKS_URL = "https://www.coinbase.com/stocks";
+
 /** Is the viewer's country restricted for this issuer? `country` from the edge geo header (may be null). */
 export function geoRestricted(issuer: StockIssuerId, country: string | null | undefined): boolean {
   return !!country && STOCK_ISSUERS[issuer].restricted.includes(country.toUpperCase());
