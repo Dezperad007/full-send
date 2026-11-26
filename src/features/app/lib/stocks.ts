@@ -190,3 +190,24 @@ export function withStocks(base: (chainId: number, symbol: string) => Promise<Ta
   };
 }
 type TargetLike = { address: `0x${string}`; symbol: string; decimals: number; logoURI?: string | null; priceUSD?: number };
+
+/** v3.58 nightly route check: a listing is hidden after this many failed nights in a row, and shown again on the next pass. */
+export const STOCK_HIDE_AFTER = 2;
+/** Minimum share of a $25 quote that must survive fees + price impact. */
+export const STOCK_MIN_RETAINED = 0.9;
+
+export const stockKey = (d: Pick<StockDeployment, "chain" | "address">) => (d.chain === "solana" ? `solana:${d.address}` : `${d.chain}:${d.address.toLowerCase()}`);
+
+/** Next health state after one nightly check. Pure — unit tested. */
+export function nextStockHealth(prev: { fails: number; hidden: boolean } | null, ok: boolean): { fails: number; hidden: boolean } {
+  if (ok) return { fails: 0, hidden: false };
+  const fails = (prev?.fails ?? 0) + 1;
+  return { fails, hidden: fails >= STOCK_HIDE_AFTER };
+}
+
+/** Registry minus deployments the nightly check has hidden; tokens with no visible deployment drop out. */
+export function visibleStocks(hidden: readonly string[] | undefined): StockToken[] {
+  if (!hidden?.length) return STOCKS;
+  const h = new Set(hidden);
+  return STOCKS.map((s) => ({ ...s, deployments: s.deployments.filter((d) => !h.has(stockKey(d))) })).filter((s) => s.deployments.length > 0);
+}

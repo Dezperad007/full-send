@@ -12,7 +12,7 @@ import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { useMutation } from "@tanstack/react-query";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { canSwapFrom } from "@/features/app/lib/chain-caps";
-import { fmtAmount, fmtUsd, shortAddr, toBaseUnits } from "@/features/app/lib/format";
+import { fmtAmount, fmtUsd, shortAddr, toBaseUnits, errFix } from "@/features/app/lib/format";
 import { createTargetResolver, planSwap, SWAP_FEE_BPS, type AllowanceReader, type Plan } from "@/features/app/lib/plan";
 import { permit2ModeAtom, screenAtom, selectionAtom, smartWalletAtom, type SwapPrefill } from "@/features/app/state/atoms";
 import { useRunBatch, useSignaturePlan } from "@/features/app/hooks/use-run-batch";
@@ -227,7 +227,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
         : prefill?.toMint
           ? <SolanaSwapCard evmAccount={w.account} dest={listChain} toSymbol={prefill.toMint.symbol} toMint={prefill.toMint} />
           : <SolanaSwapCard evmAccount={w.account} dest={dest === "same" ? listChain : dest} toSymbol={toSymbol} />)}
-      {build.error && <Notice tone="error">Couldn&apos;t find a price: {build.error.message}. Try a smaller amount, a different coin, or the same network.</Notice>}
+      {build.error && <Notice tone="error">Couldn&apos;t find a price: {build.error.message}. {errFix(build.error) ?? "Try a smaller amount, a different coin, or the same network."}</Notice>}
       {skipped.length > 0 && active.length > 0 && (
         <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[var(--si-dim)]">
           <span>{skipped.map((i) => i.asset.symbol).join(", ")} {skipped.length === 1 ? "has" : "have"} no amount and will be skipped.</span>

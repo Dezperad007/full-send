@@ -1,3 +1,13 @@
+# v3.58 — Activity CSV, plain-English failures, nightly stock route check, Zora creator search
+
+**Asked:** US stocks via Coinbase? Zora coins? Would nightly stock checks cost credits? Add #7 (activity CSV) and #8 (failed-tx explanations).
+
+- **Activity CSV (#7):** History → CSV (`full-send-activity-YYYY-MM-DD.csv`) now covers sends, swaps, bridges and Earn deposits/withdrawals with date (UTC), chain, tx hash, token in/out, amounts, USD value, fee USD and a simple cost basis (value + fee), plus the error and suggested fix. Ends with a "Not tax advice" note row. Earn actions are now recorded in History.
+- **Failed transactions (#8):** `tx-errors.ts` turns wallet/RPC errors (rejected, gas, slippage, allowance, balance, expired quote, nonce, wrong network, unsupported, no route, pending, network, reverted) into a plain message + "What to do" fix, shown in send/swap/bridge/Earn flows, Solana swaps, and on shared receipts. Executor now detects rejection by kind, not string.
+- **Nightly stock route check:** `/api/cron/stocks`, called daily at 09:45 UTC by Supabase pg_cron (job `fullsend-stocks`, secret from Vault; vercel.json entry kept too), CRON_SECRET-protected, quotes $25 USDC → each listing via LI.FI; under 90% retained counts as a fail. Two failed nights in a row hide the listing; one pass unhides it. Results in Supabase `si_stock_health` (RLS forced, app role only). Network errors are skipped, not counted. Runs on Supabase + Vercel free tiers, uses no Grok credits.
+- **Zora:** Base Zora coins already route (LI.FI → Kyberswap/OKX). Token search now also resolves Zora handles (e.g. `bushid0toadz7`) to their Base creator coin via Zora's public profile API. The Zora chain itself (7777777) stays send-only — no keyless aggregator supports it.
+- **Rollback:** v3.57 — dpl_D2fNXA6oUxdtj5vMqhjW2nKBGwHv / a7f6d88.
+
 # v3.57 — Stock tokens: working routes, clear US note, market holidays
 
 **Asked:** a full check of trading, routes, stocks and coins — couldn't trade stocks; are stock buys unavailable in the US?

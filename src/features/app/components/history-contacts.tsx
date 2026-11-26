@@ -83,7 +83,8 @@ export function HistoryPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   return (
     <div className="space-y-4">
     <SyncHint />
-    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" onClick={() => downloadCsv(named)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year)}>{year}</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year - 1)}>{year - 1}</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
+    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" title="Activity export: sends, swaps, bridges and Earn, with fees and a simple cost basis. Not tax advice." onClick={() => downloadCsv(named)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year)}>{year}</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year - 1)}>{year - 1}</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
+      {history.length > 0 && <p className="px-4 pt-2 text-[10px] leading-snug text-[var(--si-dim)]">CSV export includes sends, swaps, bridges and Earn with fees and a simple cost basis — estimates only, not tax advice.</p>}
       {history.length === 0 ? (
         <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
@@ -99,7 +100,7 @@ function downloadCsv(history: HistoryEntry[]) {
   const url = URL.createObjectURL(new Blob([historyToCsv(history)], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `full-send-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `full-send-activity-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

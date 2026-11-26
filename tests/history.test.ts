@@ -12,7 +12,7 @@ describe("history timeline + CSV", () => {
     expect(csvCell("=1+1")).toBe("'=1+1");
     expect(csvCell('a,"b"')).toBe('"a,""b"""');
     const csv = historyToCsv([h]).trim().split("\r\n");
-    expect(csv).toHaveLength(4);
+    expect(csv).toHaveLength(5);
     expect(csv[0]).toMatch(/^timestamp_utc,batch_id/);
     expect(csv[2]).toContain(`"'=HYPERLINK(""evil"")"`);
     expect(csv[2]).toContain('"reverted, out of gas"');

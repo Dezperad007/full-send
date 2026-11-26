@@ -75,6 +75,9 @@ export type BridgeTrack = {
 
 export type LineStatus = "queued" | "signing" | "pending" | "success" | "error";
 
+/** v3.58: tokens/amounts behind a line, for the activity CSV. Amounts are human-readable decimal strings. */
+export type TradeInfo = { inSymbol: string; inAmount: string; outSymbol?: string; outAmount?: string; feeUsd?: number };
+
 export type ExecLine = {
   id: string;
   label: string;
@@ -88,12 +91,17 @@ export type ExecLine = {
   bridge?: BridgeTrack;
   bridgeStatus?: import("@/features/app/lib/bridge-status").BridgeStatus;
   receivingTx?: string;
+  /** v3.58 */
+  kind?: import("@/features/app/lib/calls").PreparedCall["kind"];
+  trade?: TradeInfo;
+  /** Plain-English explanation of `error` (v3.58). */
+  errorHint?: string;
 };
 
 export type HistoryEntry = {
   id: string;
   timestamp: number;
-  mode: "send" | "swap";
+  mode: "send" | "swap" | "earn";
   account: Address;
   lines: ExecLine[];
   totalUsd: number;

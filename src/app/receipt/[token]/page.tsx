@@ -58,6 +58,7 @@ export default async function ReceiptPage({ params }: Props) {
           <li key={i} className="rounded-lg border border-[var(--si-line)] bg-[rgba(4,10,24,.35)] p-3 text-sm">
             <p className="font-semibold text-white">{l.label}</p>
             <p className="mt-1 text-[11px] text-[var(--si-dim)]">{CHAINS[l.chain as keyof typeof CHAINS]?.name ?? l.chain} · {l.status}{l.hash ? <> · <a className="text-[var(--si-cyan)] underline" href={txUrl(l.chain as never, l.hash)} target="_blank" rel="noreferrer">tx</a></> : null}</p>
+            {l.status === "error" && (l as { error?: string }).error && <p className="mt-1 text-[11px] text-[var(--si-red)]">{(l as { error?: string }).error} {(l as { errorHint?: string }).errorHint ?? ""}</p>}
           </li>
         ))}
       </ul>

@@ -18,6 +18,8 @@ export type PreparedCall = {
   bridge?: import("@/features/app/lib/types").BridgeTrack;
   /** EOA Permit2 route: `to` is the LI.FI Permit2Proxy and `data` is built after the user signs the exact-amount permit. */
   permit2?: import("@/features/app/lib/permit2").Permit2Leg;
+  /** v3.58: what moved, for the activity CSV (display/export only — never used to build calldata). */
+  trade?: import("@/features/app/lib/types").TradeInfo;
 };
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -60,8 +62,9 @@ export function buildTransferBatches(lines: TransferLine[]): BuildResult {
     totals.set(l.asset.id, used);
     const valueUsd = Number(l.amount) * l.asset.priceUsd;
     const label = `${l.amount} ${l.asset.symbol} → ${l.recipient.label}`;
+    const trade = { inSymbol: l.asset.symbol, inAmount: String(l.amount) };
     const call: PreparedCall = l.asset.isNative
-      ? { id: l.id, to: l.recipient.address, value: amt, label, valueUsd, kind: "transfer", recipient: l.recipient.address }
+      ? { id: l.id, to: l.recipient.address, value: amt, label, valueUsd, kind: "transfer", recipient: l.recipient.address, trade }
       : {
           id: l.id,
           to: l.asset.contractAddress as Address,
@@ -74,6 +77,7 @@ export function buildTransferBatches(lines: TransferLine[]): BuildResult {
           valueUsd,
           kind: "transfer",
           recipient: l.recipient.address,
+          trade,
         };
     const arr = grouped.get(l.asset.chain) ?? [];
     arr.push(call);

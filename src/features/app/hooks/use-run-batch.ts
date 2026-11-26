@@ -1,5 +1,6 @@
 "use client";
 
+import { explainTxError } from "@/features/app/lib/tx-errors";
 import { interpretBridgeStatus, type StatusReply } from "@/features/app/lib/bridge-status";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfig } from "wagmi";
@@ -67,6 +68,8 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
           to: c.recipient,
           valueUsd: c.valueUsd,
           bridge: c.bridge,
+          kind: c.kind,
+          trade: c.trade,
         })),
       );
       linesRef.current = initial;
@@ -93,7 +96,7 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
         result = await executeBatches(config, batches, {
           haltOnError: opts.mode === "swap",
           onMode: (chainId, mode) => setModes((m) => ({ ...m, [chainId]: mode })),
-          onUpdate: (u) => update(u.callId, { status: u.status, hash: u.hash, error: u.error }),
+          onUpdate: (u) => update(u.callId, { status: u.status, hash: u.hash, error: u.error, errorHint: u.error ? explainTxError(u.error).fix : undefined }),
         }, smart);
       }
 

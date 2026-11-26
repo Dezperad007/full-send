@@ -36,8 +36,8 @@ describe("amount parsing", () => {
     expect(fromBaseUnits(1n, 18)).toBe("0.000000000000000001");
   });
   it("maps wallet errors", () => {
-    expect(errMsg({ shortMessage: "User rejected the request." })).toBe("Rejected in wallet");
-    expect(errMsg(new Error("insufficient funds for gas * price + value"))).toBe("Not enough native token for gas");
+    expect(errMsg({ shortMessage: "User rejected the request." })).toMatch(/Cancelled in your wallet/);
+    expect(errMsg(new Error("insufficient funds for gas * price + value"))).toMatch(/gas coin/);
   });
 });
 

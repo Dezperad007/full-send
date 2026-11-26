@@ -186,3 +186,14 @@ export const autopayRuns = pgTable("si_autopay_runs", {
   error: text("error"),
   at: bigint("at", { mode: "number" }).notNull(),
 });
+
+/** v3.58: nightly stock-route health (one row per stock deployment, key = "chain:address"). Server-only. */
+export const stockHealth = pgTable("si_stock_health", {
+  key: text("key").primaryKey(),
+  symbol: text("symbol").notNull(),
+  fails: integer("fails").notNull().default(0),
+  hidden: boolean("hidden").notNull().default(false),
+  retained: numeric("retained"),
+  lastOkAt: bigint("last_ok_at", { mode: "number" }),
+  checkedAt: bigint("checked_at", { mode: "number" }).notNull(),
+});

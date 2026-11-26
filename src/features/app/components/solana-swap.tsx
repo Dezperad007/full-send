@@ -1,5 +1,7 @@
 "use client";
 
+import { explainLine } from "@/features/app/lib/tx-errors";
+
 import { useEffect, useState } from "react";
 import { useAtomValue } from "jotai";
 import { solanaSignerAtom } from "@/features/app/state/atoms";
@@ -57,14 +59,14 @@ export function SolanaSwapCard({ evmAccount, dest, toSymbol, toMint, blocked }: 
       const b = (await r.json()) as SolBridgeQuote & { error?: string };
       if (!r.ok) throw new Error(b.error ?? "No route");
       setQuote(b); setNow(Date.now());
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setErr(explainLine(e)); } finally { setBusy(false); }
   };
 
   const send = async () => {
     if (!quote || !ok || left <= 0 || blocked) return; // never sign without explicit review
     setBusy(true); setErr(null);
     try { setSig(await wallet.signAndSend(quote.tx)); setQuote(null); }
-    catch (e) { setErr(/reject|denied|cancel/i.test(String(e)) ? "Cancelled in wallet — nothing was sent" : (e as Error).message); }
+    catch (e) { setErr(explainLine(e)); }
     finally { setBusy(false); }
   };
 

@@ -7,7 +7,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { SWAP_CHAINS } from "@/features/app/lib/chain-caps";
 import { CATEGORIES, isEvmAddress, isSolanaMint, type CategoryId, type MarketCoin, type TradeChain } from "@/features/app/lib/market";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
-import { allStocksRestricted, STOCKS, type StockToken } from "@/features/app/lib/stocks";
+import { allStocksRestricted, visibleStocks, type StockToken } from "@/features/app/lib/stocks";
 import { screenAtom, selectionAtom, type SwapPrefill } from "@/features/app/state/atoms";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
@@ -52,8 +52,8 @@ export function TradePage({ w }: { w: WalletAssets }) {
   }, [market.data, chain]);
   const stocks = useMemo(() => {
     const f = q.trim().toUpperCase();
-    return STOCKS.filter((s) => (!chain || s.deployments.some((d) => d.chain === chain)) && (!f || s.symbol.toUpperCase().includes(f) || s.name.toUpperCase().includes(f) || s.ticker.includes(f)));
-  }, [chain, q]);
+    return visibleStocks(stocksInfo.data?.hidden).filter((s) => (!chain || s.deployments.some((d) => d.chain === chain)) && (!f || s.symbol.toUpperCase().includes(f) || s.name.toUpperCase().includes(f) || s.ticker.includes(f)));
+  }, [chain, q, stocksInfo.data?.hidden]);
 
   /** Best chain to buy on: the filter, else where you already hold the most, else Base, else anywhere. */
   const bestChain = (avail: TradeChain[]): TradeChain | null => {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guard } from "@/lib/server/guard";
 import { CHAINS } from "@/features/app/lib/chains";
 import { STOCKS, usMarketSession } from "@/features/app/lib/stocks";
+import { hiddenStockKeys } from "@/lib/server/stock-health";
 import { lifiTokens } from "@/lib/server/tokens";
 
 export const dynamic = "force-dynamic";
@@ -45,5 +46,6 @@ export async function GET(req: Request) {
       const t = (evm[CHAINS[d.chain].id] ?? []).find((x) => x.address.toLowerCase() === d.address.toLowerCase());
       if (t && Number(t.priceUSD) > 0) prices[`${d.chain}:${d.address.toLowerCase()}`] = Number(t.priceUSD);
     }
-  return NextResponse.json({ country, session: usMarketSession(Date.now()), prices }, { headers: { "cache-control": "private, max-age=60" } });
+  const hidden = await hiddenStockKeys();
+  return NextResponse.json({ country, session: usMarketSession(Date.now()), prices, hidden }, { headers: { "cache-control": "private, max-age=60" } });
 }

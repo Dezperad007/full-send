@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChainBadge, Notice } from "@/features/app/components/ui";
 import { fmtUsd } from "@/features/app/lib/format";
-import { geoRestricted, SESSION_LABEL, STOCK_ISSUERS, STOCKS, type MarketSession, type StockChain, type StockIssuerId, type StockToken } from "@/features/app/lib/stocks";
+import { geoRestricted, SESSION_LABEL, visibleStocks, STOCK_ISSUERS, type MarketSession, type StockChain, type StockIssuerId, type StockToken } from "@/features/app/lib/stocks";
 
 export type StockPick = { symbol: string; chain: StockChain; issuer: StockIssuerId; address: string };
-export type StocksInfo = { country: string | null; session: MarketSession; prices: Record<string, number> };
+export type StocksInfo = { country: string | null; session: MarketSession; prices: Record<string, number>; hidden?: string[] };
 
 export function useStocksInfo(enabled: boolean) {
   return useQuery({
@@ -45,8 +45,8 @@ export function StockPicker({ value, onPick, info }: { value: StockPick | null; 
   const [issuer, setIssuer] = useState<"all" | StockIssuerId>("all");
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return STOCKS.filter((t) => (issuer === "all" || t.issuer === issuer) && (!s || t.ticker.toLowerCase().includes(s) || t.name.toLowerCase().includes(s) || t.symbol.toLowerCase().includes(s)));
-  }, [q, issuer]);
+    return visibleStocks(info?.hidden).filter((t) => (issuer === "all" || t.issuer === issuer) && (!s || t.ticker.toLowerCase().includes(s) || t.name.toLowerCase().includes(s) || t.symbol.toLowerCase().includes(s)));
+  }, [q, issuer, info?.hidden]);
 
   return (
     <div className="space-y-2">
@@ -62,7 +62,7 @@ export function StockPicker({ value, onPick, info }: { value: StockPick | null; 
         {list.map((t) => <StockRow key={t.symbol} t={t} value={value} onPick={onPick} info={info} />)}
         {list.length === 0 && <li className="p-3 text-xs text-[var(--si-dim)]">No stock tokens match. Try a ticker like AAPL or TSLA, or pick “All issuers”.</li>}
       </ul>
-      <p className="text-[10px] text-[var(--si-dim)]">Only tokens with an issuer-verified address and a live route are listed · {STOCKS.length} tokens.</p>
+      <p className="text-[10px] text-[var(--si-dim)]">Only tokens with an issuer-verified address and a live route are listed · {visibleStocks(info?.hidden).length} tokens · route-checked nightly.</p>
     </div>
   );
 }

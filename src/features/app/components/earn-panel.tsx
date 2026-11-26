@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAtomValue } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { PiggyBank, Share2 } from "lucide-react";
 import { erc20Abi, erc4626Abi, formatUnits, parseEventLogs, parseUnits, type TransactionReceipt } from "viem";
 import { useAccount, useConfig, usePublicClient, useReadContracts } from "wagmi";
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Btn, Notice, Panel } from "@/features/app/components/ui";
 import { ShareSheet } from "@/features/app/components/share-sheet";
-import { errMsg } from "@/features/app/lib/format";
+import { explainLine } from "@/features/app/lib/tx-errors";
+import { historyAtom, smartWalletAtom } from "@/features/app/state/atoms";
 import { applyFlow, costBasis, earnLogsUrl, earnedView, parseEarnLogs, scanEarnFlows, type Basis, type Flow } from "@/features/app/lib/earn";
 import {
   YIELD_OPTIONS,
@@ -23,7 +24,6 @@ import {
 import { chooseRoute, executeBatches, getChainCaps } from "@/features/app/lib/executor";
 import type { ChainBatch } from "@/features/app/lib/calls";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
-import { smartWalletAtom } from "@/features/app/state/atoms";
 
 /* v3.26: the old "si-earn:" ledger summed raw deposits/withdrawals per device and is ignored (it caused phantom Earned).
  * Primary source is the onchain Deposit/Withdraw history; this per-device cost-basis ledger (built from each tx receipt's
@@ -95,6 +95,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
   const config = useConfig() as AppWagmiConfig;
   const smart = useAtomValue(smartWalletAtom);
   const confirm = useConfirm();
+  const setHistory = useSetAtom(historyAtom);
   const [selId, setSelId] = useState(options[0]!.id);
   const v = options.find((o) => o.id === selId) ?? options[0]!;
   const pc = usePublicClient({ chainId: v.chainId });
@@ -245,6 +246,18 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           if (u.status === "error" && u.error) lastErr = u.error;
         },
       }, smart);
+      if (hashes.length) {
+        // v3.58: Earn deposits/withdrawals go into History (and the activity CSV) like sends and swaps.
+        const usd = Number(formatUnits(x, v.asset.decimals)) * (/USD|DAI/i.test(v.asset.symbol) ? 1 : 0);
+        const amtStr = formatUnits(all && v.kind === "aave-v3-supply" ? inVault : x, v.asset.decimals);
+        setHistory((h) => [{
+          id: `earn-${hashes[hashes.length - 1]}`, timestamp: Date.now(), mode: "earn" as const, account: address,
+          lines: [{ id: `earn-${hashes[hashes.length - 1]}`, label: `${act === "deposit" ? "Earn deposit" : "Earn withdraw"} ${amtStr} ${v.asset.symbol} · ${v.protocol}`, chain: "base" as const,
+            status: result.ok ? "success" as const : "pending" as const, hash: hashes[hashes.length - 1], valueUsd: usd, kind: act,
+            trade: act === "deposit" ? { inSymbol: v.asset.symbol, inAmount: amtStr } : { inSymbol: `${v.protocol} position`, inAmount: amtStr, outSymbol: v.asset.symbol, outAmount: amtStr } }],
+          totalUsd: usd, summary: `${act === "deposit" ? "Deposited" : "Withdrew"} ${amtStr} ${v.asset.symbol} (${v.name})`, batched: false, confirmations: hashes.length,
+        }, ...h].slice(0, 500));
+      }
       if (result.ok) {
         if (pc && hashes.length && v.kind === "erc4626") {
           try {
@@ -260,9 +273,9 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
       } else if (hashes.length) {
         setMsg({ tone: "info", text: "Sent. Still waiting for the network to confirm, so balances may take a minute to update." });
         void posReads.refetch(); void walletReads.refetch(); setTimeout(() => void refreshHistory(), 15_000);
-      } else setMsg({ tone: "error", text: errMsg(Object.assign(new Error(lastErr || "Cancelled"), { shortMessage: lastErr }), "Cancelled — nothing was moved.") });
+      } else setMsg({ tone: "error", text: explainLine(lastErr || "user rejected") });
     } catch (e) {
-      setMsg({ tone: "error", text: errMsg(e, "Cancelled — nothing was moved.") });
+      setMsg({ tone: "error", text: explainLine(e) });
     } finally { setBusy(false); }
   }
 

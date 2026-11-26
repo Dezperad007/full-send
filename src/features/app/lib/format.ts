@@ -1,3 +1,4 @@
+import { explainTxError } from "@/features/app/lib/tx-errors";
 import { formatUnits, parseUnits } from "viem";
 
 export function fmtUsd(n: number, opts: { compact?: boolean } = {}): string {
@@ -66,10 +67,14 @@ export function uid(): string {
 
 export function errMsg(e: unknown, fallback = "Something went wrong"): string {
   if (!e) return fallback;
-  const anyE = e as { shortMessage?: string; message?: string };
-  const m = anyE.shortMessage ?? anyE.message ?? fallback;
-  if (/user (rejected|denied)|rejected the request|request rejected|4001/i.test(m)) return "Rejected in wallet";
-  if (/insufficient funds|exceeds balance|gas required exceeds/i.test(m)) return "Not enough native token for gas";
-  if (/chain mismatch|switch(ing)? chain|unrecognized chain/i.test(m)) return "Wallet is on a different network — switch and retry";
-  return m.split("\n")[0].slice(0, 160);
+  // v3.58: shared plain-English classifier (see tx-errors.ts); unknown errors keep their own first line.
+  const x = explainTxError(e);
+  return x.kind === "unknown" ? (x.message || fallback) : x.message;
+}
+
+/** Suggested fix for an error, or null when we can't say anything useful. */
+export function errFix(e: unknown): string | null {
+  if (!e) return null;
+  const x = explainTxError(e);
+  return x.kind === "unknown" ? null : x.fix;
 }

@@ -17,6 +17,7 @@ import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import type { ChainBatch , PreparedCall } from "@/features/app/lib/calls";
 import { resolvePaymasterUrl, type GasMode } from "@/features/app/lib/gas";
 import { errMsg } from "@/features/app/lib/format";
+import { explainTxError } from "@/features/app/lib/tx-errors";
 import { parseWalletCaps, resolveCaps, walletFamily, type WalletFamily } from "@/features/app/lib/wallet-caps";
 import { chainById } from "@/features/app/lib/chains";
 import type { Hex, LineStatus } from "@/features/app/lib/types";
@@ -347,7 +348,7 @@ export async function executeBatches(
       await ensureChain(config, b.chainId);
     } catch (e) {
       allOk = false;
-      for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: errMsg(e) === "Rejected in wallet" ? "Network switch rejected" : `Couldn't switch network: ${errMsg(e)}` });
+      for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: explainTxError(e).kind === "rejected" ? "Network switch rejected" : `Couldn't switch network: ${errMsg(e)}` });
       continue;
     }
 
@@ -405,7 +406,7 @@ export async function executeBatches(
         const m = errMsg(e);
         opts.onUpdate({ callId: c.id, status: "error", error: m });
         // A rejected prompt means "stop"; a failed approve makes the next swap pointless.
-        if (opts.haltOnError || c.kind === "approve" || m === "Rejected in wallet") halted = true;
+        if (opts.haltOnError || c.kind === "approve" || explainTxError(e).kind === "rejected") halted = true;
       }
     }
   }

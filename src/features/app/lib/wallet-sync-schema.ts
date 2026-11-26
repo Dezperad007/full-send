@@ -19,6 +19,9 @@ const line = z.object({
   to: addr.optional(), hash: hex.optional(), error: z.string().max(300).optional(), valueUsd: z.number().finite(),
   bridge: z.object({ fromChainId: z.number().int(), toChainId: z.number().int(), bridge: z.string().max(60).nullable() }).optional(),
   bridgeStatus: z.string().max(40).optional(), receivingTx: z.string().max(200).optional(),
+  kind: z.enum(["transfer", "approve", "swap", "bridge", "fee", "deposit", "withdraw"]).optional(),
+  trade: z.object({ inSymbol: z.string().max(40), inAmount: z.string().max(80), outSymbol: z.string().max(40).optional(), outAmount: z.string().max(80).optional(), feeUsd: z.number().finite().min(0).optional() }).optional(),
+  errorHint: z.string().max(300).optional(),
 });
 
 /** Per-kind shape. History must belong to the signed-in wallet; everything is size-bounded and unknown keys are dropped. */
@@ -26,7 +29,7 @@ export function dataSchema(kind: SyncKind, owner: string) {
   switch (kind) {
     case "history":
       return z.object({
-        id: z.string().min(1).max(80), timestamp: ts, mode: z.enum(["send", "swap"]),
+        id: z.string().min(1).max(80), timestamp: ts, mode: z.enum(["send", "swap", "earn"]),
         account: addr.refine((a) => a.toLowerCase() === owner, "history belongs to another wallet"),
         lines: z.array(line).max(60), totalUsd: z.number().finite(), summary: z.string().max(400), batched: z.boolean(), confirmations: z.number().int().min(0).max(500).optional(),
         demo: z.literal(false).optional(),

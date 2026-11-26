@@ -50,7 +50,7 @@ describe("executor", () => {
     const { r, ups } = await run([batch(2)]);
     expect(r.ok).toBe(false);
     expect(m.sendTransaction).not.toHaveBeenCalled();
-    expect(ups.c0.error).toBe("Rejected in wallet");
+    expect(ups.c0.error).toMatch(/Cancelled in your wallet/);
   });
   it("unsupported 5792 falls back to sequential", async () => {
     m.sendCalls.mockRejectedValue(Object.assign(new Error("Method not supported"), { code: 4200 }));

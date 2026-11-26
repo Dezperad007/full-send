@@ -354,6 +354,7 @@ export function ExecStepper({ lines, modes }: { lines: ExecLine[]; modes: Record
                 <span className="text-[10px] text-[var(--si-dim)]">
                   {CHAINS[l.chain].name} · {modes[chainId] === "atomic" ? "together" : modes[chainId] === "batch" ? "one confirmation" : modes[chainId] === "sequential" ? "one by one" : "…"} · {STATUS[l.status]}
                   {l.error && <span className="text-[var(--si-red)]"> — {l.error}</span>}
+                  {l.error && l.errorHint && <span className="block text-[11px] text-[var(--si-muted)]">What to do: {l.errorHint}</span>}
                   {l.bridgeStatus && <BridgeTag l={l} />}
                 </span>
               </span>
