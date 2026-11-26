@@ -21,7 +21,7 @@ describe("v3.55: Earn amount stays typeable after a deposit or vault switch", ()
     expect(inputBlock).not.toMatch(/\bdisabled\b/);
     expect(inputBlock).not.toMatch(/readOnly/);
     // success path clears the amount and any share sheet, but does not hide the form
-    expect(panel).toMatch(/setAmt\(""\); setSharing\(false\);/);
+    expect(panel).toMatch(/setAmt\(""\); (setWd\("amount"\); )?setSharing\(false\);/);
     expect(panel).not.toMatch(/setAmt\(""\); setMode\(null\)/);
     // switching vaults leaves deposit mode on and closes a leftover share sheet
     expect(panel).toMatch(/setSharing\(false\);\s*setMode\("deposit"\)/);

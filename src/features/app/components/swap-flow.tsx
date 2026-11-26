@@ -100,7 +100,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
       if (!p.batches.length) throw new Error(Object.values(p.errors)[0] ?? "No routes found");
       if (stockMode) {
         const impact = Math.max(0, ...p.routes.map((r) => priceImpact(r.fromUsd, r.toUsd)));
-        if (impact > STOCK_IMPACT_HARD) throw new Error(`Price impact ${(impact * 100).toFixed(1)}% — too thin to route safely. Try a smaller amount or another chain.`);
+        if (impact > STOCK_IMPACT_HARD) throw new Error(`Price impact ${(impact * 100).toFixed(1)}% — too thin to route safely. Try a smaller amount, or the other issuer\u2019s version of this stock (Ondo on Ethereum, xStocks on Solana).`);
       }
       return p;
     },

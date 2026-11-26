@@ -7,7 +7,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { SWAP_CHAINS } from "@/features/app/lib/chain-caps";
 import { CATEGORIES, isEvmAddress, isSolanaMint, type CategoryId, type MarketCoin, type TradeChain } from "@/features/app/lib/market";
 import { fmtUsd, shortAddr } from "@/features/app/lib/format";
-import { STOCKS, type StockToken } from "@/features/app/lib/stocks";
+import { allStocksRestricted, STOCKS, type StockToken } from "@/features/app/lib/stocks";
 import { screenAtom, selectionAtom, type SwapPrefill } from "@/features/app/state/atoms";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
@@ -141,7 +141,9 @@ export function TradePage({ w }: { w: WalletAssets }) {
 
       {cat === "stocks" ? (
         <Panel title={`Tokenized stocks & ETFs (${stocks.length})`}>
-          <Notice tone="info">Stock tokens track a share price; they aren&apos;t shares. Not available in some countries — the swap screen checks before you buy.</Notice>
+          {allStocksRestricted(stocksInfo.data?.country)
+            ? <Notice tone="warn">Stock tokens can&apos;t be bought from your region ({stocksInfo.data?.country}). Both issuers we list (xStocks and Ondo) exclude US and Canadian persons, so buying is turned off. Prices are shown for reference only.</Notice>
+            : <Notice tone="info">Stock tokens track a share price; they aren&apos;t shares. Not available in some countries (including the US) — the swap screen checks before you buy.</Notice>}
           <ul className="divide-y divide-[var(--si-line)]">
             {stocks.map((s) => {
               const dep = s.deployments.find((d) => d.chain === chain) ?? s.deployments[0];

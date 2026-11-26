@@ -1,5 +1,5 @@
 /** Curated Earn options (Morpho ERC-4626 vaults + Aave v3 USDC) plus helpers. Addresses are verified, never invented. */
-import { encodeFunctionData, erc20Abi, erc4626Abi, parseAbi, type Address, type Hex } from "viem";
+import { encodeFunctionData, erc4626Abi, parseAbi, type Address, type Hex } from "viem";
 import { encodeApprove, type PreparedCall } from "@/features/app/lib/calls";
 import { DEFAULT_VAULT_PIN, PIN_START_BLOCK } from "@/features/app/lib/earn";
 

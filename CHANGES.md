@@ -1,3 +1,14 @@
+# v3.57 — Stock tokens: working routes, clear US note, market holidays
+
+**Asked:** a full check of trading, routes, stocks and coins — couldn't trade stocks; are stock buys unavailable in the US?
+
+- **US:** both issuers we list exclude US persons (xStocks: docs.xstocks.fi/docs/product-legal-overview; Ondo: docs.ondo.finance/ondo-stocks/eligibility). The app already turned buying off for US/Canada connections; the Stocks tab now says so up front instead of only on the swap screen.
+- **Routes:** read-only LI.FI/Jupiter quotes showed xStocks on Ethereum/BSC had no route at $100 for 16 of 18 tokens, and lost 25–90% at $5, so the swap refused them (>10% impact) even for eligible users. Those EVM listings are removed; xStocks stay on Solana (<1% at $10) and Ondo on Ethereum (<1% at $5–$100). NFLXx/TBLLx (EVM-only) are dropped and blocked from token-list look-alikes. `scripts/check-stock-routes.ts` now needs a real $25 quote keeping ≥90% of value, not just "LI.FI knows the token".
+- **Market status:** NYSE full-day holidays (2026–2027) show “US market closed (holiday)” instead of “open”.
+- Too-thin stock error now points to the other issuer's version.
+- Fixed a v3.56 lint error (unused import) and a brittle v3.55 test.
+- Rollback target: v3.56 (`dpl_A4VY2pQ45Ce1eBBaBuHubQk9segU`, commit `dab2de3`).
+
 # v3.56 — Withdraw earned or all, and text that fits
 
 **Asked:** can Earn withdraw just the earned yield, or the whole position? And can we make sure wording/text actually fits (the crew edit panel was clipped)? Then a quick polish pass.
