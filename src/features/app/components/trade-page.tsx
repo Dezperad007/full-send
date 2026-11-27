@@ -12,7 +12,7 @@ import { screenAtom, selectionAtom, type SwapPrefill } from "@/features/app/stat
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
 import { CoinbaseStocksLink, useStocksInfo, type StockPick } from "@/features/app/components/stock-picker";
-import { Btn, Empty, Notice, Panel, Skeleton, Spinner, TokenLogo } from "@/features/app/components/ui";
+import { Btn, ChainMark, Empty, Notice, Panel, Skeleton, Spinner, TokenLogo } from "@/features/app/components/ui";
 
 type MarketData = { coins: MarketCoin[]; source: "coingecko" | "lifi"; trending: string[] };
 const PAGE = 30;
@@ -196,8 +196,7 @@ function ChainChip({ on, onClick, label, icon, color }: { on: boolean; onClick: 
     <button role="radio" aria-checked={on} onClick={onClick}
       className={`flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[10px] font-semibold ${on ? "border-[var(--si-line-strong)] bg-white/5 text-[var(--si-text)]" : "border-[var(--si-line)] text-[var(--si-muted)]"}`}
       style={on && color ? { boxShadow: `0 0 12px -4px ${color}` } : undefined}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- chain icons */}
-      {icon ? <img src={icon} alt="" width={16} height={16} loading="lazy" className="size-4 rounded-[5px] object-contain bg-[rgba(6,14,36,.85)] ring-1 ring-[rgba(150,195,255,.35)]" /> : <span className="size-4 rounded-full bg-[conic-gradient(#7fdcff,#9945FF,#14F195,#7fdcff)]" aria-hidden />}
+      {icon ? <ChainMark src={icon} color={color} label={label} size={16} /> : <span className="size-4 rounded-full bg-[conic-gradient(#7fdcff,#9945FF,#14F195,#7fdcff)]" aria-hidden />}
       {label}
     </button>
   );

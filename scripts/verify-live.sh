@@ -7,6 +7,12 @@ U=${1:-${U:-https://full-send.tech}}; U=${U%/}; S=${SECRETS_DIR:-/workspace/.ful
 H=${U#https://}; H=${H%%/*}
 echo "target: $U"
 for p in /api/health /terms /privacy /chains/zora.png; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' "$U$p")"; done
+# Official chain marks used by Trade chips + radar. Fail the script if a checked icon is missing (v3.60.1).
+for p in /chains/icons/ethereum.png /chains/icons/base.png /chains/icons/arbitrum.png /chains/icons/optimism.png /screenshots/mobile.png /screenshots/desktop.png; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$U$p")
+  echo "$p $c (expect 200)"
+  [ "$c" = "200" ] || { echo "ASSET MISSING $p"; exit 1; }
+done
 # Each host must serve a manifest whose homeUrl is itself; the signature (if any) must be for that host.
 M=$(curl -s "$U/.well-known/farcaster.json")
 echo "farcaster manifest: $(printf '%s' "$M" | python3 -c 'import json,sys,base64

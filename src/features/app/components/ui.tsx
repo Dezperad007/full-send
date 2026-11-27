@@ -111,6 +111,37 @@ export function ScrollFade({ children, label, className }: { children: ReactNode
   );
 }
 
+/** Official chain mark with a colored initial if the PNG is missing — never a broken-image icon. */
+export function ChainMark({ src, color, label, size = 16, className }: { src?: string; color?: string; label?: string; size?: number; className?: string }) {
+  const [ok, setOk] = useState(!!src);
+  if (src && ok) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- first-party /chains/icons marks
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        onError={() => setOk(false)}
+        className={cn("shrink-0 rounded-[5px] bg-[rgba(6,14,36,.85)] object-contain ring-1 ring-[rgba(150,195,255,.35)]", className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  const letter = (label ?? "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "?";
+  return (
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-[5px] text-[8px] font-bold leading-none text-white ring-1 ring-[rgba(150,195,255,.35)]", className)}
+      style={{ width: size, height: size, background: color || "var(--si-accent)", boxShadow: color ? `0 0 6px ${color}` : undefined }}
+      aria-hidden
+    >
+      {letter}
+    </span>
+  );
+}
+
 export function ChainBadge({ chain, className }: { chain: ChainKey; className?: string }) {
   const c = CHAINS[chain];
   return (

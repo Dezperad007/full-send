@@ -1,3 +1,12 @@
+# v3.60.1 — Restore official chain icons on Trade chips
+
+**Asked:** chain filter chips on Trade showed broken-image icons.
+
+- **Cause:** `/chains/icons/*.png` are git-tracked and present locally, but the v3.60 (and earlier preview) upload used an older `bundle-pub.tgz` that only had `/chains/base.svg` and `/chains/zora.png` — not the `icons/` folder. The box was refreshed mid-v3.60 and those files were never added to the deploy tarball. Also 404 on live: `app-hero-v5/v6`, `app-farcaster-image-v5/v6`, and the PWA screenshots `desktop.png` / `mobile.png` (current share art is already `-v7`, which was 200).
+- Trade chips now use `ChainMark`, which falls back to a colored initial if a mark 404s, instead of a broken-image icon. (The portfolio radar already had this.)
+- The public bundle for this deploy includes every git-tracked `public/` file. `verify-live.sh` fails if a checked `/chains/icons/*.png` or PWA screenshot is not 200.
+- **Rollback:** v3.60 — dpl_DNyja3MNpz14j2vwrDuwjXurgJ27 / 2f79ea0.
+
 # v3.60 — History overflow menu, scrollable activity cards
 
 **Asked:** CSV for taxes was too easy to tap in the header (and cropped "HISTORY" to "HISTO"); also needed a way to browse History and Onchain Activity when the lists fill up.
