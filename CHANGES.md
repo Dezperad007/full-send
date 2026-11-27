@@ -1,3 +1,13 @@
+# v3.60 — History overflow menu, scrollable activity cards
+
+**Asked:** CSV for taxes was too easy to tap in the header (and cropped "HISTORY" to "HISTO"); also needed a way to browse History and Onchain Activity when the lists fill up.
+
+- History header is now `HISTORY · N`, year export chips (from `sm` up; in the menu on a narrow phone), and a ⋯ overflow menu. The menu holds "Export CSV (taxes)", the not-tax-advice note, year exports on small screens, and "Clear history…". Clear still asks for confirmation. The always-visible CSV note line is gone.
+- The menu is a `role="menu"` popover (keyboard: Esc, arrows, Home/End; touch/click outside to close) — not a dialog, and no global CSS on `[role=dialog]` or Privy.
+- History and Onchain Activity lists use a max-height scroller (`overscroll-contain`, thin metallic scrollbar, fade at the bottom while more remains) so a long list stays inside the card and doesn't trap the page scroll on mobile.
+- Onchain Activity pages 20 at a time with Show more, and can fetch the next Routescan cursor page (`/api/activity?next=`) when the first response has more. Base is already complete for the window, so later pages only ask Routescan.
+- **Rollback:** v3.59 — dpl_4DieeqjLNkDjBVyFJzTfHjAp2gLy / b074cc4.
+
 # v3.59 — Coinbase stocks link-out for US viewers
 
 **Asked:** add a Coinbase stock-trading link for US users, since they can't buy tokenized stocks on Full Send, and keep it out of the way.

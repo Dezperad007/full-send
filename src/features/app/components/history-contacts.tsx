@@ -1,13 +1,13 @@
 "use client";
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
-import { Check, Download, Pencil, Repeat, Send, Users, X, RotateCcw, Share2 } from "lucide-react";
+import { Check, Download, MoreHorizontal, Pencil, Repeat, Send, Users, X, RotateCcw, Share2 } from "lucide-react";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
-import type { ActivityItem } from "@/features/app/lib/activity";
+import { ACTIVITY_PAGE_SIZE, nextActivityVisible, type ActivityItem } from "@/features/app/lib/activity";
 import { isAddress } from "viem";
 import { CHAINS, txUrl } from "@/features/app/lib/chains";
 import { fmtAmount, fmtUsd, fromBaseUnits, shortAddr, uid } from "@/features/app/lib/format";
@@ -21,11 +21,11 @@ import { SyncHint } from "@/features/app/components/sync-hint";
 import { addressBookAtom, contactSelectionAtom, crewsAtom, historyAtom, screenAtom } from "@/features/app/state/atoms";
 import { useResolver } from "@/features/app/hooks/use-resolve";
 import { api } from "@/features/app/lib/schedule-api";
-import { Btn, Empty, Notice, Panel } from "@/features/app/components/ui";
+import { Btn, Empty, Notice, Panel, ScrollFade } from "@/features/app/components/ui";
 import { ShareSheet } from "@/features/app/components/share-sheet";
 import { shareOrigin } from "@/features/app/lib/share-url";
 
-type ActivityRes = { items: ActivityItem[]; sources: Record<string, boolean> };
+type ActivityRes = { items: ActivityItem[]; sources: Record<string, boolean>; next?: string | null };
 
 /** What the chain says this wallet sent and received (public data), minus the transactions already shown above. */
 function OnchainActivity({ history }: { history: HistoryEntry[] }) {
@@ -41,32 +41,117 @@ function OnchainActivity({ history }: { history: HistoryEntry[] }) {
       return (await r.json()) as ActivityRes;
     },
   });
+  const [extra, setExtra] = useState<ActivityItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [shown, setShown] = useState(ACTIVITY_PAGE_SIZE);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreErr, setMoreErr] = useState(false);
+  useEffect(() => { setExtra([]); setShown(ACTIVITY_PAGE_SIZE); setMoreErr(false); }, [address]);
+  useEffect(() => { setCursor(q.data?.next ?? null); }, [q.data?.next]);
   if (!address) return null;
   const seen = new Set(history.flatMap((h) => h.lines.map((l) => (l.hash ?? "").toLowerCase())));
-  const items = (q.data?.items ?? []).filter((x) => !seen.has(x.hash.toLowerCase())).slice(0, 40);
+  const seenRow = new Set<string>();
+  const items = [...(q.data?.items ?? []), ...extra].filter((x) => {
+    if (seen.has(x.hash.toLowerCase())) return false;
+    const k = `${x.hash}-${x.token}-${x.dir}-${x.amount}`;
+    if (seenRow.has(k)) return false;
+    seenRow.add(k);
+    return true;
+  });
+  const visible = items.slice(0, shown);
+  const hasLocalMore = shown < items.length;
+  const canPage = hasLocalMore || !!cursor;
   const name = (a: string) => book.find((b) => b.address.toLowerCase() === a.toLowerCase())?.label ?? shortAddr(a as Address);
   const chain = (id: number) => Object.values(CHAINS).find((c) => c.id === id);
+  const showMore = async () => {
+    if (hasLocalMore) { setShown((n) => nextActivityVisible(n, items.length)); return; }
+    if (!cursor || moreBusy) return;
+    setMoreBusy(true); setMoreErr(false);
+    try {
+      const r = await fetch(`/api/activity?address=${address}&next=${encodeURIComponent(cursor)}`, { cache: "no-store" });
+      if (!r.ok) throw new Error("page");
+      const body = (await r.json()) as ActivityRes;
+      setExtra((xs) => [...xs, ...(body.items ?? [])]);
+      setCursor(body.next ?? null);
+      setShown((n) => n + ACTIVITY_PAGE_SIZE);
+    } catch { setMoreErr(true); } finally { setMoreBusy(false); }
+  };
   return (
-    <Panel title={`Onchain activity${items.length ? ` · ${items.length}` : ""}`}>
+    <Panel title={`Onchain activity${items.length ? ` · ${visible.length}${items.length > visible.length || cursor ? "+" : ""}` : ""}`}>
       {q.isLoading ? <p className="p-3 text-xs text-[var(--si-dim)]">Reading the chain…</p>
         : q.error ? <p className="p-3 text-xs text-[var(--si-amber)]">Couldn&apos;t read onchain activity right now.</p>
         : items.length === 0 ? <p className="p-3 text-xs text-[var(--si-dim)]">No other token transfers found for this wallet in the last 60 days{q.data && !q.data.sources.base ? " (Base lookup is unavailable right now)" : ""}.</p>
         : (
-          <ul className="divide-y divide-[var(--si-line)] text-xs">
-            {items.map((x) => {
-              const c = chain(x.chainId);
-              return (
-                <li key={`${x.hash}-${x.token}-${x.dir}-${x.amount}`} className="flex items-center gap-2 p-3">
-                  <span className={x.dir === "in" ? "text-[var(--si-ok)]" : "text-[var(--si-accent)]"} aria-label={x.dir === "in" ? "Received" : "Sent"}>{x.dir === "in" ? "↓" : "↑"}</span>
-                  <span className="min-w-0 flex-1 truncate"><b className="si-num">{fmtAmount(Number(fromBaseUnits(BigInt(x.amount), x.decimals)))} {x.symbol}</b> {x.dir === "in" ? "from" : "to"} {name(x.counterparty)}</span>
-                  <span className="text-[10px] text-[var(--si-dim)]">{x.ts ? new Date(x.ts).toLocaleDateString() : ""} {c?.short ?? ""}</span>
-                  {c && <a className="text-[var(--si-cyan)] underline" href={txUrl(c.key, x.hash as `0x${string}`)} target="_blank" rel="noreferrer">tx</a>}
-                </li>
-              );
-            })}
-          </ul>
+          <ScrollFade label="Onchain activity">
+            <ul className="divide-y divide-[var(--si-line)] text-xs">
+              {visible.map((x) => {
+                const c = chain(x.chainId);
+                return (
+                  <li key={`${x.hash}-${x.token}-${x.dir}-${x.amount}`} className="flex items-center gap-2 p-3">
+                    <span className={x.dir === "in" ? "text-[var(--si-ok)]" : "text-[var(--si-accent)]"} aria-label={x.dir === "in" ? "Received" : "Sent"}>{x.dir === "in" ? "↓" : "↑"}</span>
+                    <span className="min-w-0 flex-1 truncate"><b className="si-num">{fmtAmount(Number(fromBaseUnits(BigInt(x.amount), x.decimals)))} {x.symbol}</b> {x.dir === "in" ? "from" : "to"} {name(x.counterparty)}</span>
+                    <span className="text-[10px] text-[var(--si-dim)]">{x.ts ? new Date(x.ts).toLocaleDateString() : ""} {c?.short ?? ""}</span>
+                    {c && <a className="text-[var(--si-cyan)] underline" href={txUrl(c.key, x.hash as `0x${string}`)} target="_blank" rel="noreferrer">tx</a>}
+                  </li>
+                );
+              })}
+            </ul>
+            {canPage && (
+              <div className="p-2">
+                <Btn size="sm" variant="ghost" className="w-full" loading={moreBusy} onClick={() => void showMore()}>Show more</Btn>
+                {moreErr && <p className="pt-1 text-center text-[10px] text-[var(--si-amber)]">Couldn&apos;t load more right now.</p>}
+              </div>
+            )}
+          </ScrollFade>
         )}
     </Panel>
+  );
+}
+
+const CLEAR_HISTORY = { title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true as const };
+
+/** Overflow menu for CSV export and Clear — keeps the History title from being cropped, and keeps tax export / wipe one confirm away. Not a dialog (never role=dialog). */
+function HistoryOverflow({ named, year, onYear, onClear }: { named: HistoryEntry[]; year: number; onYear: (y: number) => void; onClear: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const items = () => [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); btn.current?.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault();
+      const list = items();
+      if (!list.length) return;
+      const i = list.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : e.key === "ArrowDown" ? (i + 1) % list.length : (i <= 0 ? list.length - 1 : i - 1);
+      list[next]!.focus();
+    };
+    document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("keydown", onKey);
+    items()[0]?.focus();
+    return () => { document.removeEventListener("pointerdown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  return (
+    <div className="relative" ref={root}>
+      <button ref={btn} type="button" className="si-focus grid size-8 place-items-center rounded-md text-[var(--si-muted)] hover:text-[var(--si-text)]" aria-label="More history actions" aria-haspopup="menu" aria-expanded={open} aria-controls="si-history-menu" onClick={() => setOpen((v) => !v)}>
+        <MoreHorizontal className="size-4" aria-hidden />
+      </button>
+      {open && (
+        <div ref={menu} id="si-history-menu" role="menu" aria-label="History actions" className="si-panel absolute right-0 z-30 mt-1 w-[min(16rem,calc(100vw-2.5rem))] whitespace-normal p-1.5 shadow-lg">
+          <button type="button" role="menuitem" className="si-focus flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-[12px] text-[var(--si-text)] hover:bg-white/5" onClick={() => { downloadCsv(named); setOpen(false); }}>
+            <Download className="size-3.5 shrink-0" aria-hidden /> Export CSV (taxes)
+          </button>
+          <p className="px-2 pb-2 text-[10px] leading-snug break-words whitespace-normal text-[var(--si-dim)]">Estimates only, not tax advice. Covers sends, swaps, bridges and Earn, with fees and a simple cost basis.</p>
+          <button type="button" role="menuitem" className="si-focus flex w-full rounded-md px-2 py-2 text-left text-[12px] text-[var(--si-text)] hover:bg-white/5 sm:hidden" onClick={() => { onYear(year); setOpen(false); }}>Export {year} CSV</button>
+          <button type="button" role="menuitem" className="si-focus flex w-full rounded-md px-2 py-2 text-left text-[12px] text-[var(--si-text)] hover:bg-white/5 sm:hidden" onClick={() => { onYear(year - 1); setOpen(false); }}>Export {year - 1} CSV</button>
+          <button type="button" role="menuitem" className="si-focus flex w-full rounded-md px-2 py-2 text-left text-[12px] text-[var(--si-red)] hover:bg-white/5" onClick={() => { setOpen(false); onClear(); }}>Clear history…</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -83,12 +168,17 @@ export function HistoryPanel({ assets = [] }: { assets?: TokenAsset[] }) {
   return (
     <div className="space-y-4">
     <SyncHint />
-    <Panel title={`History · ${history.length}`} action={history.length ? <span className="flex gap-1"><Btn size="sm" variant="ghost" title="Activity export: sends, swaps, bridges and Earn, with fees and a simple cost basis. Not tax advice." onClick={() => downloadCsv(named)}><Download className="size-3.5" /> CSV</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year)}>{year}</Btn><Btn size="sm" variant="ghost" onClick={() => downloadYear(year - 1)}>{year - 1}</Btn><Btn size="sm" variant="ghost" onClick={async () => (await ask({ title: "Clear history?", body: "Removes this wallet's send history from Full Send, including your account and your other devices. Onchain records are unaffected.", confirm: "Clear", danger: true })) && setHistory([])}>Clear</Btn></span> : null}>
-      {history.length > 0 && <p className="px-4 pt-2 text-[10px] leading-snug text-[var(--si-dim)]">CSV export includes sends, swaps, bridges and Earn with fees and a simple cost basis — estimates only, not tax advice.</p>}
+    <Panel title={`History · ${history.length}`} titleClassName="shrink-0 whitespace-nowrap" action={history.length ? <>
+      <Btn size="sm" variant="ghost" className="hidden sm:inline-flex" aria-label={`Export ${year} CSV`} onClick={() => downloadYear(year)}>{year}</Btn>
+      <Btn size="sm" variant="ghost" className="hidden sm:inline-flex" aria-label={`Export ${year - 1} CSV`} onClick={() => downloadYear(year - 1)}>{year - 1}</Btn>
+      <HistoryOverflow named={named} year={year} onYear={downloadYear} onClear={async () => { if (await ask(CLEAR_HISTORY)) setHistory([]); }} />
+    </> : null}>
       {history.length === 0 ? (
         <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
-        <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{named.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
+        <ScrollFade label="History">
+          <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{named.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
+        </ScrollFade>
       )}
     </Panel>
     <OnchainActivity history={history} />

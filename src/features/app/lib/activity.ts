@@ -106,6 +106,19 @@ export function parseRoutescan(json: unknown, owner: string, skipChainIds: numbe
   return out;
 }
 
+/** Routescan cursor for the next page (`link.nextToken`), or null when this was the last page. */
+export function routescanCursor(json: unknown): string | null {
+  const tok = (json as { link?: { nextToken?: unknown } } | null | undefined)?.link?.nextToken;
+  return typeof tok === "string" && tok.length > 0 && tok.length < 2048 ? tok : null;
+}
+
+export const ACTIVITY_PAGE_SIZE = 20;
+
+/** Grow the onchain list by one page, never past what's already loaded. */
+export function nextActivityVisible(shown: number, loaded: number, page = ACTIVITY_PAGE_SIZE): number {
+  return Math.min(Math.max(0, loaded), Math.max(0, shown) + page);
+}
+
 /** The History tab caches the whole `/api/activity` response under ["activity", address]; the send review reads the same key and only wants the list. Accepts either shape so a shared cache can never crash a screen. */
 export function selectActivityItems(d: unknown): ActivityItem[] | null {
   if (Array.isArray(d)) return d as ActivityItem[];

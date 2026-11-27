@@ -445,3 +445,20 @@ body.si-has-actionbar #main { padding-bottom: calc(9rem + env(safe-area-inset-bo
 @media (prefers-reduced-motion: reduce) {
   .si-panel, .si-btn-rim, .si-btn-ghost, .si-magnet { transition: none !important; }
 }
+
+
+/* v3.60: in-card list scroll. Do not target [role=dialog] or Privy elements. */
+.si-card-scroll {
+  overflow-y: visible;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(90, 160, 255, .4) transparent;
+}
+.si-card-scroll::-webkit-scrollbar { width: 6px; }
+.si-card-scroll::-webkit-scrollbar-track { background: transparent; }
+.si-card-scroll::-webkit-scrollbar-thumb {
+  background: rgba(90, 160, 255, .35);
+  border-radius: 99px;
+}
+.si-card-scroll::-webkit-scrollbar-thumb:hover { background: rgba(90, 160, 255, .55); }

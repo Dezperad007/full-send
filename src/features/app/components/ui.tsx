@@ -67,17 +67,47 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-export function Panel({ className, children, title, action }: { className?: string; children: ReactNode; title?: ReactNode; action?: ReactNode }) {
+export function Panel({ className, children, title, action, titleClassName }: { className?: string; children: ReactNode; title?: ReactNode; action?: ReactNode; titleClassName?: string }) {
   return (
     <section className={cn("si-panel min-w-0 max-w-full", className)}>
       {(title || action) && (
-        <header className="flex min-h-11 min-w-0 items-center justify-between gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
-          <h2 className="si-label flex min-w-0 items-center gap-2 truncate"><OrbDot />{title}</h2>
-          {action}
+        <header className="flex min-h-11 min-w-0 items-center justify-between gap-2 sm:gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
+          <h2 className={cn("si-label flex items-center gap-2", titleClassName ?? "min-w-0 truncate")}><OrbDot />{title}</h2>
+          {action && <div className="flex min-w-0 shrink-0 items-center gap-1">{action}</div>}
         </header>
       )}
       {children}
     </section>
+  );
+}
+
+/** In-card list scroller: caps height, contains overscroll so the page still moves on mobile, fades the bottom edge while more remains. */
+export function ScrollFade({ children, label, className }: { children: ReactNode; label: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState(false);
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    const overflow = el.scrollHeight - el.clientHeight > 4;
+    el.style.overflowY = overflow ? "auto" : "visible";
+    setFade(overflow && el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  };
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  });
+  return (
+    <div className="relative min-w-0">
+      <div ref={ref} tabIndex={0} aria-label={label} onScroll={update} className={cn("si-card-scroll max-h-[min(22rem,55vh)] overscroll-contain", className)}>
+        {children}
+      </div>
+      {fade && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#08101c] via-[#08101c]/85 to-transparent" aria-hidden />}
+    </div>
   );
 }
 
