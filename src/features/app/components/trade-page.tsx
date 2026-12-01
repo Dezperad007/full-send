@@ -135,7 +135,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
                   title={h.symbol} sub={`${h.name} · ${chainMeta(h.chain).name} · ${shortAddr(h.address, 4)}${hitNote(h) ? ` · ${hitNote(h)!.text}` : ""}`} price={h.priceUSD} change={null} />
               ))}
             </ul>
-          ) : <Empty title="Nothing found" body={isAddr ? "That address isn't a token we can trade on the chains we support." : "Try another name, or paste the contract address."} />}
+          ) : <Empty art="search" title="Nothing found" body={isAddr ? "That address isn't a token we can trade on the chains we support." : "Try another name, or paste the contract address."} />}
         </Panel>
       )}
 
@@ -172,7 +172,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
           )}
           {!(searching && coins.length === 0) && <Panel title={`${CATEGORIES.find((c) => c.id === cat)?.label}${chain ? ` on ${chainMeta(chain).name}` : ""} · ${coins.length} coins`}>
             {market.isLoading ? <ListSkeleton /> : market.isError ? (
-              <Empty title="Prices are busy" body="The free price feed is rate-limited. Try again in a minute." action={<Btn size="sm" variant="outline" onClick={() => market.refetch()}>Retry</Btn>} />
+              <Empty art="generic" title="Prices are busy" body="The free price feed is rate-limited. Try again in a minute." action={<Btn size="sm" variant="outline" onClick={() => market.refetch()}>Retry</Btn>} />
             ) : coins.length ? (
               <ul className="divide-y divide-[var(--si-line)]">
                 {coins.slice(0, shown).map((c) => (
@@ -180,7 +180,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
                     title={c.symbol} sub={`${c.name} · ${Object.keys(c.chains).length} chain${Object.keys(c.chains).length === 1 ? "" : "s"}`} price={c.price} change={c.change24h} />
                 ))}
               </ul>
-            ) : <Empty title="No coins here" body={chain ? `Nothing in this category trades on ${chainMeta(chain).name} yet. Try “All chains” or search.` : "Try another category or search."} />}
+            ) : <Empty art="search" title="No coins here" body={chain ? `Nothing in this category trades on ${chainMeta(chain).name} yet. Try “All chains” or search.` : "Try another category or search."} />}
             {coins.length > shown && <div className="p-2"><Btn size="sm" variant="ghost" className="w-full" onClick={() => setShown((n) => n + PAGE)}>Show more</Btn></div>}
           </Panel>}
           {market.data?.source === "lifi" && <p className="px-1 text-[10px] text-[var(--si-dim)]">24h change is unavailable right now (free price feed busy) — showing live prices from LI.FI.</p>}

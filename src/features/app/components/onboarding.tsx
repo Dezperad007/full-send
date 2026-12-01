@@ -49,7 +49,7 @@ function Dialog({ open, suspended = false, onClose, label, children }: { open: b
       className="m-auto w-[min(94vw,420px)] bg-transparent p-0 text-white backdrop:bg-[rgba(4,10,24,.7)]/85 backdrop:backdrop-blur-sm"
     >
       <div className="si-panel si-glow-box si-rise rounded-[var(--si-radius)] relative p-5">
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 px-2 text-[var(--si-muted)] hover:text-[var(--si-text)]"><X className="size-4" strokeWidth={1.75} /></button>
+        <button onClick={onClose} aria-label="Close" className="si-close absolute right-2 top-2 grid size-9 place-items-center rounded-full text-[var(--si-muted)] transition-colors hover:bg-white/5 hover:text-[var(--si-text)]"><X className="size-4" strokeWidth={1.75} /></button>
         {children}
       </div>
     </dialog>

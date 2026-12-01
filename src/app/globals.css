@@ -462,3 +462,38 @@ body.si-has-actionbar #main { padding-bottom: calc(9rem + env(safe-area-inset-bo
   border-radius: 99px;
 }
 .si-card-scroll::-webkit-scrollbar-thumb:hover { background: rgba(90, 160, 255, .55); }
+
+
+/* ══ v3.61 polish: art, motion, micro-feedback. Decorative only; every animation stops under reduced motion. ══ */
+
+/* empty-state illustrations */
+.si-empty-art { filter: drop-shadow(0 6px 14px rgba(56, 189, 248, .18)); }
+.si-empty-float { animation: si-empty-float 6s ease-in-out infinite; }
+.si-empty-twinkle { animation: si-empty-twinkle 3.2s ease-in-out infinite; }
+@keyframes si-empty-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes si-empty-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+
+/* skeleton: a calmer, wider shimmer on a slightly brighter base so loading rows read as "alive", not broken */
+.si-scan { background-color: rgba(127, 220, 255, .035); border-radius: 8px; }
+.si-scan::after { background: linear-gradient(100deg, transparent 25%, rgba(190, 230, 255, .13) 50%, transparent 75%); animation-duration: 1.7s; }
+
+/* step done / failed: icon pops, row gets a quick teal wash */
+@keyframes si-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+.si-pop { animation: si-pop .42s var(--si-ease-spring) both; }
+@keyframes si-step-ok { from { background-color: rgba(94, 234, 212, .16); } to { background-color: transparent; } }
+.si-step-ok { animation: si-step-ok 1.1s ease-out both; }
+
+/* success mark: ring draws, then the tick draws */
+.si-success-ring { stroke-dasharray: 1; stroke-dashoffset: 0; animation: si-draw .7s var(--si-ease-out) both; filter: drop-shadow(0 0 6px rgba(94, 234, 212, .6)); }
+.si-success-tick { stroke-dasharray: 1; stroke-dashoffset: 0; animation: si-draw .45s var(--si-ease-out) .45s both; }
+@keyframes si-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* primary button: pressed state feels physical */
+.si-btn-chrome:active:not(:disabled) { filter: brightness(.94) saturate(1.05); box-shadow: 0 0 0 1px rgba(200, 235, 255, .55) inset, 0 2px 10px -4px rgba(56, 189, 248, .55); }
+
+/* round, calm focus ring for icon-only close buttons */
+.si-close:focus-visible { outline-offset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .si-empty-float, .si-empty-twinkle, .si-scan::after, .si-pop, .si-step-ok, .si-success-ring, .si-success-tick { animation: none !important; }
+}

@@ -22,7 +22,7 @@ import type { ChainBatch } from "@/features/app/lib/calls";
 import type { Plan, RouteInfo } from "@/features/app/lib/plan";
 import type { SignaturePlan, UiMode } from "@/features/app/lib/executor";
 import { Check, X } from "lucide-react";
-import { Btn, ChainBadge, Hint, Notice, Panel, Spinner, Steps, TokenLogo } from "@/features/app/components/ui";
+import { Btn, ChainBadge, Hint, Notice, Panel, Spinner, Steps, SuccessMark, TokenLogo } from "@/features/app/components/ui";
 import { RouteArcs } from "@/features/app/components/hud";
 import { useSimulation } from "@/features/app/hooks/use-simulation";
 import { NATIVE, type SimResult } from "@/features/app/lib/simulate";
@@ -339,13 +339,14 @@ export function ExecStepper({ lines, modes }: { lines: ExecLine[]; modes: Record
   const done = lines.filter((l) => l.status === "success" || l.status === "error").length;
   return (
     <Panel title={done === lines.length ? `Finished · ${done} of ${lines.length}` : `In progress · ${done} of ${lines.length} done`}>
-      <div className="h-1 bg-white/5"><div className="h-full bg-[var(--si-accent)] transition-all" style={{ width: `${(done / Math.max(lines.length, 1)) * 100}%` }} /></div>
+      <div className="h-1 bg-white/5"><div className="h-full bg-[var(--si-accent)] shadow-[0_0_10px_rgba(127,220,255,.7)] transition-[width] duration-500 ease-out" style={{ width: `${(done / Math.max(lines.length, 1)) * 100}%` }} /></div>
       <ol className="divide-y divide-[var(--si-line)]" aria-live="polite">
         {lines.map((l, i) => {
           const chainId = CHAINS[l.chain].id;
           return (
-            <li key={l.id} className="flex items-center gap-2 px-3 py-2 text-xs">
-              <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold",
+            <li key={l.id} className={cn("flex items-center gap-2 px-3 py-2 text-xs", l.status === "success" && "si-step-ok")}>
+              <span key={l.status} className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold",
+                (l.status === "success" || l.status === "error") && "si-pop",
                 l.status === "success" ? "border-[var(--si-ok)] text-[var(--si-ok)]" : l.status === "error" ? "border-[var(--si-red)] text-[var(--si-red)]" : "border-[var(--si-line)] text-[var(--si-dim)]")}>
                 {l.status === "success" ? <Check className="size-3" strokeWidth={3} /> : l.status === "error" ? <X className="size-3" strokeWidth={3} /> : l.status === "queued" ? i + 1 : <Spinner className="size-3" />}
               </span>
@@ -417,6 +418,7 @@ export function ResultView(props: {
     <div className="space-y-3">
       {props.ok && !launched && <RocketLaunch count={Math.max(succeeded, 1)} chains={Array.from(new Set(props.lines.map((l) => l.chain)))} isSuccess onComplete={() => setLaunched(true)} />}
       <div className="si-rise text-center">
+        {props.ok && <SuccessMark />}
         <p className={cn("si-display si-metal text-3xl font-black", props.ok ? "text-[var(--si-accent)]" : "text-[var(--si-amber)]")}>{props.ok ? "FULL SENT." : succeeded ? "PARTLY SENT" : "NOT SENT"}</p>
         <p className="mt-1 text-xs text-[var(--si-muted)]">
           {props.ok ? `All ${props.lines.length} step${props.lines.length === 1 ? "" : "s"} went through` : `${succeeded} of ${props.lines.length} steps went through`}{props.isDemo ? " (demo — nothing real moved)" : ""}

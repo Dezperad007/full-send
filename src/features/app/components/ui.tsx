@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { haptic } from "@/features/app/lib/haptics";
 import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { logoFallbackUrl, type TradeChain } from "@/features/app/lib/market";
+import { EmptyArt, type EmptyArtKind } from "@/features/app/components/empty-art";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "outline" | "danger" | "cyan";
@@ -236,14 +237,25 @@ export function CountUp({ value, format, className, duration = 900 }: { value: n
   return <span className={className}>{format(shown)}</span>;
 }
 
-export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
+export function Empty({ icon, art, title, body, action }: { icon?: ReactNode; art?: EmptyArtKind; title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-      {icon && <div className="text-2xl text-[var(--si-accent)]">{icon}</div>}
+    <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+      {art ? <EmptyArt kind={art} /> : icon && <div className="text-2xl text-[var(--si-accent)]">{icon}</div>}
       <p className="si-display text-xs font-bold text-[var(--si-text)]">{title}</p>
       {body && <p className="max-w-xs text-xs leading-relaxed text-[var(--si-muted)]">{body}</p>}
       {action}
     </div>
+  );
+}
+
+/** Animated check (ring + stroke-drawn tick) for "it worked" moments. Fixed size; static under reduced motion. */
+export function SuccessMark({ size = 44, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 44 44" fill="none" role="img" aria-label="Success" className={cn("si-success-mark mx-auto mb-1 block", className)}>
+      <circle cx="22" cy="22" r="19" stroke="rgba(94,234,212,.28)" strokeWidth="2" />
+      <circle className="si-success-ring" cx="22" cy="22" r="19" stroke="var(--si-ok)" strokeWidth="2.4" strokeLinecap="round" pathLength="1" transform="rotate(-90 22 22)" />
+      <path className="si-success-tick" d="M13.5 22.5l6 6 11-12.5" stroke="var(--si-ok)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+    </svg>
   );
 }
 

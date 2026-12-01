@@ -164,7 +164,7 @@ export function SwapFlow({ w, prefill, note }: { w: WalletAssets; prefill?: Swap
       {stuck.length > 0 && <Notice tone="info">Left out: coins on {stuck.map((k) => CHAINS[k].name).join(" and ")} — swaps and bridges aren&apos;t available there yet. You can still send them on that network.</Notice>}
       <Panel title={`1 · What are you swapping? (${items.length})`}>
         {items.length === 0 ? (
-          <Empty title="No coins picked yet" body="Go back to your wallet, tap the coins you want to swap, then come back." action={<Btn size="sm" variant="outline" onClick={() => setScreen({ name: "home" })}>Pick tokens</Btn>} />
+          <Empty art="coins" title="No coins picked yet" body="Go back to your wallet, tap the coins you want to swap, then come back." action={<Btn size="sm" variant="outline" onClick={() => setScreen({ name: "home" })}>Pick tokens</Btn>} />
         ) : (
           <ul className="divide-y divide-[var(--si-line)]">
             {items.map(({ asset: a, amount }) => (

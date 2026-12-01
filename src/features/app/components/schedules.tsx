@@ -408,7 +408,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
     },
   });
 
-  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><Empty icon={<CalendarClock className="size-5" />} title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
+  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><Empty art="plans" title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
 
   const err = toggle.error || cancel.error;
   return (

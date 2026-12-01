@@ -174,7 +174,7 @@ export function HistoryPanel({ assets = [] }: { assets?: TokenAsset[] }) {
       <HistoryOverflow named={named} year={year} onYear={downloadYear} onClear={async () => { if (await ask(CLEAR_HISTORY)) setHistory([]); }} />
     </> : null}>
       {history.length === 0 ? (
-        <Empty title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
+        <Empty art="history" title="No launches yet" body="Your sends and swaps show up here, saved to your account so they follow you to any device." />
       ) : (
         <ScrollFade label="History">
           <ol className="si-timeline relative ml-3 border-l border-[var(--si-line)]">{named.map((h) => <HistoryRow key={h.id} h={h} assets={assets} />)}</ol>
@@ -384,7 +384,7 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
           </div>
         )}
         {book.length === 0 ? (
-          <Empty title="No contacts" body='Save people once, then just say "send 10 USDC to mom".' />
+          <Empty art="contacts" title="No contacts" body='Save people once, then just say "send 10 USDC to mom".' />
         ) : (
           <ul className="divide-y divide-[var(--si-line)]">
             {shownBook.map((c) => {
@@ -481,7 +481,7 @@ function CrewsPanel({ assets }: { assets: TokenAsset[] }) {
       {editing === "new" && <CrewForm assets={assets} onCancel={() => setEditing(null)} onSave={(c) => { setCrews([...crews, { ...c, id: uid(), createdAt: Date.now() }]); setEditing(null); }} />}
       {err && <div className="px-3 pb-2"><Notice tone="error">{err}</Notice></div>}
       {crews.length === 0 ? (
-        <Empty title="No crews" body={book.length ? "Group contacts with set amounts, then repeat the whole batch in one tap (you still review & sign). Tap New crew to start." : "A crew is a group of saved contacts with set amounts. Save a contact first, then you can build a crew here."} />
+        <Empty art="crews" title="No crews" body={book.length ? "Group contacts with set amounts, then repeat the whole batch in one tap (you still review & sign). Tap New crew to start." : "A crew is a group of saved contacts with set amounts. Save a contact first, then you can build a crew here."} />
       ) : (
         <ul className="divide-y divide-[var(--si-line)]">
           {crews.map((c) => (

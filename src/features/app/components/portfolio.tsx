@@ -225,7 +225,7 @@ export function AssetList({ w }: { w: WalletAssets }) {
           ))}
         </ul>
       ) : w.addresses.length === 0 ? null : shown.length === 0 && sol.length === 0 ? (
-        <Empty
+        <Empty art="coins"
           title={hideDust && dustCount ? "Only small balances here" : "No coins found yet"}
           body={hideDust && dustCount ? `${dustCount} coin${dustCount === 1 ? " is" : "s are"} worth under $1 — untick “Hide <$1” to see ${dustCount === 1 ? "it" : "them"}.` : `We checked ${BALANCE_CHAINS.length} chains${w.addresses.length > 1 ? ` across ${w.addresses.length} wallets` : ""}. Just received something? Tap refresh in a minute.`}
           action={w.account && !w.isDemo && !w.isWatch && !(hideDust && dustCount) ? <FundWalletButton size="lg" className="mt-2" /> : undefined}

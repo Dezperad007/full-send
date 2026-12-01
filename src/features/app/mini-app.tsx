@@ -135,14 +135,14 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
         <div className={cn(wide && "lg:hidden")}>
           <Segmented label="Section" value={tab} onChange={setTab} options={[{ value: "portfolio", label: "Assets" }, { value: "scheduled", label: due ? `Plans · ${due}` : "Plans" }, { value: "history", label: "History" }, { value: "contacts", label: "Contacts" }]} />
         </div>
-        <div className={cn(tab !== "portfolio" && "hidden", wide && "lg:block")}>
+        <div className={cn(tab !== "portfolio" ? "hidden" : "si-view", wide && "lg:block")}>
           <AssetList w={w} />
           {!w.isWatch && !w.isDemo && <div className="mt-4"><EarnPanel /></div>}
         </div>
-        <div data-plans-anchor className={cn("scroll-mt-16", tab !== "scheduled" && "hidden", wide && "lg:hidden")}><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
+        <div data-plans-anchor className={cn("scroll-mt-16", tab !== "scheduled" ? "hidden" : "si-view", wide && "lg:hidden")}><SchedulesPanel assets={ws.assets} account={w.account ?? undefined} /></div>
         <div className={cn(tab !== "scheduled" && "hidden", wide && "lg:hidden")}>{w.account && <RequestComposer account={w.account} assets={ws.assets} isDemo={w.isDemo} />}<SolanaPanel /></div>
-        <div className={cn(tab !== "history" && "hidden", wide && "lg:hidden")}><HistoryPanel assets={ws.assets} /></div>
-        <div className={cn(tab !== "contacts" && "hidden", wide && "lg:hidden")}><ContactsPanel assets={ws.assets} /></div>
+        <div className={cn(tab !== "history" ? "hidden" : "si-view", wide && "lg:hidden")}><HistoryPanel assets={ws.assets} /></div>
+        <div className={cn(tab !== "contacts" ? "hidden" : "si-view", wide && "lg:hidden")}><ContactsPanel assets={ws.assets} /></div>
         <div className={cn(wide ? "lg:hidden" : "")}><InsightsCard w={w} /></div>
       </div>
       {wide && (

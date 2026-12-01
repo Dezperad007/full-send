@@ -1,3 +1,18 @@
+# v3.61 — Art, motion and micro-feedback polish
+
+**Asked:** improve the art, animations and graphics, then check for issues and improvements.
+
+- **Empty states now have illustrations.** History, Contacts, Crews, Plans, Trade search, Swap and the empty coin list each show a small chrome-and-ice vector scene (clock, contact, crew triangle, calendar, magnifier, coin pair, planet) in the app's palette instead of plain text. Fixed 96×72 box, self-hosted inline SVG (no new files or deps), gentle float + twinkle.
+- **Success moments.** The "FULL SENT." screen opens with a drawn check (ring, then tick). Each step in the progress list pops its icon when it finishes or fails, flashes a quick teal wash on success, and the progress bar glides with a soft glow.
+- **Tabs.** Switching Assets / Plans / History / Contacts now fades the new panel in (it used to snap).
+- **Loading shimmer.** Skeleton rows have a slightly brighter base and a wider, calmer sweep.
+- **Buttons.** The chrome primary button has a pressed state (dims and drops its glow) so taps feel physical on touch.
+- **Sign-in card.** The close ✕ is a round 36px target (was a bare 16px icon with a square focus box).
+- All new motion is decorative, stops under `prefers-reduced-motion`, and adds no layout shift. No global CSS on `[role=dialog]` or Privy.
+- Tests: `tests/v361-polish.test.tsx` (vitest now also picks up `.test.tsx`).
+- **Check results:** typecheck, lint, 557 tests and the production build pass. axe (WCAG A/AA) finds 0 violations on onboarding, home, Plans, History, Contacts and Trade at 360px; no page-level horizontal overflow at 320/360/412/1366; every `public/` asset referenced from `src` exists. Next.js 16.4.3 is flagged by `npm audit` (7 moderate advisories, mostly `use cache` / Edge runtime features this app doesn't use) — upgrade proposed, not applied.
+- **Rollback:** v3.60.1 — dpl_3YF3NdXVf6HPxba8R49N8s7zWgbD / 02aebe9.
+
 # v3.60.1 — Restore official chain icons on Trade chips
 
 **Asked:** chain filter chips on Trade showed broken-image icons.
