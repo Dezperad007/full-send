@@ -1,3 +1,11 @@
+# v3.61.1 — Next.js security patch, drop leftover V2 header label
+
+**Asked:** upgrade Next.js past the 7 moderate advisories, and fix the desktop header still saying V2 next to FULL SEND.
+
+- Next.js and `eslint-config-next` move from 16.4.3 to 16.4.6 (latest patched 16.4.x). The npm advisory feed reports no remaining Next advisories on 16.4.6. No other dependencies were bumped.
+- The dim "v2" label that only appeared next to the wordmark on `sm+` screens is gone, so the header matches the mobile wordmark (just FULL SEND, plus the environment chip).
+- **Rollback:** v3.61 — dpl_H1g6DNWneuuUPcdzEswxALAYgMLP / 32af24a.
+
 # v3.61 — Art, motion and micro-feedback polish
 
 **Asked:** improve the art, animations and graphics, then check for issues and improvements.

@@ -30,7 +30,6 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
       <div className="flex h-14 items-center gap-3">
         <HomeLink>
           <Wordmark className="text-lg" streak={false} />
-          <span className="hidden text-[10px] uppercase tracking-[0.2em] text-[var(--si-dim)] sm:inline">v2</span>
         </HomeLink>
         <span
           className="si-holo rounded-full border border-[var(--si-line-strong)] px-2 py-px text-[9px] font-semibold uppercase tracking-wider text-[var(--si-accent)]"
