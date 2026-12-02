@@ -2,7 +2,7 @@
 
 **Asked:** a complete check of the whole app for issues and improvements.
 
-- **Earn history no longer hangs.** Vercel showed 16 "Task timed out after 30 seconds" errors on `/api/earn/history` in 30 days (6 users). The RPC log scan now has a 17s overall budget (per-call timeouts shrink to what's left, retries stop at the deadline). On expiry it falls back to the Blockscout path / a clean 503 "unavailable" instead of a Vercel timeout page.
+- **Earn history no longer hangs.** Vercel showed 16 "Task timed out after 30 seconds" errors on `/api/earn/history` in 30 days (6 users). Root cause: the scan walks every 50k-block range from the vault's first block (≈240 ranges × 2 calls today, growing daily, and publicnode is the only free Base RPC that allows 50k ranges — drpc free allows 100 blocks, so that fallback was dead). Now the server scan has a 12s budget with 16 parallel calls (per-call timeouts shrink to what's left, retries stop at the deadline); on expiry it answers a clean 503 so the app's existing in-browser scan starts at once instead of after a 30s Vercel timeout. The in-browser scan now runs 10 calls in parallel (was 4) with a 25s budget.
 - **404 page** is now dark and on-brand (it was a bright white default page that flashed against the app), with a "Back to Full Send" button.
 - Tests: `tests/v362-audit-fixes.test.tsx`.
 - **Audit results (no change needed):** Supabase security advisors 0 findings, all 12 public tables RLS-enabled with no anon/authenticated grants; the three pg_cron jobs ran 0 failures in 7 days and the nightly stock check wrote 34 rows, 0 hidden; every API route returns 400/401 (never 5xx) for malformed input; all manifest/PWA/Farcaster/OG assets return 200; axe 0 violations; auto-pay is off (`/api/health` autopay=false).

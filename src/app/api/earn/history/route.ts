@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   const from = startBlockFor(vault, p.address, p.address.toLowerCase() === DEFAULT_VAULT_PIN.address.toLowerCase() ? PIN_START_BLOCK : 0);
   const ck = `${vault.toLowerCase()}:${owner.toLowerCase()}`;
   const hit = cache.get(ck);
-  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from }).catch(() => null);
+  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from, parallel: 16, budgetMs: 12_000 }).catch(() => null);
   if (scan) {
     const flows = [...(hit?.flows ?? []), ...scan.flows];
     cache.set(ck, { flows, head: scan.head, at: Date.now() });

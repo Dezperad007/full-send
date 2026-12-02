@@ -43,7 +43,7 @@ async function loadHistory(vault: string, owner: string): Promise<Basis | null> 
   } catch { /* fall through */ }
   try {
     const from = startBlockFor(vault);
-    const s = await scanEarnFlows({ vault, owner, fromBlock: from, parallel: 4 });
+    const s = await scanEarnFlows({ vault, owner, fromBlock: from, parallel: 10, budgetMs: 25_000 });
     if (s) return costBasis(s.flows);
     const get = async (kind: Flow["kind"]) => { const r = await fetch(earnLogsUrl(vault, owner, kind, from), { cache: "no-store" }); return r.ok ? parseEarnLogs(await r.json(), kind, owner) : null; };
     const [d, w] = await Promise.all([get("deposit"), get("withdraw")]);
