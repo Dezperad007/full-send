@@ -297,28 +297,30 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 .si-fade-x { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
 
 /* v3.63.1: shared horizontal chip-row scroller. Fades and arrows overlay (no layout shift). Desktop arrows only.
-   v3.63.2: arrows are smaller, mostly transparent at rest, and sit in the fade so they cover less chip text. */
+   v3.63.2: arrows are smaller, mostly transparent at rest, and sit in the fade so they cover less chip text.
+   v3.63.3: on a fine pointer, 30px gutters sit outside the scroll viewport so arrows never overlap a chip.
+            Both gutters are always reserved (no jump when an arrow hides). Touch layout is unchanged. */
 .si-hscroll { position: relative; margin-inline: -0.25rem; }
 .si-hscroll-scroller {
+  min-width: 0;
   padding-inline: 0.25rem;
-  scroll-padding-inline: 2.25rem;
+  scroll-padding-inline: 1.25rem;
   overscroll-behavior-x: contain;
   --si-h-fade-l: 0px;
   --si-h-fade-r: 0px;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--si-h-fade-l), #000 calc(100% - var(--si-h-fade-r)), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 var(--si-h-fade-l), #000 calc(100% - var(--si-h-fade-r)), transparent);
 }
-.si-hscroll-scroller[data-fade-l] { --si-h-fade-l: 2.25rem; }
-.si-hscroll-scroller[data-fade-r] { --si-h-fade-r: 2.25rem; }
+.si-hscroll-scroller[data-fade-l] { --si-h-fade-l: 1.25rem; }
+.si-hscroll-scroller[data-fade-r] { --si-h-fade-r: 1.25rem; }
 .si-hscroll-btn {
   display: none;
-  position: absolute;
-  top: 50%;
-  z-index: 1;
+  position: relative;
   place-items: center;
-  /* 36px hit area; the visible circle is the 26px ::before */
-  width: 2.25rem;
-  height: 2.25rem;
+  flex-shrink: 0;
+  /* 30px hit area; the visible circle is the 26px ::before */
+  width: 1.875rem;
+  height: 1.875rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -328,7 +330,6 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
   box-shadow: none;
   cursor: pointer;
   opacity: 0.4;
-  transform: translateY(-50%);
   transition: opacity .15s ease;
 }
 .si-hscroll-btn::before {
@@ -344,8 +345,6 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
   pointer-events: none;
 }
 .si-hscroll-btn > * { position: relative; z-index: 1; }
-.si-hscroll-btn[data-side="l"] { left: -0.3125rem; }
-.si-hscroll-btn[data-side="r"] { right: -0.3125rem; }
 .si-hscroll:hover .si-hscroll-btn,
 .si-hscroll-btn:hover,
 .si-hscroll-btn:focus-visible { opacity: 1; }
@@ -354,12 +353,24 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 .si-hscroll-btn:focus-visible { outline: none; color: var(--si-accent); }
 .si-hscroll-btn:focus-visible::before { outline: 2px solid var(--si-accent); outline-offset: 2px; border-color: var(--si-accent); }
 @media (hover: hover) and (pointer: fine) {
-  .si-hscroll-btn:not([hidden]) { display: grid; }
+  /* Always reserve 30px columns so showing/hiding an arrow does not shift chips.
+     Negative margin hangs the gutters in the surrounding space so the chip track keeps its width. */
+  .si-hscroll {
+    display: grid;
+    grid-template-columns: 1.875rem minmax(0, 1fr) 1.875rem;
+    align-items: center;
+    margin-inline: calc(-0.25rem - 1.875rem);
+  }
+  .si-hscroll-scroller { grid-column: 2; grid-row: 1; }
+  .si-hscroll-btn[data-side="l"] { grid-column: 1; grid-row: 1; justify-self: center; }
+  .si-hscroll-btn[data-side="r"] { grid-column: 3; grid-row: 1; justify-self: center; }
+  .si-hscroll-btn:not([hidden]) { display: grid; position: relative; }
 }
 @media (prefers-reduced-motion: reduce) {
   .si-hscroll-scroller { scroll-behavior: auto; }
   .si-hscroll-btn { transition: none; }
 }
+
 
 @media (prefers-reduced-motion: reduce) {
   .si-grain, .si-live::after, .si-scanfocus::before, .si-stagger > *, .si-alloc > span, .si-alloc::after, .si-sheet, .si-view, .si-orbit-spin, .si-radar-sweep, .si-arc, .si-tick, .si-boot-line { animation: none !important; }

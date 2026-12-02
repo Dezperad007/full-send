@@ -1,3 +1,11 @@
+# v3.63.3 — Chip-row arrows sit beside the chips, not on them
+
+**Asked:** move the arrows over just a bit so they aren't overlapping the end.
+
+- On a mouse or trackpad, each chip row reserves a 30px gutter on both sides, outside the scroll viewport, and the arrows live in those gutters. Both sides stay reserved so a hidden arrow (at the start or end) does not shift the chips. When you scroll all the way to the end, the last chip is fully visible — it is never under an arrow. The gutters hang in the surrounding space so the chip track keeps its width. Touch layout is unchanged. The 40% rest opacity, hover/focus, and reduced-motion behavior from v3.63.2 are unchanged.
+- Tests: `tests/v3633-hscroll-gutter.test.ts`.
+- **Rollback:** v3.63.2 — dpl_AF2Rh4erCuuPfifsz9LYJBaW1aJb / 5afce78.
+
 # v3.63.2 — Quieter chip-row arrows
 
 **Asked:** the scroll arrows were a little in the way; also make them kind of transparent.
