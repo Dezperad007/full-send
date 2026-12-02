@@ -1,3 +1,11 @@
+# v3.63.2 — Quieter chip-row arrows
+
+**Asked:** the scroll arrows were a little in the way; also make them kind of transparent.
+
+- Arrows are a 26px glassy circle (36px hit area) instead of a solid 28px disc, sit in the edge fade (slightly stronger fade), and rest at 40% opacity with a thin border and blur. They go solid on row hover, arrow hover, or keyboard focus. Still desktop-pointer only; reduced motion skips the fade-in. Touch, labels, and layout are unchanged.
+- Tests: `tests/v3632-hscroll-arrows.test.ts`.
+- **Rollback:** v3.63.1 — dpl_GmqnjrKkVS3VLxbv8KDuxPthpov3 / 073286c.
+
 # v3.63.1 — Trade (and other) chip rows scroll on a pointer
 
 **Asked:** the Trade category, chain and Trending chip rows couldn't be scrolled right on a PC (~1024px wide).

@@ -132,10 +132,10 @@ export function HScroll({ children, className, ...rest }: { children: ReactNode;
         {children}
       </div>
       <button type="button" className={btn} data-side="l" hidden={!edges.left} aria-label="Scroll left" tabIndex={edges.left ? 0 : -1} onClick={() => step(-1)}>
-        <ChevronLeft className="size-4" aria-hidden />
+        <ChevronLeft className="size-3.5" aria-hidden />
       </button>
       <button type="button" className={btn} data-side="r" hidden={!edges.right} aria-label="Scroll right" tabIndex={edges.right ? 0 : -1} onClick={() => step(1)}>
-        <ChevronRight className="size-4" aria-hidden />
+        <ChevronRight className="size-3.5" aria-hidden />
       </button>
     </div>
   );
