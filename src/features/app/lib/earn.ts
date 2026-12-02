@@ -159,14 +159,18 @@ export function flowsFromRpcLogs(logs: RpcLog[], owner: string): Flow[] | null {
 /** Every Deposit/Withdraw for `owner` on `vault` between fromBlock and the chain head, via chunked eth_getLogs
  *  (owner-filtered topics, so results stay tiny). Tries each RPC in turn; returns null if none can cover the range.
  *  Works in the browser and on the server. */
-export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number; retryMs?: number }): Promise<{ flows: Flow[]; head: number } | null> {
+export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number; retryMs?: number; budgetMs?: number }): Promise<{ flows: Flow[]; head: number } | null> {
   if (!ADDR.test(o.vault) || !ADDR.test(o.owner)) return null;
+  // v3.62: overall time budget so a slow RPC can't run into the 30s function limit (16 timeouts in 30 days). On expiry we return null and the route falls back / answers 503 instead of hanging.
+  const deadline = Date.now() + (o.budgetMs ?? 17_000);
   const f: FetchLike = o.fetch ?? ((u, i) => fetch(u, i));
   const T = topicFor(o.owner);
   for (const rpc of o.rpcs ?? EARN_LOG_RPCS) {
     try {
       const once = async (method: string, params: unknown[]) => {
-        const r = await f(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(o.timeoutMs ?? 8000) });
+        const left = deadline - Date.now();
+        if (left <= 250) throw new Error("budget");
+        const r = await f(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(Math.min(o.timeoutMs ?? 8000, left)) });
         if (!r.ok) throw new Error("http");
         const j = (await r.json()) as { result?: unknown; error?: unknown };
         if (j.error || j.result === undefined) throw new Error("rpc");
@@ -176,7 +180,7 @@ export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock
       const call = async (method: string, params: unknown[]) => {
         for (let k = 0; ; k++) {
           try { return await once(method, params); }
-          catch (e) { if (k >= 2) throw e; await new Promise((r) => setTimeout(r, (o.retryMs ?? 400) * (k + 1))); }
+          catch (e) { if (k >= 2 || Date.now() >= deadline) throw e; await new Promise((r) => setTimeout(r, (o.retryMs ?? 400) * (k + 1))); }
         }
       };
       const head = Number(BigInt(String(await call("eth_blockNumber", []))));
@@ -197,6 +201,7 @@ export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock
       const flows = flowsFromRpcLogs(logs, o.owner);
       if (flows) return { flows, head };
     } catch { /* next RPC */ }
+    if (Date.now() >= deadline) break;
   }
   return null;
 }
