@@ -1,3 +1,16 @@
+# v3.64 — Themed push notifications
+
+**Asked:** push notifications where it makes sense — definitely scheduled sends/reminders — in our theme.
+
+- Built on the existing free Web Push stack (VAPID keys were already set; subscriptions already per-wallet, multi-device, pruned on 404/410/403). Opt-in only.
+- Notifications: **payment due**, **coming up** (~1h before a payment that needs your wallet approval), **Auto-pay result** (sent / needs a look), **funds received** (existing alert, now themed). A paid request or incoming link is an incoming transfer, so it rides the funds-received alert. Earn withdrawals are instant, so no notification.
+- Themed: "Full Send · …" titles, app icon + monochrome badge (`icons/badge-96.png`), one tag per category (new replaces old, no stacking), generic copy (no amounts/addresses). Buttons: **Review**, and **Snooze 1h** on due alerts (signed per-device token → `/api/push/snooze`, one more nudge from the 5-minute cron; table `si_push_snoozes`, RLS forced).
+- The "payment due" setting in Alerts now also governs web push (previously ignored).
+- Prompt appears once after you save a schedule (never on first load); Settings → Alerts has a "Phone alerts on this device" switch. Turning it on sends one sample. iOS: hint to add to Home Screen (16.4+).
+- Tapping opens the app only; nothing is signed or sent from a notification.
+- Tests: `tests/v364-push.test.ts`. Migration `drizzle/0016_si_push_snoozes.sql`.
+- **Rollback:** v3.63.3 — dpl_tKp6hBdnYSj4foiJ9gQqnuGAG81j / 96a1a85 (the extra table is harmless).
+
 # v3.63.3 — Chip-row arrows sit beside the chips, not on them
 
 **Asked:** move the arrows over just a bit so they aren't overlapping the end.

@@ -1,5 +1,6 @@
 "use client";
 
+import { PushNudge } from "@/features/app/components/push-toggle";
 import { X } from "lucide-react";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -257,6 +258,7 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
         <ScheduleComposer lines={composed} initial={schedule} isDemo={w.isDemo} account={w.account ?? undefined} assets={w.assets} onAddLines={(more) => setLines((ls) => [...(ls ?? composed), ...more])} saveId={SCHED_SAVE_ID} onSaved={() => { setRepeat(false); setSavedMsg("Schedule saved — nothing was sent. When it's due you'll get a ready-made payment to review and sign. Find it under Scheduled."); }} />
       )}
       {savedMsg && <Notice tone="ok">{savedMsg}</Notice>}
+      {savedMsg && <PushNudge account={w.account ?? undefined} />}
       {build.error && <Notice tone="error">Couldn&apos;t prepare this send: {build.error.message}. {errFix(build.error) ?? "Check the amounts and try again."}</Notice>}
       {blockReason && <p className="px-1 text-center text-[11px] text-[var(--si-dim)]" aria-live="polite">{blockReason}</p>}
       <div className="si-safe-bottom si-dock sticky bottom-0 z-20 flex gap-2 py-2">

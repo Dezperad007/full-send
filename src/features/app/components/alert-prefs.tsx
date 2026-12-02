@@ -1,4 +1,5 @@
 "use client";
+import { PushDeviceRow } from "@/features/app/components/push-toggle";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,13 +46,14 @@ export function AlertPrefsPanel() {
       <h3 className="si-label text-[var(--si-accent)]">Alerts</h3>
       <p className="text-[11px] text-[var(--si-dim)]">Optional. Uses your timezone ({p?.tz ?? "detecting…"}). Quiet hours and a minimum amount keep dust and overnight noise out.</p>
       {!sessionToken(address) && <p className="text-[11px] text-[var(--si-amber)]">Sign in (same as sync) to change these.</p>}
+      <PushDeviceRow account={address} />
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={!!p?.received} disabled={save.isPending || !p} onChange={(e) => save.mutate({ received: e.target.checked })} />
         Notify me when I receive funds (USDC / ETH family, above ${p?.minAmount ?? "1"})
       </label>
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={p?.due !== false} disabled={save.isPending || !p} onChange={(e) => save.mutate({ due: e.target.checked })} />
-        Notify me when a scheduled payment is due
+        Notify me when a scheduled payment is due (plus a heads-up about an hour before, and Auto-pay results)
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[10px] uppercase text-[var(--si-dim)]">Quiet from

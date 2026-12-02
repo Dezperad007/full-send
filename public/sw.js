@@ -1,5 +1,5 @@
 /* Full Send service worker — offline shell only. Never caches API, RPC or wallet traffic. */
-const VERSION = "fullsend-v2-6";
+const VERSION = "fullsend-v2-7";
 /* v3.63: build assets live in their own capped cache (oldest dropped first) so years of deploys can't pile up on a phone. */
 const RUNTIME = VERSION + "-rt";
 const MAX_RUNTIME = 150;
@@ -45,17 +45,29 @@ self.addEventListener("fetch", (e) => {
   }
 });
 
-/* Web Push: due-schedule nudges. Payload is a title/body/url only — opening the app never signs anything. */
+/* Web Push (v3.64, themed): payloads carry a title/body/url/tag and an optional signed snooze token — never amounts or addresses.
+   Tapping opens the app; nothing here signs or sends. "Snooze 1h" asks the server for one more nudge on this device. */
 self.addEventListener("push", (e) => {
-  let d = { title: "Full Send", body: "A scheduled payment is ready to review.", url: "/?tab=scheduled" };
+  let d = { title: "Full Send", body: "A scheduled payment is ready to review.", url: "/?tab=scheduled", tag: "fs-due", actions: [{ action: "review", title: "Review" }] };
   try { if (e.data) d = { ...d, ...e.data.json() }; } catch { /* plain text */ }
-  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/";
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "fullsend-due", renotify: true, data: { url } }));
+  const url = typeof d.url === "string" && /^\/(?!\/)/.test(d.url) ? d.url : "/";
+  const actions = (Array.isArray(d.actions) ? d.actions : []).filter((a) => a && (a.action === "review" || (a.action === "snooze" && d.snooze))).slice(0, 2).map((a) => ({ action: a.action, title: String(a.title).slice(0, 24) }));
+  e.waitUntil(self.registration.showNotification(String(d.title).slice(0, 80), {
+    body: String(d.body).slice(0, 200), icon: "/icons/icon-192.png", badge: "/icons/badge-96.png",
+    tag: typeof d.tag === "string" ? d.tag.slice(0, 32) : "fs-due", renotify: true, actions, data: { url, snooze: d.snooze || null },
+  }));
 });
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || "/";
+  const data = e.notification.data || {};
+  if (e.action === "snooze" && data.snooze) {
+    e.waitUntil(
+      self.registration.pushManager.getSubscription().then((sub) => sub && fetch("/api/push/snooze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint, token: data.snooze }) })).catch(() => undefined),
+    );
+    return;
+  }
+  const url = data.url || "/";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => new URL(c.url).origin === self.location.origin);

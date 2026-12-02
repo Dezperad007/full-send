@@ -17,6 +17,7 @@ export interface PushStore {
   save(s: PushSub): Promise<void>;
   remove(endpoint: string, owner: string): Promise<void>;
   forOwners(owners: string[]): Promise<PushSub[]>;
+  ownerOf(endpoint: string): Promise<string | null>;
 }
 
 export function memoryPushStore(): PushStore {
@@ -25,6 +26,7 @@ export function memoryPushStore(): PushStore {
     async save(s) { m.set(s.endpoint, s); },
     async remove(e, o) { if (m.get(e)?.owner === o) m.delete(e); },
     async forOwners(os) { return [...m.values()].filter((s) => os.includes(s.owner)); },
+    async ownerOf(e) { return m.get(e)?.owner ?? null; },
   };
 }
 
@@ -43,6 +45,7 @@ export async function getPushStore(): Promise<PushStore | null> {
       if (row?.owner === o) await db.delete(pushSubs).where(eq(pushSubs.endpoint, e));
     },
     async forOwners(os) { return os.length ? db.select().from(pushSubs).where(inArray(pushSubs.owner, os)) : []; },
+    async ownerOf(e) { return (await db.select({ o: pushSubs.owner }).from(pushSubs).where(eq(pushSubs.endpoint, e)).limit(1))[0]?.o ?? null; },
   };
   return _store;
 }
@@ -66,27 +69,43 @@ export async function webPushSender(): Promise<Sender | null> {
   };
 }
 
-/** One notification per owner with due reminders. Payload carries NO amounts/addresses — just a nudge to open the app and review. */
-export async function notifyDue(store: PushStore, send: Sender, dueByOwner: Map<string, number>): Promise<{ sent: number; pruned: number }> {
+import { PUSH_COPY, toPayload, type PushMessage } from "@/features/app/lib/push-messages";
+import { issueSnoozeToken } from "@/lib/server/push-snooze";
+
+/** One themed message per owner, to every device they've opted in. Gone subscriptions (404/410/403) are pruned.
+ *  Payloads carry NO amounts or addresses — only a nudge to open the app and review. Snooze-capable messages get a per-device signed token. */
+export async function notifyMessages(store: PushStore, send: Sender, byOwner: Map<string, PushMessage>): Promise<{ sent: number; pruned: number }> {
   let sent = 0, pruned = 0;
-  const subs = await store.forOwners([...dueByOwner.keys()]);
-  for (const s of subs) {
-    const n = dueByOwner.get(s.owner) ?? 0;
-    const payload = JSON.stringify({ title: "Full Send · payment due", body: `${n} scheduled payment${n === 1 ? " is" : "s are"} ready for you to review.`, url: "/?tab=scheduled" });
-    const r = await send(s, payload);
+  for (const s of await store.forOwners([...byOwner.keys()])) {
+    const m = byOwner.get(s.owner);
+    if (!m) continue;
+    const wantsSnooze = m.actions.some((a) => a.action === "snooze") && privateConfig.sessionSecret.length >= 32;
+    const r = await send(s, toPayload(m, wantsSnooze ? { snooze: issueSnoozeToken(privateConfig.sessionSecret, s.endpoint) } : undefined));
     if (r.gone) { await store.remove(s.endpoint, s.owner); pruned++; } else sent++;
   }
   return { sent, pruned };
 }
 
-/** Per-owner custom notification (Auto-pay results). Payloads never contain amounts or addresses. */
+/** One notification per owner with due reminders. */
+export async function notifyDue(store: PushStore, send: Sender, dueByOwner: Map<string, number>): Promise<{ sent: number; pruned: number }> {
+  return notifyMessages(store, send, new Map([...dueByOwner].map(([o, n]) => [o, PUSH_COPY.due(n)])));
+}
+
+/** Heads-up ~1h before a reminder-mode schedule is due. */
+export async function notifyAhead(store: PushStore, send: Sender, byOwner: Map<string, number>): Promise<{ sent: number; pruned: number }> {
+  return notifyMessages(store, send, new Map([...byOwner].map(([o, n]) => [o, PUSH_COPY.ahead(n)])));
+}
+
+/** Per-owner custom notification (Auto-pay results). */
 export async function notifyOwners(store: PushStore, send: Sender, byOwner: Map<string, { title: string; body: string; url?: string }>): Promise<{ sent: number; pruned: number }> {
-  let sent = 0, pruned = 0;
-  for (const s of await store.forOwners([...byOwner.keys()])) {
-    const m = byOwner.get(s.owner);
-    if (!m) continue;
-    const r = await send(s, JSON.stringify({ title: m.title, body: m.body, url: m.url ?? "/?tab=scheduled" }));
-    if (r.gone) { await store.remove(s.endpoint, s.owner); pruned++; } else sent++;
-  }
-  return { sent, pruned };
+  return notifyMessages(store, send, new Map([...byOwner].map(([o, m]) => [o, { ...PUSH_COPY.result(m.title, m.body), url: m.url ?? "/?tab=scheduled" }])));
+}
+
+/** Send one message to a single device (used when a Snooze comes due). */
+export async function notifyEndpoint(store: PushStore, send: Sender, owner: string, endpoint: string, m: PushMessage): Promise<boolean> {
+  const s = (await store.forOwners([owner])).find((x) => x.endpoint === endpoint);
+  if (!s) return false;
+  const r = await send(s, toPayload(m));
+  if (r.gone) { await store.remove(s.endpoint, s.owner); return false; }
+  return true;
 }

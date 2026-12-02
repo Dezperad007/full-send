@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, gt, lte } from "drizzle-orm";
 import { schedules } from "@/db/schema";
 
 export type ScheduleRow = typeof schedules.$inferSelect;
@@ -11,6 +11,8 @@ export interface ScheduleStore {
   insert(row: NewSchedule): Promise<void>;
   update(id: string, patch: Partial<ScheduleRow>): Promise<void>;
   due(now: number, limit: number): Promise<ScheduleRow[]>;
+  /** Active schedules whose next run falls in (from, to] — used for the "due in about an hour" heads-up. */
+  upcoming(from: number, to: number, limit: number): Promise<ScheduleRow[]>;
   /** Atomic compare-and-set on nextRunAt: true only for the one caller that wins this run (overlapping schedulers). */
   claim(id: string, expectedNextRunAt: number, patch: Partial<ScheduleRow>): Promise<boolean>;
 }
@@ -29,6 +31,7 @@ export function memoryStore(): ScheduleStore {
     async update(id, patch) { const r = rows.get(id); if (r) rows.set(id, { ...r, ...patch }); },
     async claim(id, expected, patch) { const r = rows.get(id); if (!r || r.status !== "active" || r.nextRunAt !== expected) return false; rows.set(id, { ...r, ...patch }); return true; },
     async due(now, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
+    async upcoming(from, to, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt > from && r.nextRunAt <= to).slice(0, limit); },
   };
 }
 
@@ -49,6 +52,7 @@ export async function getStore(): Promise<ScheduleStore | null> {
       return r.length === 1;
     },
     async due(now, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), lte(schedules.nextRunAt, now))).limit(limit); },
+    async upcoming(from, to, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), gt(schedules.nextRunAt, from), lte(schedules.nextRunAt, to))).limit(limit); },
   };
   return _store;
 }

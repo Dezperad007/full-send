@@ -3,6 +3,7 @@ import { privateConfig } from "@/config/private-config";
 import { cronAuthorized } from "@/lib/server/session";
 import { getAlertStore } from "@/lib/server/alerts";
 import { getPushStore, webPushSender } from "@/lib/server/push";
+import { PUSH_COPY, toPayload } from "@/features/app/lib/push-messages";
 import { notifyFid } from "@/lib/server/fc-notify";
 import { formatReceivedBody, inQuietHours, localHourInTz, receivableItems } from "@/features/app/lib/alerts";
 import { parseRoutescan, scanBaseTransfers, type ActivityItem } from "@/features/app/lib/activity";
@@ -35,7 +36,7 @@ async function tick() {
     if (!items.length) continue;
     const newest = Math.max(...items.map((i) => i.ts ?? 0), p.cursorMs);
     const body = formatReceivedBody(items.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)));
-    const payload = JSON.stringify({ title: "Full Send · funds received", body, url: "/?tab=history" });
+    const payload = toPayload(PUSH_COPY.received(body));
     if (ps && sender) {
       const subs = await ps.forOwners([p.owner]);
       for (const s of subs) {

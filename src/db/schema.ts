@@ -214,3 +214,11 @@ export const earnEvents = pgTable("si_earn_events", {
   assets: numeric("assets").notNull(),
   shares: numeric("shares").notNull(),
 }, (t) => [primaryKey({ name: "si_earn_events_pk", columns: [t.vault, t.block, t.logIndex] }), index("si_earn_events_owner_idx").on(t.vault, t.owner)]);
+
+/** v3.64 "Snooze 1h" on a push notification: one pending nudge per device endpoint (server-only, no amounts or addresses). */
+export const pushSnoozes = pgTable("si_push_snoozes", {
+  endpoint: text("endpoint").primaryKey(),
+  owner: text("owner").notNull(),
+  dueAt: bigint("due_at", { mode: "number" }).notNull(),
+  kind: text("kind").notNull(),
+}, (t) => [index("si_push_snoozes_due").on(t.dueAt)]);
