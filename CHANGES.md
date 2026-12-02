@@ -1,3 +1,19 @@
+# v3.63 — Durable Earn history, safer deps, lighter loads
+
+**Asked:** do everything possible from the v3.62 recommended list (no paid RPC, no risky majors, never defer Privy).
+
+- **Earn history answers in under a second.** New Supabase tables `si_earn_cursor` (one row per vault: last fully scanned block) and `si_earn_events` (every Deposit/Withdraw on the vault, tagged with the share owner), RLS forced, no anon/authenticated access, writes only by the server role (`drizzle/0015_si_earn_events.sql`). A request now scans only the blocks after the cursor (seconds of chain, 1 call), saves progress, and answers from the table. Backfilled once (the pinned Steakhouse Prime vault has 5 events in ~237 50k-block ranges). Prod before: 504 after 30s / 503 after 12.7s; after: 200 in 0.26–0.9s. If the cursor ever falls more than ~1 day behind, the server saves what it scanned and answers 503 so the in-browser scan still runs. Big public Morpho vaults keep the old path (too many events to store).
+- **Dependencies.** Privy react-auth 3.51.0→3.52.2, privy wagmi 4.0.19→4.0.20, wagmi 2.19.1→2.19.5, viem 2.57.13→2.58.8, react-query, jose, sonner, tailwind-merge, tailwind/postcss and lint tooling to latest patch/minor; in-major overrides for ws, hono, cross-spawn, basic-ftp, glob, turbo. `pnpm audit`: 1 critical / 7 high / 21 moderate / 2 low → 0 / 3 / 14 / 1. The rest need majors inside Privy/WalletConnect/Farcaster/Solana SDKs (zod 3→4, uuid, stream-json, color-string, minimatch) and were left.
+- **WalletConnect wallet list fetched once per load (was twice, ~187KB each).** Privy fetched it with its built-in default id, then again when the dashboard config arrived; the app now passes the dashboard's public project id up front.
+- **Share sheet** in the header and payment-request card now loads only when opened.
+- **Images.** Farcaster store screenshots 4.39MB→1.69MB (same 1284×2778 PNG), app icon/logo 547KB→359KB (still 1024² RGB PNG, no alpha), icon-512 172→51KB, maskable-512 137→87KB, OG/hero images ~45–58% smaller.
+- **Service worker** keeps build assets in a separate cache capped at 150 files (oldest dropped); old caches are cleared on update.
+- **Offline command parser** (used when Grok is unavailable) now understands "pay @bob 5 usdc", "10usdc", "trade/exchange/convert X to Y", "bridge 20 usdc from base to arbitrum", and "send $10 to alice.eth" (USDC, with a warning shown on review).
+- **Dead RPC removed:** drpc's free tier allows 100-block log ranges, so it could never serve the Earn scan.
+- **Not changed:** inline CSS stays on (turning it off cut the home HTML 705KB→27KB but delayed first paint 1.4s→3.5s on a throttled phone); the home page stays dynamic because its Farcaster embed metadata reads the link's query string.
+- Tests: `tests/v363-earn-durable.test.ts`, `tests/v363-localparse.test.ts`.
+- **Rollback:** v3.62 — dpl_FWJkGWBF4CPq6LJNTYC9PvkNGVWz / 517be79 (the new Supabase tables are additive and unused by v3.62).
+
 # v3.62 — Full-app audit: Earn history timeout guard, branded 404
 
 **Asked:** a complete check of the whole app for issues and improvements.

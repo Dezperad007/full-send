@@ -97,8 +97,10 @@ const nextConfig: NextConfig = {
   },
   devIndicators: false,
   productionBrowserSourceMaps: process.env.SRC_MAPS === "1",
-  // v3.63: inlineCss removed. The CSS grew to ~220KB and Next inlined it three times per page (a <style> tag plus twice in
-  // the RSC payload: ~470KB of the 705KB home HTML). As a normal stylesheet it's downloaded once and cached.
+  // Inline the CSS into the HTML: removes a render-blocking request on slow mobile links.
+  // v3.63 measured turning this off: HTML 705KB→27KB raw (61KB→6KB brotli), but first paint went 1.4s→3.5s on a throttled
+  // phone because the stylesheet queues behind the JS preloads. Kept on; shrinking the CSS itself is the better lever.
+  experimental: { inlineCss: true },
   reactCompiler: true,
 };
 
