@@ -132,11 +132,11 @@ export function applyFlow(b: Basis, f: Pick<Flow, "kind" | "assets" | "shares">)
   return costBasis([{ kind: "deposit", assets: b.principal, shares: b.shares, block: 0, index: 0 }, { ...f, block: 1, index: 0 }]);
 }
 
-/** v3.33: free, keyless Base RPCs that serve eth_getLogs over wide ranges (publicnode: 50k blocks; drpc free: 10k).
+/** v3.33: free, keyless Base RPCs that serve eth_getLogs over wide ranges (publicnode: 50k blocks).
+ *  v3.63: drpc removed — its free tier only allows 100-block ranges, so it could never cover the scan.
  *  Blockscout's API now answers servers and browsers with a Cloudflare challenge, so it's only a last resort. */
 export const EARN_LOG_RPCS: ReadonlyArray<{ url: string; span: number }> = [
   { url: "https://base-rpc.publicnode.com", span: 50_000 },
-  { url: "https://base.drpc.org", span: 10_000 },
 ];
 
 type RpcLog = { topics?: string[]; data?: string; blockNumber?: string; logIndex?: string };
@@ -202,6 +202,75 @@ export async function scanEarnFlows(o: { vault: string; owner: string; fromBlock
       if (flows) return { flows, head };
     } catch { /* next RPC */ }
     if (Date.now() >= deadline) break;
+  }
+  return null;
+}
+
+/* ─── v3.63 durable Earn history: scan a whole vault (every owner) once, then only new blocks ─── */
+
+export type VaultEvent = Flow & { owner: string };
+const topicAddr = (t: string | undefined) => (t && /^0x[0-9a-f]{64}$/.test(t) ? "0x" + t.slice(26) : null);
+
+/** Every Deposit/Withdraw in raw eth_getLogs entries, tagged with the share owner. Null on malformed data. Pure — unit tested. */
+export function vaultEventsFromRpcLogs(logs: RpcLog[]): VaultEvent[] | null {
+  const out: VaultEvent[] = [];
+  for (const l of logs) {
+    const t = (l.topics ?? []).map((x) => String(x).toLowerCase());
+    const kind = t[0] === DEPOSIT_TOPIC ? "deposit" : t[0] === WITHDRAW_TOPIC ? "withdraw" : null;
+    if (!kind) continue;
+    const owner = topicAddr(t[kind === "deposit" ? 2 : 3]);
+    const d = String(l.data ?? "");
+    if (!owner || !HEX.test(d) || d.length < 2 + 128) return null;
+    out.push({ kind, owner, assets: BigInt("0x" + d.slice(2, 66)), shares: BigInt("0x" + d.slice(66, 130)), block: Number(l.blockNumber), index: Number(l.logIndex ?? 0) });
+  }
+  return out;
+}
+
+/** Scans `vault` for all Deposit/Withdraw events from `fromBlock`, in block order, until the head or the time budget.
+ *  Returns how far it got (`scannedTo` is the last block fully covered; fromBlock-1 when nothing finished) so callers can
+ *  save progress and resume. Null only when no RPC answered at all. */
+export async function scanVaultEvents(o: { vault: string; fromBlock: number; fetch?: FetchLike; rpcs?: ReadonlyArray<{ url: string; span: number }>; parallel?: number; timeoutMs?: number; budgetMs?: number }): Promise<{ events: VaultEvent[]; scannedTo: number; head: number } | null> {
+  if (!ADDR.test(o.vault)) return null;
+  const deadline = Date.now() + (o.budgetMs ?? 10_000);
+  const f: FetchLike = o.fetch ?? ((u, i) => fetch(u, i));
+  for (const rpc of o.rpcs ?? EARN_LOG_RPCS) {
+    const once = async (method: string, params: unknown[]) => {
+      const left = deadline - Date.now();
+      if (left <= 250) throw new Error("budget");
+      const r = await f(rpc.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(Math.min(o.timeoutMs ?? 6000, left)) });
+      if (!r.ok) throw new Error("http");
+      const j = (await r.json()) as { result?: unknown; error?: unknown };
+      if (j.error || j.result === undefined) throw new Error("rpc");
+      return j.result;
+    };
+    const call = async (method: string, params: unknown[]) => {
+      for (let k = 0; ; k++) {
+        try { return await once(method, params); }
+        catch (e) { if (k >= 2 || Date.now() >= deadline) throw e; await new Promise((r) => setTimeout(r, 300 * (k + 1))); }
+      }
+    };
+    let head: number;
+    try { head = Number(BigInt(String(await call("eth_blockNumber", [])))); } catch { if (Date.now() >= deadline) break; continue; }
+    if (!Number.isFinite(head)) continue;
+    const events: VaultEvent[] = [];
+    let scannedTo = o.fromBlock - 1;
+    const hex = (n: number) => "0x" + n.toString(16);
+    const P = o.parallel ?? 12;
+    while (scannedTo < head && Date.now() < deadline) {
+      const ranges: Array<[number, number]> = [];
+      for (let b = scannedTo + 1; b <= head && ranges.length < P; b += rpc.span) ranges.push([b, Math.min(head, b + rpc.span - 1)]);
+      let part: unknown[];
+      try {
+        part = await Promise.all(ranges.map(([a, b]) => call("eth_getLogs", [{ address: o.vault, fromBlock: hex(a), toBlock: hex(b), topics: [[DEPOSIT_TOPIC, WITHDRAW_TOPIC]] }])));
+      } catch { break; } // keep what's done; the next request resumes here
+      const batch: VaultEvent[] = [];
+      let bad = false;
+      for (const p of part) { const ev = Array.isArray(p) ? vaultEventsFromRpcLogs(p as RpcLog[]) : null; if (!ev) { bad = true; break; } batch.push(...ev); }
+      if (bad) break;
+      events.push(...batch);
+      scannedTo = ranges[ranges.length - 1][1];
+    }
+    return { events, scannedTo, head };
   }
   return null;
 }

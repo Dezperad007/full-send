@@ -150,8 +150,21 @@ export function localParse(command: string, ctx: { tz?: string; now?: number } =
   return out;
 }
 
+/** v3.63 offline fallback: rewrite common phrasings into the shapes below before matching.
+ *  "10usdc" → "10 usdc"; "pay @bob 5 usdc" → "pay 5 usdc to @bob"; "exchange/trade/convert 10 usdc to eth" → swap. Pure — unit tested. */
+export function normalizeCommand(raw: string): string {
+  let t = raw.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  t = t.replace(/\b(\d[\d.,]*)(?!x[0-9a-f])([a-z]{2,})\b/gi, (m, n: string, w: string) => (/^(k|m|usd|bucks|dollars?)$/i.test(w) ? m : `${n} ${w}`));
+  t = t.replace(/^(?:please |can you |could you |i want to |i'd like to )+/i, "");
+  t = t.replace(/^(exchange|trade|convert) (?=\S+ (?:of )?\w+ (?:to|into|for) \w+)/i, "swap ");
+  const who = "(@[\\w.-]+|0x[0-9a-fA-F]{40}|[\\w-]+\\.(?:eth|base\\.eth|sol|xyz|cb\\.id))";
+  const m = t.match(new RegExp(`^(send|pay|tip|give|transfer) ${who} (\\$?[\\d.,]+%?|all|max|half) ?(\\w+)?(.*)$`, "i"));
+  if (m) t = `${m[1]} ${m[3]}${m[4] ? " " + m[4] : ""} to ${m[2]}${m[5] ?? ""}`;
+  return t.trim();
+}
+
 function localParseOnce(command: string): Intent {
-  const text = command.trim().replace(/\s+/g, " ");
+  const text = normalizeCommand(command);
   const lower = text.toLowerCase();
   let chain: ChainKey | null = null;
   let toChain: ChainKey | null = null;
@@ -245,6 +258,32 @@ function localParseOnce(command: string): Intent {
         swaps: [],
         summary: `Send ${send[1]} ${send[2].toUpperCase()}${recips.length > 1 ? (each ? " to each of " : " to ") + recips.length + " recipients" : " to " + recips[0]}`,
         warnings: [],
+      };
+    }
+  }
+
+  // v3.63: "bridge 10 usdc from base to arbitrum" → same token, new chain
+  const bridge = clean.match(/^bridge (.+?) (?:of )?(?:my )?(\w+)$/i);
+  if (bridge && toChain) {
+    const amount = parseAmount(bridge[1]);
+    if (amount) {
+      const tok = bridge[2].toUpperCase();
+      return { action: "swap", transfers: [], swaps: [{ token: tok, chain, amount, toToken: tok, toChain }], summary: `Bridge ${bridge[1]} ${tok} to ${toChain}`, warnings: [] };
+    }
+  }
+
+  // v3.63: "send $10 to alice" (dollars, no token) → USDC, flagged so the review screen makes it obvious
+  const usdSend = clean.match(/^(?:send|pay|tip|give|transfer) (\$\s*[\d.,]+|[\d.,]+ ?(?:usd|dollars?|bucks)) to (.+)$/i);
+  if (usdSend) {
+    const amount = parseAmount(usdSend[1]);
+    const recips = usdSend[2].split(/,|\band\b|&/).map((s) => s.trim()).filter(Boolean);
+    if (amount && recips.length) {
+      return {
+        action: "send",
+        transfers: recips.map((r) => ({ token: "USDC", chain, amount, recipient: r.replace(/\beach\b/i, "").trim(), toChain, toToken: null })),
+        swaps: [],
+        summary: `Send ${usdSend[1]} in USDC to ${recips.length > 1 ? recips.length + " recipients" : recips[0]}`,
+        warnings: ["No token named, so this uses USDC. Change it on review if you meant another token."],
       };
     }
   }

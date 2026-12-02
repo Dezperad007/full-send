@@ -11,7 +11,9 @@ import { fromBaseUnits, toBaseUnits, uid } from "@/features/app/lib/format";
 import { linkMessage, sanitizeMemo, type LinkPayload } from "@/features/app/lib/links";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { screenAtom } from "@/features/app/state/atoms";
-import { ShareSheet } from "@/features/app/components/share-sheet";
+import dynamic from "next/dynamic";
+
+const ShareSheet = dynamic(() => import("@/features/app/components/share-sheet").then((m) => m.ShareSheet), { ssr: false }); // v3.63: only when opened
 import { parseCastShare, pickTipAsset, tipLine } from "@/features/app/lib/cast-share";
 
 type Opt = { key: string; chainId: number; token: Address | null; sym: string; dec: number };

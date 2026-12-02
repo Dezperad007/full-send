@@ -17,6 +17,9 @@ import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { fundWalletAtom, privyAuthAtom, smartWalletAtom, type PrivyAuth } from "@/features/app/state/atoms";
 import type { SmartExec } from "@/features/app/lib/smart-exec";
 
+/** Public WalletConnect Cloud project id configured in the Privy dashboard (auth.privy.io app config). Not a secret. */
+const PRIVY_DASHBOARD_WC_PROJECT_ID = "16e2d7693ebda38efde126d9b2cf223e";
+
 function privyWagmiConfig(): AppWagmiConfig {
   const transports = Object.fromEntries(
     ALL_CHAINS.map((c) => [c.id, clientTransport(c.key)]),
@@ -137,7 +140,9 @@ export function PrivyStack({ children, queryProvider }: { children: ReactNode; q
           coinbaseWallet: { config: { preference: { options: "all" } } },
           ...(solanaConnectors ? { solana: { connectors: solanaConnectors } } : {}),
         },
-        walletConnectCloudProjectId: clientEnv.walletConnectProjectId || undefined,
+        // v3.63: same public WalletConnect id the Privy dashboard serves for this app. Without it Privy first fetches the
+        // ~187KB wallet list with its built-in default id, then again once the dashboard config arrives (2 fetches per load).
+        walletConnectCloudProjectId: clientEnv.walletConnectProjectId || PRIVY_DASHBOARD_WC_PROJECT_ID,
         defaultChain: base,
         supportedChains: [...VIEM_CHAINS],
       }}

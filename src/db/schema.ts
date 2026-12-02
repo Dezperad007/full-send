@@ -197,3 +197,20 @@ export const stockHealth = pgTable("si_stock_health", {
   lastOkAt: bigint("last_ok_at", { mode: "number" }),
   checkedAt: bigint("checked_at", { mode: "number" }).notNull(),
 });
+
+/** v3.63 durable Earn history: per-vault scan cursor + every Deposit/Withdraw (public onchain data). */
+export const earnCursor = pgTable("si_earn_cursor", {
+  vault: text("vault").primaryKey(),
+  startBlock: bigint("start_block", { mode: "number" }).notNull(),
+  head: bigint("head", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+});
+export const earnEvents = pgTable("si_earn_events", {
+  vault: text("vault").notNull(),
+  block: bigint("block", { mode: "number" }).notNull(),
+  logIndex: integer("log_index").notNull(),
+  kind: text("kind").notNull(),
+  owner: text("owner").notNull(),
+  assets: numeric("assets").notNull(),
+  shares: numeric("shares").notNull(),
+}, (t) => [primaryKey({ name: "si_earn_events_pk", columns: [t.vault, t.block, t.logIndex] }), index("si_earn_events_owner_idx").on(t.vault, t.owner)]);

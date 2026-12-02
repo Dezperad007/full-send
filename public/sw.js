@@ -1,5 +1,10 @@
 /* Full Send service worker — offline shell only. Never caches API, RPC or wallet traffic. */
-const VERSION = "fullsend-v2-5";
+const VERSION = "fullsend-v2-6";
+/* v3.63: build assets live in their own capped cache (oldest dropped first) so years of deploys can't pile up on a phone. */
+const RUNTIME = VERSION + "-rt";
+const MAX_RUNTIME = 150;
+const trim = (name, max) =>
+  caches.open(name).then((c) => c.keys().then((keys) => (keys.length > max ? Promise.all(keys.slice(0, keys.length - max).map((k) => c.delete(k))) : undefined)));
 const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/app-logo-v2.png"];
 
 self.addEventListener("install", (e) => {
@@ -8,7 +13,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== RUNTIME).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -31,7 +36,7 @@ self.addEventListener("fetch", (e) => {
           fetch(req).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              caches.open(VERSION).then((c) => c.put(req, copy));
+              caches.open(RUNTIME).then((c) => c.put(req, copy)).then(() => trim(RUNTIME, MAX_RUNTIME)).catch(() => undefined);
             }
             return res;
           }),

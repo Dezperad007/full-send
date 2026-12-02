@@ -2,7 +2,6 @@
 
 import { useConfirm } from "@/features/app/components/confirm-dialog";
 import { Wordmark } from "@/features/app/components/ui";
-import { ShareSheet } from "@/features/app/components/share-sheet";
 import dynamic from "next/dynamic";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import Link from "next/link";
@@ -16,6 +15,8 @@ import { demoModeAtom, environmentAtom, screenAtom, selectionAtom, tabAtom } fro
 import { hostLabel } from "@/features/app/lib/environment";
 import { shortAddr } from "@/features/app/lib/format";
 import { useFarcasterUser } from "@/neynar-farcaster-sdk/src/mini/app/farcaster-app-atoms";
+
+const ShareSheet = dynamic(() => import("@/features/app/components/share-sheet").then((m) => m.ShareSheet), { ssr: false }); // v3.63: only when opened
 
 const WeeklyQuote = dynamic(() => import("@/features/app/components/weekly-quote").then((m) => m.WeeklyQuote), { ssr: false });
 

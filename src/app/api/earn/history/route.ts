@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { privateConfig } from "@/config/private-config";
-import { DEFAULT_VAULT_PIN, PIN_START_BLOCK, earnLogsUrl, parseEarnLogs, scanEarnFlows, type Flow, type VaultPin } from "@/features/app/lib/earn";
+import { DEFAULT_VAULT_PIN, PIN_START_BLOCK, earnLogsUrl, parseEarnLogs, scanEarnFlows, scanVaultEvents, type Flow, type VaultPin } from "@/features/app/lib/earn";
 import { isAllowedEarnVault, startBlockFor } from "@/features/app/lib/earn-options";
 import { guard } from "@/lib/server/guard";
+import { durableEarnHistory, getEarnStore } from "@/lib/server/earn-store";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -22,6 +23,7 @@ const cache = new Map<string, { flows: Flow[]; head: number; at: number }>();
  *  returns a Cloudflare challenge (403) to servers and browsers. Amounts are decimal strings; the client computes Earned.
  *  Returns 503 when no source can answer. */
 export async function GET(req: Request) {
+  const t0 = Date.now();
   const blocked = await guard(req, "earn-history", 30);
   if (blocked) return blocked;
   const q = new URL(req.url).searchParams;
@@ -35,14 +37,25 @@ export async function GET(req: Request) {
   }
   const vault = (asked || p.address);
   const from = startBlockFor(vault, p.address, p.address.toLowerCase() === DEFAULT_VAULT_PIN.address.toLowerCase() ? PIN_START_BLOCK : 0);
+  const out = (flows: Flow[], source: string, head?: number) => NextResponse.json({ flows: flows.map((f) => ({ ...f, assets: f.assets.toString(), shares: f.shares.toString() })), source, head }, { headers: { "cache-control": "private, max-age=20" } });
+  // v3.63: the pinned vault (few events) is kept in Supabase: one cursor per vault, so a request only scans new blocks.
+  if (vault.toLowerCase() === p.address.toLowerCase()) {
+    const store = await getEarnStore().catch(() => null);
+    if (store) {
+      const d = await durableEarnHistory({ store, vault, owner, startBlock: from, now: Date.now(), scan: (fromBlock) => scanVaultEvents({ vault, fromBlock, parallel: 12, budgetMs: 9_000 }) }).catch(() => null);
+      if (d?.ok) return out(d.flows, d.stale ? "store-stale" : "store", d.head);
+      // first backfill still catching up: progress was saved; the browser scans for itself meanwhile
+      if (d && d.reason === "backfilling") return NextResponse.json({ error: "backfilling", head: d.head }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   const ck = `${vault.toLowerCase()}:${owner.toLowerCase()}`;
   const hit = cache.get(ck);
-  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from, parallel: 16, budgetMs: 12_000 }).catch(() => null);
+  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from, parallel: 16, budgetMs: Math.max(2_000, Math.min(12_000, 20_000 - (Date.now() - t0))) }).catch(() => null);
   if (scan) {
     const flows = [...(hit?.flows ?? []), ...scan.flows];
     cache.set(ck, { flows, head: scan.head, at: Date.now() });
     if (cache.size > 5000) cache.clear();
-    return NextResponse.json({ flows: flows.map((f) => ({ ...f, assets: f.assets.toString(), shares: f.shares.toString() })), source: "rpc", head: scan.head }, { headers: { "cache-control": "private, max-age=20" } });
+    return out(flows, "rpc", scan.head);
   }
   try {
     const get = async (kind: "deposit" | "withdraw") => {
