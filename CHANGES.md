@@ -1,3 +1,11 @@
+# v3.63.1 — Trade (and other) chip rows scroll on a pointer
+
+**Asked:** the Trade category, chain and Trending chip rows couldn't be scrolled right on a PC (~1024px wide).
+
+- New shared `HScroll` on every overflowing chip row: Trade categories, Trade chains, Trending, the Wallet "filter by chain" row, and the command-bar examples. Vertical mouse wheel scrolls the row sideways when it can still move (at either end, the wheel goes back to the page). Click-drag pans the row and does not fire the chip's click. Left/right arrow buttons show on a fine pointer only when there's more content that way. Edge fades follow the scroll position. Keyboard focus scrolls the focused chip into view. Touch scrolling is unchanged. Reduced motion skips the smooth scroll. Arrows and fades overlay, so the layout does not shift. No global CSS on dialogs or Privy.
+- Tests: `tests/v3631-hscroll.test.ts`.
+- **Rollback:** v3.63 — dpl_8eiQtFi45RsCuVJkz36Qpw42qaKf / 90aca38.
+
 # v3.63 — Durable Earn history, safer deps, lighter loads
 
 **Asked:** do everything possible from the v3.62 recommended list (no paid RPC, no risky majors, never defer Privy).

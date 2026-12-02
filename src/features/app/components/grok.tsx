@@ -12,6 +12,7 @@ import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import type { CommandResponse } from "@/features/app/lib/intent";
 import { useAtomValue } from "jotai";
 import { addressBookAtom } from "@/features/app/state/atoms";
+import { HScroll } from "@/features/app/components/h-scroll";
 
 const EXAMPLES = [
   "send $5 of USDC to vitalik.eth",
@@ -83,13 +84,13 @@ export function CommandBar({ w }: { w: WalletAssets }) {
             Plan
           </Btn>
         </div>
-        <div className="si-fade-x no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        <HScroll className="gap-2">
           {EXAMPLES.map((ex) => (
             <button key={ex} type="button" onClick={() => setText(ex)} className="si-lift shrink-0 rounded-full border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(10,20,42,.5)] px-3 py-1.5 text-[11px] text-[var(--si-muted)] hover:border-[var(--si-line-strong)] hover:text-[var(--si-text)]">
               {ex}
             </button>
           ))}
-        </div>
+        </HScroll>
         <p className="si-tele flex items-center gap-1.5"><ShieldCheck className="size-3 text-[var(--si-ok)]" strokeWidth={2} /> Draft only · you review &amp; confirm every signature</p>
         {m.error && <div><Notice tone="error">{m.error.message}</Notice></div>}
         {problems.length > 0 && (

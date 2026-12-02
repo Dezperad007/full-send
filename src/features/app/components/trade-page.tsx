@@ -13,6 +13,7 @@ import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { hitNote, useTokenSearch, type TokenHit } from "@/features/app/hooks/use-token-search";
 import { CoinbaseStocksLink, useStocksInfo, type StockPick } from "@/features/app/components/stock-picker";
 import { Btn, ChainMark, Empty, Notice, Panel, Skeleton, Spinner, TokenLogo } from "@/features/app/components/ui";
+import { HScroll } from "@/features/app/components/h-scroll";
 
 type MarketData = { coins: MarketCoin[]; source: "coingecko" | "lifi"; trending: string[] };
 const PAGE = 30;
@@ -111,20 +112,20 @@ export function TradePage({ w }: { w: WalletAssets }) {
         {search.isFetching && <Spinner />}
       </label>
 
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" role="tablist" aria-label="Categories">
+      <HScroll className="gap-1.5" role="tablist" aria-label="Categories">
         {CATEGORIES.map((c) => (
           <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => { setCat(c.id); setShown(PAGE); }}
             className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${cat === c.id ? "si-holo border-[var(--si-line-strong)] text-[var(--si-text)] shadow-[0_0_14px_-4px_rgba(127,220,255,.6)]" : "border-[var(--si-line)] text-[var(--si-muted)]"}`}>
             {c.label}
           </button>
         ))}
-      </div>
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1" role="radiogroup" aria-label="Chain">
+      </HScroll>
+      <HScroll className="gap-1.5" role="radiogroup" aria-label="Chain">
         <ChainChip on={!chain} onClick={() => setChain(null)} label="All chains" />
         {[...SWAP_CHAINS.map((c) => c.key as TradeChain), "solana" as const].map((k) => (
           <ChainChip key={k} on={chain === k} onClick={() => { setChain(k); setShown(PAGE); }} label={chainMeta(k).name} icon={chainMeta(k).icon} color={chainMeta(k).color} />
         ))}
-      </div>
+      </HScroll>
 
       {searching && (
         <Panel title={isAddr ? "Contract lookup" : "Every token matching your search"}>
@@ -161,14 +162,14 @@ export function TradePage({ w }: { w: WalletAssets }) {
       ) : (
         <>
           {cat === "all" && !searching && trending.length > 0 && (
-            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1" aria-label="Trending">
+            <HScroll className="gap-2" aria-label="Trending">
               <span className="si-tele flex shrink-0 items-center gap-1 text-[var(--si-amber)]"><Flame className="size-3.5" aria-hidden />Trending</span>
               {trending.map((c) => (
                 <button key={c.id} onClick={() => openCoin(c)} className="si-panel si-lift flex shrink-0 items-center gap-1.5 px-2 py-1.5 text-[11px] font-bold">
                   <TokenLogo src={c.image} symbol={c.symbol} size={18} />{c.symbol}<Change v={c.change24h} />
                 </button>
               ))}
-            </div>
+            </HScroll>
           )}
           {!(searching && coins.length === 0) && <Panel title={`${CATEGORIES.find((c) => c.id === cat)?.label}${chain ? ` on ${chainMeta(chain).name}` : ""} · ${coins.length} coins`}>
             {market.isLoading ? <ListSkeleton /> : market.isError ? (

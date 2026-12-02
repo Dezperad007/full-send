@@ -17,6 +17,7 @@ import { OrbitMap, TelemetryStrip } from "@/features/app/components/hud";
 import { haptic } from "@/features/app/lib/haptics";
 import type { SolHolding, WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import type { TokenAsset } from "@/features/app/lib/types";
+import { HScroll } from "@/features/app/components/h-scroll";
 
 const DUST_USD = 1;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -77,12 +78,12 @@ export function PortfolioSummary({ w }: { w: WalletAssets }) {
             </div>
           </>
         )}
-        <div className="si-fade-x no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="tablist" aria-label="Filter by chain">
+        <HScroll className="gap-1.5 pb-0.5" role="tablist" aria-label="Filter by chain">
           <ChainChip active={filter === "all"} onClick={() => setFilter("all")} label="All" value={w.totalUsd} />
           {slices.map((s) => (
             <ChainChip key={s.id} color={s.color} active={filter === (s.chain ?? s.id)} onClick={() => setFilter(s.chain ?? "zora-coins")} label={s.short} value={s.usd} />
           ))}
-        </div>
+        </HScroll>
         {active.length > 0 && (
           <div className="border-t-[length:var(--si-hair)] border-solid border-[var(--si-line)] pt-3">
             <TelemetryStrip chains={active.slice(0, 4).map((c) => c.key)} />
