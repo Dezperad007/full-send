@@ -10,7 +10,7 @@ describe("v3.15 legal pages", () => {
   it("show the update date and contact", () => {
     for (const h of [terms, privacy]) {
       expect(h).toMatch(/Last updated: [A-Z][a-z]+ \d{1,2}, 2026/);
-      expect(h).toContain("bushid0toadz777@gmail.com");
+      expect(h).toContain("fullsend.tech1@gmail.com");
     }
   });
   it("cover key disclosures", () => {

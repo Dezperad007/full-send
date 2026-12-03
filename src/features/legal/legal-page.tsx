@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LEGAL_CONTACT } from "@/config/legal";
 
-export const LEGAL_UPDATED = "December 2, 2026";
+export const LEGAL_UPDATED = "December 3, 2026";
 export { LEGAL_CONTACT };
 
 /** Shared Chrome Orbit shell for /terms and /privacy: readable width, large line height, mobile-first. */

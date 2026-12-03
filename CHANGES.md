@@ -1,3 +1,13 @@
+# v3.67.1 — Legal contact email
+
+**Asked:** use the new legal email fullsend.tech1@gmail.com on Terms (and Privacy).
+
+- `LEGAL_CONTACT` in `src/config/legal.ts` is now fullsend.tech1@gmail.com. Terms, Privacy and the legal-page footer all read from this constant. Last updated: December 3, 2026.
+- The VAPID fallback uses the same address. Prod `VAPID_SUBJECT` is set to `mailto:fullsend.tech1@gmail.com`.
+- The “SEND IT payment” text in `links.ts` is unchanged.
+- Tests: `tests/v315.test.ts`, `tests/v367-audit-fixes.test.ts`.
+- **Rollback:** v3.67 — dpl_D81MHaZwQLVxAiisnWzjvRdof16v / e140d25.
+
 # v3.67 — Audit fixes
 
 **Asked:** "Fix all of it" after the v3.66.1 read-only audit.

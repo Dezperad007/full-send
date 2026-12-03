@@ -16,7 +16,7 @@ describe("v3.67 audit fixes", () => {
     const c = read("src/config/private-config.ts");
     expect(c).toMatch(/mailto:\$\{LEGAL_CONTACT\}/);
     expect(c).not.toMatch(/example\.com/);
-    expect(read("src/config/legal.ts")).toMatch(/bushid0toadz777@gmail\.com/);
+    expect(read("src/config/legal.ts")).toMatch(/fullsend.tech1@gmail\.com/);
   });
   it("ai/status is rate limited", () => {
     expect(read("src/app/api/ai/status/route.ts")).toMatch(/rateLimited\(`ai-status:/);
