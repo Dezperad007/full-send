@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = { title: "Page not found · Full Send", robots: { index: false } };
 
 /** v3.62: dark, on-brand 404 (the default Next 404 is a bright white page that flashes against the app's dark theme). */
 export default function NotFound() {

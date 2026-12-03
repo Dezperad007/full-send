@@ -78,7 +78,7 @@ export function PortfolioSummary({ w }: { w: WalletAssets }) {
             </div>
           </>
         )}
-        <HScroll className="gap-1.5 pb-0.5" role="tablist" aria-label="Filter by chain">
+        <HScroll className="gap-1.5 pb-0.5 max-[339px]:flex-wrap max-[339px]:overflow-x-visible" role="tablist" aria-label="Filter by chain">
           <ChainChip active={filter === "all"} onClick={() => setFilter("all")} label="All" value={w.totalUsd} />
           {slices.map((s) => (
             <ChainChip key={s.id} color={s.color} active={filter === (s.chain ?? s.id)} onClick={() => setFilter(s.chain ?? "zora-coins")} label={s.short} value={s.usd} />
@@ -156,7 +156,7 @@ export function TrustBadge({ a }: { a: TokenAsset }) {
   const cls = trust === "verified" ? "bg-[#3ddc97]/12 text-[#7ff0bf]" : trust === "warning" ? "bg-[var(--si-red)]/15 text-[var(--si-red)]" : "bg-[#f5c451]/10 text-[#f5d27a]";
   const label = trust === "verified" ? "Verified" : trust === "warning" ? (a.spam ? "Spam" : "Warning") : "Unverified";
   return (
-    <span title={note} aria-label={`${label}${note ? `: ${note}` : ""}`} className={cn("inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1 text-[9px] font-bold uppercase", cls)}>
+    <span title={note} aria-label={`${label}${note ? `: ${note}` : ""}`} className={cn("inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase", cls)}>
       {trust === "verified" ? "✓" : trust === "warning" ? "!" : "?"} {label}
     </span>
   );
@@ -265,10 +265,10 @@ export function AssetList({ w }: { w: WalletAssets }) {
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1">
                       <TrustBadge a={a} />
-                      {a.zora && <span title={a.zora === "creator" ? "Zora creator coin" : "Zora content coin (a post)"} className="whitespace-nowrap rounded bg-[#4178F1]/15 px-1 text-[9px] font-semibold uppercase text-[#a9c4ff]">Zora {a.zora}</span>}
-                      {a.unpriced && !a.spam && <span title="No market price found. The balance is real; its value isn't counted in your total." className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
-                      {!locked && chainLimitLabel(a.chain) && <span title={`Swaps and bridges aren't available on ${CHAINS[a.chain].name} yet${chainLimitLabel(a.chain) === "Send only" ? ` — you can still send it on ${CHAINS[a.chain].name}` : ""}.`} className="whitespace-nowrap rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{chainLimitLabel(a.chain)}</span>}
-                      {locked && <span className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-muted)]">{w.isWatch ? "View only" : `Linked ${a.owner ? a.owner.slice(2, 6) : ""}`}</span>}
+                      {a.zora && <span title={a.zora === "creator" ? "Zora creator coin" : "Zora content coin (a post)"} className="whitespace-nowrap rounded bg-[#4178F1]/15 px-1 text-[10px] font-semibold uppercase text-[#a9c4ff]">Zora {a.zora}</span>}
+                      {a.unpriced && !a.spam && <span title="No market price found. The balance is real; its value isn't counted in your total." className="rounded bg-white/5 px-1 text-[10px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
+                      {!locked && chainLimitLabel(a.chain) && <span title={`Swaps and bridges aren't available on ${CHAINS[a.chain].name} yet${chainLimitLabel(a.chain) === "Send only" ? ` — you can still send it on ${CHAINS[a.chain].name}` : ""}.`} className="whitespace-nowrap rounded bg-white/5 px-1 text-[10px] font-semibold uppercase text-[var(--si-muted)]">{chainLimitLabel(a.chain)}</span>}
+                      {locked && <span className="rounded bg-white/5 px-1 text-[10px] font-semibold uppercase text-[var(--si-muted)]">{w.isWatch ? "View only" : `Linked ${a.owner ? a.owner.slice(2, 6) : ""}`}</span>}
                     </span>
                   </span>
                   <span className="si-num text-right text-sm font-medium">{a.priceUsd ? fmtUsd(a.valueUsd) : <span className="text-[var(--si-dim)]">—</span>}</span>
@@ -301,8 +301,8 @@ function SolRow({ a }: { a: SolHolding }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm font-semibold tracking-wide">{a.symbol}</span>
-          <span className="rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider" style={{ borderColor: "#14F19566" }}>Solana</span>
-          {!a.priceUsd && <span className="rounded bg-white/5 px-1 text-[9px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
+          <span className="rounded-full border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider" style={{ borderColor: "#14F19566" }}>Solana</span>
+          {!a.priceUsd && <span className="rounded bg-white/5 px-1 text-[10px] font-semibold uppercase text-[var(--si-dim)]">No price</span>}
         </span>
         <span className="si-num block truncate text-[11px] text-[var(--si-dim)]">{fmtAmount(a.balanceNum)} {a.symbol}</span>
       </span>

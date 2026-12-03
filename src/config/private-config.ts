@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { LEGAL_CONTACT } from "@/config/legal";
 
 /**
  * Server-only configuration. Every key is optional so the app builds and
@@ -74,7 +75,7 @@ export const privateConfig = privateConfigSchema.parse({
   upstashUrl: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "",
   upstashToken: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "",
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || "",
-  vapidSubject: process.env.VAPID_SUBJECT || "mailto:admin@example.com",
+  vapidSubject: process.env.VAPID_SUBJECT || `mailto:${LEGAL_CONTACT}`,
   qstashCurrentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY || "",
   qstashNextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY || "",
   scheduleSpenderKey: process.env.SCHEDULE_SPENDER_KEY || "",

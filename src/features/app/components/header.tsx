@@ -28,12 +28,12 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
 
   return (
     <header className={cn("sticky top-0 z-30 border-b border-[var(--si-line)] bg-[rgba(3,6,15,.72)] backdrop-blur-xl", wide ? "px-6" : "px-3")}>
-      <div className="flex h-14 items-center gap-3">
+      <div className="flex h-14 items-center gap-1.5 min-[400px]:gap-3">
         <HomeLink>
-          <Wordmark className="text-lg" streak={false} />
+          <Wordmark className="text-[15px] min-[400px]:text-lg" streak={false} />
         </HomeLink>
         <span
-          className="si-holo rounded-full border border-[var(--si-line-strong)] px-2 py-px text-[9px] font-semibold uppercase tracking-wider text-[var(--si-accent)]"
+          className="si-holo shrink-0 whitespace-nowrap rounded-full border border-[var(--si-line-strong)] px-2 py-px text-[10px] font-semibold uppercase tracking-wider text-[var(--si-accent)]"
           title={env.fcUser?.username ? `Farcaster · @${env.fcUser.username}` : "Detected environment"}
         >
           {env.fcUser?.pfpUrl && (
@@ -42,8 +42,8 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
           )}
           {hostLabel(env.kind)}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          <PitchShareButton />
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 min-[400px]:gap-2">
+          <span className="contents max-[339px]:hidden"><PitchShareButton /></span>
           <MuteButton />
           {isConnected && address ? (
             <button
@@ -59,12 +59,12 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
                 <span className="size-2 rounded-full bg-[var(--si-accent)] shadow-[0_0_8px_var(--si-accent)]" aria-hidden />
               )}
               <span className="si-num">{fc.data?.username ? `@${fc.data.username}` : shortAddr(address)}</span>
-              {isSmart && <span className="text-[9px] font-bold text-[var(--si-cyan)]">4337</span>}
+              {isSmart && <span className="text-[10px] font-bold text-[var(--si-cyan)]">4337</span>}
             </button>
           ) : demo ? (
             <button
               onClick={() => setDemo(false)}
-              className="si-display rounded-full border border-[var(--si-amber)]/50 px-2.5 py-1 text-[9px] font-bold text-[var(--si-amber)]"
+              className="si-display whitespace-nowrap rounded-full border border-[var(--si-amber)]/50 px-2 py-1 text-[10px] min-[400px]:px-2.5 font-bold text-[var(--si-amber)]"
             >
               Demo · exit
             </button>
@@ -96,7 +96,6 @@ function HomeLink({ children }: { children: React.ReactNode }) {
   return (
     <Link
       href="/"
-      aria-label="Full Send home"
       className="flex items-baseline gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--si-accent)]"
       onClick={async (e) => {
         if (window.location.pathname !== "/" || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // normal navigation

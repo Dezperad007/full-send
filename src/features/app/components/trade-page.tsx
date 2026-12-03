@@ -107,7 +107,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
       </div>
       <label className="flex items-center gap-2 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line-strong)] bg-[rgba(4,10,24,.55)] px-3 py-2.5 focus-within:shadow-[0_0_18px_-6px_rgba(127,220,255,.6)]">
         <Search className="size-4 text-[var(--si-accent)]" aria-hidden />
-        <input value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Search any coin, stock or contract address" aria-label="Search coins" type="search" inputMode="search" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" enterKeyHint="search"
+        <input value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Search coin, stock or address" aria-label="Search coins" type="search" inputMode="search" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" enterKeyHint="search"
           className="min-w-0 flex-1 bg-transparent text-sm text-[var(--si-text)] outline-none placeholder:text-[var(--si-dim)]" />
         {search.isFetching && <Spinner />}
       </label>

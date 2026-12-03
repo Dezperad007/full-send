@@ -126,9 +126,11 @@ describe("v3.66 hashed counters", () => {
 describe("v3.66 sources and privacy copy", () => {
   it("adds Analytics and UsageBeacon in the root layout without deferring Privy", () => {
     const layout = readFileSync("src/app/layout.tsx", "utf8");
-    expect(layout).toMatch(/from "@vercel\/analytics\/react"/);
-    expect(layout).toMatch(/<Analytics \/>/);
-    expect(layout).toMatch(/<UsageBeacon \/>/);
+    const extras = readFileSync("src/features/app/components/deferred-extras.tsx", "utf8");
+    expect(extras).toMatch(/from "@vercel\/analytics\/react"/);
+    expect(extras).toMatch(/<Analytics \/>/);
+    expect(extras).toMatch(/<UsageBeacon \/>/);
+    expect(layout).toMatch(/<DeferredExtras \/>/);
     expect(layout).toMatch(/auth.privy.io/);
     expect(layout).not.toMatch(/defer.*[Pp]rivy|next\/dynamic/);
   });

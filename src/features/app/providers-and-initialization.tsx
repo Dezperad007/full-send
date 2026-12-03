@@ -1,7 +1,6 @@
 "use client";
-import { FundSheet } from "@/features/app/components/fund-wallet";
+import dynamic from "next/dynamic";
 import { ConfirmHost } from "@/features/app/components/confirm-dialog";
-import { SoundLayer } from "@/features/app/audio/sound-layer";
 import { Provider as JotaiProvider, useAtom, useSetAtom } from "jotai";
 import { privyBootAtom, solanaReadyAtom } from "@/features/app/state/atoms";
 
@@ -16,6 +15,10 @@ import { createWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { privyEager, shouldUsePrivy } from "@/features/app/lib/host-quick";
 import { EnvironmentBootstrap } from "@/features/app/components/environment-bootstrap";
 import { ServiceWorkerRegister } from "@/features/app/components/service-worker-register";
+
+// v3.67: Fund sheet and sound layer are off the critical path (the sheet only opens on a tap; audio unlocks on first gesture).
+const FundSheet = dynamic(() => import("@/features/app/components/fund-wallet").then((m) => m.FundSheet), { ssr: false });
+const SoundLayer = dynamic(() => import("@/features/app/audio/sound-layer").then((m) => m.SoundLayer), { ssr: false });
 
 // Privy is only loaded when NEXT_PUBLIC_PRIVY_APP_ID is set and we're in a normal browser.
 type PrivyStackT = typeof import("@/features/app/privy/privy-stack").PrivyStack;

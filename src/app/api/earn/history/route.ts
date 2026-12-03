@@ -8,6 +8,11 @@ import { durableEarnHistory, getEarnStore } from "@/lib/server/earn-store";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
+/** v3.67: hard wall-clock budget. Everything below must answer (partial/stale/503) well before Vercel's 30 s kill. */
+const TOTAL_BUDGET_MS = 22_000;
+const STORE_BUDGET_MS = 11_000;
+const timeoutAfter = <T,>(ms: number): Promise<T | null> => new Promise((r) => setTimeout(() => r(null), ms));
+
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 function pin(): VaultPin {
   const [address, chainId, asset] = privateConfig.earnVaultPin.split(",").map((x) => x.trim());
@@ -40,9 +45,13 @@ export async function GET(req: Request) {
   const out = (flows: Flow[], source: string, head?: number) => NextResponse.json({ flows: flows.map((f) => ({ ...f, assets: f.assets.toString(), shares: f.shares.toString() })), source, head }, { headers: { "cache-control": "private, max-age=20" } });
   // v3.63: the pinned vault (few events) is kept in Supabase: one cursor per vault, so a request only scans new blocks.
   if (vault.toLowerCase() === p.address.toLowerCase()) {
-    const store = await getEarnStore().catch(() => null);
+    const store = await Promise.race([getEarnStore().catch(() => null), timeoutAfter<Awaited<ReturnType<typeof getEarnStore>>>(3_000)]);
     if (store) {
-      const d = await durableEarnHistory({ store, vault, owner, startBlock: from, now: Date.now(), scan: (fromBlock) => scanVaultEvents({ vault, fromBlock, parallel: 12, budgetMs: 9_000 }) }).catch(() => null);
+      // chunked cursor sync: each request scans at most ~8 s of blocks and saves progress; the race caps DB + RPC time.
+      const d = await Promise.race([
+        durableEarnHistory({ store, vault, owner, startBlock: from, now: Date.now(), scan: (fromBlock) => scanVaultEvents({ vault, fromBlock, parallel: 12, budgetMs: 8_000 }) }).catch(() => null),
+        timeoutAfter<Awaited<ReturnType<typeof durableEarnHistory>>>(STORE_BUDGET_MS),
+      ]);
       if (d?.ok) return out(d.flows, d.stale ? "store-stale" : "store", d.head);
       // first backfill still catching up: progress was saved; the browser scans for itself meanwhile
       if (d && d.reason === "backfilling") return NextResponse.json({ error: "backfilling", head: d.head }, { status: 503, headers: { "cache-control": "no-store" } });
@@ -50,16 +59,17 @@ export async function GET(req: Request) {
   }
   const ck = `${vault.toLowerCase()}:${owner.toLowerCase()}`;
   const hit = cache.get(ck);
-  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from, parallel: 16, budgetMs: Math.max(2_000, Math.min(12_000, 20_000 - (Date.now() - t0))) }).catch(() => null);
+  const scan = await scanEarnFlows({ vault, owner, fromBlock: hit ? hit.head + 1 : from, parallel: 16, budgetMs: Math.max(1_500, Math.min(9_000, TOTAL_BUDGET_MS - 6_000 - (Date.now() - t0))) }).catch(() => null);
   if (scan) {
     const flows = [...(hit?.flows ?? []), ...scan.flows];
     cache.set(ck, { flows, head: scan.head, at: Date.now() });
     if (cache.size > 5000) cache.clear();
     return out(flows, "rpc", scan.head);
   }
+  if (Date.now() - t0 > TOTAL_BUDGET_MS - 3_000) return NextResponse.json({ error: "slow", retry: true }, { status: 503, headers: { "cache-control": "no-store" } });
   try {
     const get = async (kind: "deposit" | "withdraw") => {
-      const r = await fetch(earnLogsUrl(vault, owner, kind, from), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(7000), cache: "no-store" });
+      const r = await fetch(earnLogsUrl(vault, owner, kind, from), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(Math.max(1_500, Math.min(6_000, TOTAL_BUDGET_MS - (Date.now() - t0)))), cache: "no-store" });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return null; // e.g. a Cloudflare challenge page
       return parseEarnLogs(await r.json(), kind, owner);
     };

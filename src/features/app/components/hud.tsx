@@ -156,17 +156,17 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
       </figcaption>
       </div>
       {blips.length > 1 && (
-        <ul className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1" aria-label="Radar legend">
+        <ul className="mt-3 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1" aria-label="Radar legend">
           {blips.map((b) => (
-            <li key={b.id}>
+            <li key={b.id} className="min-w-0">
               <button type="button" onClick={() => pick(b)} onMouseEnter={() => setFocus(b.id)} onMouseLeave={() => setFocus(null)}
                 className={cn("si-focus flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-white/[.04]", isOn(b) && "bg-[rgba(127,180,255,.08)]")}>
                 {b.icon === ZORA_ICON
                   ? <span className="si-zora-orb size-2 shrink-0 rounded-full" aria-hidden />
                   : <span className="size-2 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 6px ${b.color}` }} aria-hidden />}
-                <span className="si-tele shrink-0 text-[var(--si-muted)]">{b.short}</span>
-                <span className="si-num ml-auto text-[11px] text-[var(--si-text)]">{fmtUsd(b.usd, { compact: b.usd >= 1000 })}</span>
-                <span className="si-tele w-7 shrink-0 text-right text-[var(--si-dim)]">{pct(b.share)}</span>
+                <span className="si-tele min-w-0 truncate text-[var(--si-muted)]">{b.short}</span>
+                <span className="si-num ml-auto shrink-0 text-[11px] text-[var(--si-text)]">{fmtUsd(b.usd, { compact: b.usd >= 1000 })}</span>
+                <span className="si-tele w-8 shrink-0 text-right text-[var(--si-dim)] max-[339px]:hidden">{pct(b.share)}</span>
               </button>
             </li>
           ))}

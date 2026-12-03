@@ -5,8 +5,7 @@ import type { Metadata, Viewport } from "next";
 import { publicConfig } from "@/config/public-config";
 import { ReactNode } from "react";
 import { ReferralCapture } from "@/features/app/components/invite";
-import { UsageBeacon } from "@/features/app/components/usage-beacon";
-import { Analytics } from "@vercel/analytics/react";
+import { DeferredExtras } from "@/features/app/components/deferred-extras";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false, display: "swap" });
@@ -56,8 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="si-skip">Skip to content</a>
         <ReferralCapture />
         {children}
-        <UsageBeacon />
-        <Analytics />
+        <DeferredExtras />
       </body>
     </html>
   );

@@ -147,7 +147,7 @@ export function ChainBadge({ chain, className }: { chain: ChainKey; className?: 
   const c = CHAINS[chain];
   return (
     <span
-      className={cn("si-holo inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-[var(--si-text)]", className)}
+      className={cn("si-holo inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-[var(--si-text)]", className)}
       style={{ borderColor: `${c.color}66`, boxShadow: `0 0 10px -2px ${c.color}55` }}
     >
       {chain === "zora" ? <span className="si-zora-orb size-1.5 rounded-full" aria-hidden /> : <span className="size-1.5 rounded-full" style={{ background: c.color, boxShadow: `0 0 6px ${c.color}` }} aria-hidden />}
@@ -304,7 +304,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           onClick={() => { haptic("select"); onChange(o.value); }}
           className={cn(
             "si-display relative z-[1] flex-1 whitespace-nowrap rounded-md py-2 font-bold transition-colors duration-300",
-            dense ? "px-0.5 text-[9px] tracking-normal" : "px-3 text-[10px]",
+            dense ? "px-0.5 text-[10px] tracking-normal" : "px-3 text-[10px]",
             value === o.value ? "text-[#06122a]" : "text-[var(--si-muted)] hover:text-[var(--si-text)]",
           )}
         >
@@ -344,7 +344,7 @@ export function Hint({ term, children }: { term: Term; children?: ReactNode }) {
     <details className="si-hint group inline-block align-middle">
       <summary className="si-focus inline-flex cursor-help list-none items-center gap-1 text-[var(--si-cyan)] [&::-webkit-details-marker]:hidden">
         {children}
-        <span aria-hidden className="inline-flex size-3.5 items-center justify-center rounded-full border border-[var(--si-cyan)]/60 text-[9px] font-bold leading-none">?</span>
+        <span aria-hidden className="inline-flex size-3.5 items-center justify-center rounded-full border border-[var(--si-cyan)]/60 text-[10px] font-bold leading-none">?</span>
         <span className="sr-only">What is this?</span>
       </summary>
       <span className="mt-1 block max-w-xs rounded-lg border-[length:var(--si-hair)] border-solid border-[var(--si-cyan)]/40 bg-[rgba(4,10,24,.92)] p-2 text-[11px] font-normal normal-case leading-snug tracking-normal text-[var(--si-text)]">{TERMS[term]}</span>
@@ -358,7 +358,7 @@ export function Steps({ steps, current }: { steps: string[]; current: number }) 
     <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-[10px] uppercase tracking-wider" aria-label="Progress">
       {steps.map((s, i) => (
         <li key={s} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-1.5 whitespace-nowrap", i === current ? "font-bold text-[var(--si-accent)]" : i < current ? "text-[var(--si-muted)]" : "text-[var(--si-dim)]")}>
-          <span className={cn("flex size-4 items-center justify-center rounded-full border text-[9px]", i <= current ? "border-[var(--si-accent)]" : "border-[var(--si-line)]")}>{i + 1}</span>
+          <span className={cn("flex size-4 items-center justify-center rounded-full border text-[10px]", i <= current ? "border-[var(--si-accent)]" : "border-[var(--si-line)]")}>{i + 1}</span>
           {s}
           {i < steps.length - 1 && <span aria-hidden className="h-px w-3 bg-[var(--si-line)]" />}
         </li>

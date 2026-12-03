@@ -223,9 +223,9 @@ function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
     <li className="relative p-3 pl-4 text-xs">
       <span aria-hidden className={`absolute -left-[5px] top-4 size-2.5 rounded-full border bg-[var(--si-bg,#050a18)] ${STATE_TONE[worst]}`} />
       <button className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className={`text-[9px] font-bold uppercase ${h.mode === "swap" ? "text-[var(--si-violet)]" : "text-[var(--si-accent)]"}`}>{h.mode}</span>
+        <span className={`text-[10px] font-bold uppercase ${h.mode === "swap" ? "text-[var(--si-violet)]" : "text-[var(--si-accent)]"}`}>{h.mode}</span>
         <span className="min-w-0 flex-1 truncate">{h.summary}</span>
-        {h.demo && <span className="text-[9px] text-[var(--si-amber)]">DEMO</span>}
+        {h.demo && <span className="text-[10px] text-[var(--si-amber)]">DEMO</span>}
         <span className="si-num">{fmtUsd(h.totalUsd)}</span>
       </button>
       <p className="mt-0.5 text-[10px] text-[var(--si-dim)]">
@@ -233,7 +233,7 @@ function HistoryRow({ h, assets }: { h: HistoryEntry; assets: TokenAsset[] }) {
       </p>
       <div className="mt-1 flex flex-wrap gap-1" aria-label="Per-chain status">
         {per.map((c) => (
-          <span key={c.chain} className={`rounded-full border px-1.5 py-px text-[9px] font-bold uppercase ${STATE_TONE[c.state]}`}>
+          <span key={c.chain} className={`rounded-full border px-1.5 py-px text-[10px] font-bold uppercase ${STATE_TONE[c.state]}`}>
             {CHAINS[c.chain]?.short ?? c.chain} {c.state === "done" ? "✓" : c.state} {c.total > 1 ? `${c.ok}/${c.total}` : ""}
           </span>
         ))}
@@ -357,7 +357,7 @@ export function ContactsPanel({ assets = [] }: { assets?: TokenAsset[] }) {
         )}
         {preview && (
           <p className="flex items-center gap-2 px-3 pb-2 text-[11px] text-[var(--si-dim)]">
-            <span className="rounded border border-[var(--si-line)] px-1 text-[9px] uppercase">{preview.source}</span>
+            <span className="rounded border border-[var(--si-line)] px-1 text-[10px] uppercase">{preview.source}</span>
             <span className="truncate">{preview.label}</span>
             <span className="ml-auto font-mono text-[var(--si-text)]">{preview.address}</span>
           </p>

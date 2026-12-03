@@ -56,7 +56,7 @@ export function TokenPicker({ chain, value, onPick, selected, onClear }: { chain
       )}
       <label className="flex items-center gap-2 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(4,10,24,.45)] px-2.5 py-2 focus-within:border-[var(--si-line-strong)]">
         <Search className="size-3.5 text-[var(--si-dim)]" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search any coin, or paste a contract address" aria-label="Search tokens" type="search" inputMode="search" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" enterKeyHint="search"
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search coin or paste contract" aria-label="Search tokens" type="search" inputMode="search" spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" enterKeyHint="search"
           className="min-w-0 flex-1 bg-transparent text-xs text-[var(--si-text)] outline-none placeholder:text-[var(--si-dim)]" />
         {search.isFetching && <Spinner />}
       </label>
@@ -77,7 +77,7 @@ export function TokenPicker({ chain, value, onPick, selected, onClear }: { chain
                   </span>
                   <span className="flex flex-col items-end gap-0.5">
                     <ChainBadge chain={h.chain} />
-                    {h.priceUSD ? <span className="si-num text-[10px] text-[var(--si-muted)]">{fmtUsd(h.priceUSD)}</span> : <span className="text-[9px] uppercase text-[var(--si-amber)]">no price</span>}
+                    {h.priceUSD ? <span className="si-num text-[10px] text-[var(--si-muted)]">{fmtUsd(h.priceUSD)}</span> : <span className="text-[10px] uppercase text-[var(--si-amber)]">no price</span>}
                   </span>
                 </button>
               </li>

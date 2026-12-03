@@ -295,7 +295,7 @@ export function RocketLaunch({ count, isSuccess, chains = [], onComplete }: Rock
           >
             {clampedCount}
           </div>
-          <div className="si-display text-[9px] tracking-[0.25em] mt-1 text-[var(--si-muted)]">
+          <div className="si-display text-[10px] tracking-[0.25em] mt-1 text-[var(--si-muted)]">
             ROCKET{clampedCount !== 1 ? "S" : ""} AWAY
           </div>
         </div>

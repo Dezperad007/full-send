@@ -236,9 +236,9 @@ export function ReviewPanel(props: {
                     <li key={c.address} className={cn("rounded-lg border-[length:var(--si-hair)] border-solid p-2 text-[11px]", worst === "alert" ? "border-[var(--si-red)] bg-[var(--si-red)]/10" : worst === "warn" ? "border-[var(--si-amber)]/70 bg-[var(--si-amber)]/10" : "border-[var(--si-line)] bg-[rgba(4,10,24,.35)]")}>
                       <p className="flex flex-wrap items-center gap-1.5">
                         <b className="text-white">{r.label}</b>
-                        <span className="rounded bg-white/5 px-1 text-[9px] uppercase tracking-wider text-[var(--si-dim)]">{r.source === "ens" ? "ENS" : r.source === "farcaster" ? `Farcaster${r.fid ? ` · fid ${r.fid}` : ""}` : r.source === "addressBook" ? "Contact" : r.source === "basename" ? "Basename" : "Address"}</span>
-                        {c.flags.includes("new") && <span className="rounded bg-[var(--si-amber)]/15 px-1 text-[9px] font-bold uppercase text-[var(--si-amber)]">First time</span>}
-                        {c.flags.includes("self") && <span className="rounded bg-white/10 px-1 text-[9px] font-bold uppercase">Your wallet</span>}
+                        <span className="rounded bg-white/5 px-1 text-[10px] uppercase tracking-wider text-[var(--si-dim)]">{r.source === "ens" ? "ENS" : r.source === "farcaster" ? `Farcaster${r.fid ? ` · fid ${r.fid}` : ""}` : r.source === "addressBook" ? "Contact" : r.source === "basename" ? "Basename" : "Address"}</span>
+                        {c.flags.includes("new") && <span className="rounded bg-[var(--si-amber)]/15 px-1 text-[10px] font-bold uppercase text-[var(--si-amber)]">First time</span>}
+                        {c.flags.includes("self") && <span className="rounded bg-white/10 px-1 text-[10px] font-bold uppercase">Your wallet</span>}
                       </p>
                       <p className="si-num mt-1 break-all font-mono text-[11px] leading-snug text-[var(--si-text)]" aria-label={`Address ${c.checksum.split("").join(" ")}`}>{c.checksum}</p>
                       {shown.map((w) => (
@@ -275,7 +275,7 @@ export function ReviewPanel(props: {
             {plan.batches.flatMap((b) =>
               b.calls.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 text-[11px]">
-                  <span className={cn("w-14 shrink-0 text-[9px] font-bold uppercase", c.kind === "approve" ? "text-[var(--si-amber)]" : c.kind === "bridge" ? "text-[var(--si-cyan)]" : "text-[var(--si-dim)]")}>{KIND[c.kind] ?? c.kind}</span>
+                  <span className={cn("w-14 shrink-0 text-[10px] font-bold uppercase", c.kind === "approve" ? "text-[var(--si-amber)]" : c.kind === "bridge" ? "text-[var(--si-cyan)]" : "text-[var(--si-dim)]")}>{KIND[c.kind] ?? c.kind}</span>
                   <span className="min-w-0 flex-1 truncate">{c.label}</span>
                   <span className="text-[10px] text-[var(--si-dim)]">{CHAINS[b.chain].short}</span>
                 </li>

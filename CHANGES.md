@@ -1,3 +1,19 @@
+# v3.67 — Audit fixes
+
+**Asked:** "Fix all of it" after the v3.66.1 read-only audit.
+
+- Mobile perf: Vercel Analytics + usage beacon mount when idle (`deferred-extras.tsx`); Fund sheet and sound layer load as separate chunks. Privy is untouched and still eager.
+- DB: `drizzle/0019_si_force_rls_legacy.sql` — FORCE RLS on si_fc_notify / si_handoff / si_push_subs / si_referrals / si_schedules (applied to Supabase).
+- 320px: radar legend grid uses `minmax(0,1fr)` and hides the % column under 340px; chain chips wrap under 340px; header badge/actions no longer shrink; shorter search placeholders.
+- Earn history: 22 s total budget, 11 s cap on the store sync, DB handle capped at 3 s; slow paths answer 503 "slow" instead of timing out at 30 s.
+- 404 page title "Page not found · Full Send"; logo link name now comes from the wordmark ("Full Send").
+- Small labels: `.si-tele` 9.5 → 10.5 px, `text-[9px]` → `text-[10px]`.
+- VAPID fallback is `mailto:` + `LEGAL_CONTACT` (`src/config/legal.ts`). `/api/ai/status` has a light per-IP limit (120/min).
+- pnpm override `decode-uri-component >=0.5.1`. zod GHSA-mrhx-c7xc-m3w5 left: vulnerable copies are zod 3.x inside Privy/Reown/Farcaster; the fix is 4.6.6+ (major API change), so forcing it would risk breaking sign-in.
+- Not changed: `url.parse` DEP0169 comes from the `web-push` dependency (`web-push-lib.js`), not our code. Unused indexes kept (tables tiny; indexes match real queries).
+- Tests: `tests/v367-audit-fixes.test.ts`.
+- **Rollback:** v3.66.1 — dpl_6MuSDwqQQZ6fgiWqEu569fwZmUfi / 23d7d6f.
+
 # v3.66.1 — Your coins title + Earn breathing room
 
 **Asked:** “YOUR COINS” was squeezed to “YO” on desktop and mobile because the header also held Fund wallet and the Hide <$1 / Spam toggles. Earn card text also felt cramped.

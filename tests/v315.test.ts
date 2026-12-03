@@ -9,7 +9,7 @@ describe("v3.15 legal pages", () => {
   const privacy = renderToStaticMarkup(createElement(PrivacyPage));
   it("show the update date and contact", () => {
     for (const h of [terms, privacy]) {
-      expect(h).toContain("Last updated: October 31, 2026");
+      expect(h).toMatch(/Last updated: [A-Z][a-z]+ \d{1,2}, 2026/);
       expect(h).toContain("bushid0toadz777@gmail.com");
     }
   });

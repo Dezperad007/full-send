@@ -220,7 +220,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 @keyframes si-grain { 0% { transform: translate(0,0) } 25% { transform: translate(-3%,2%) } 50% { transform: translate(2%,-3%) } 75% { transform: translate(-2%,-1%) } }
 
 /* ── HUD details ─────────────────────────────────────────────────────── */
-.si-tele { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--si-dim); font-variant-numeric: tabular-nums; }
+.si-tele { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--si-dim); font-variant-numeric: tabular-nums; }
 .si-live { position: relative; display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: var(--si-ok); box-shadow: 0 0 8px var(--si-ok); }
 .si-live::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 1px solid var(--si-ok); animation: si-ping 1.8s var(--si-ease-out) infinite; }
 @keyframes si-ping { from { transform: scale(.4); opacity: .9 } to { transform: scale(1.6); opacity: 0 } }

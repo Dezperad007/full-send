@@ -205,7 +205,7 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
             <div className="space-y-2 p-3">
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addRecipient(); }}>
                 <label htmlFor="rcpt" className="sr-only">Recipient</label>
-                <input id="rcpt" value={rInput} onChange={(e) => setRInput(e.target.value)} placeholder="Address, name.eth, @username or contact" className="h-10 min-w-0 flex-1 si-input px-2 font-mono text-sm outline-none focus:border-[var(--si-accent)]" autoComplete="off" />
+                <input id="rcpt" value={rInput} onChange={(e) => setRInput(e.target.value)} placeholder="Address, ENS, @name or contact" className="h-10 min-w-0 flex-1 si-input px-2 font-mono text-sm outline-none focus:border-[var(--si-accent)]" autoComplete="off" />
                 <Btn type="submit" size="sm" className="h-10" loading={rBusy}>Add</Btn>
               </form>
               {!recipients.length && !rError && <p className="text-[11px] text-[var(--si-dim)]">Paste an address or type a name, then tap Add. You can add several people.</p>}
@@ -326,7 +326,7 @@ export function AmountInput({ asset, value, onChange, dataSwapAmount }: { asset:
         onClick={() => onChange(maxSendable(asset))}
         aria-label={`Use max ${asset.symbol}${asset.isNative ? " (keeps a little for gas)" : ""}`}
         title={asset.isNative ? "Max minus a small gas reserve" : "Use full balance"}
-        className="si-focus rounded px-1.5 text-[9px] font-bold uppercase text-[var(--si-accent)]"
+        className="si-focus rounded px-1.5 text-[10px] font-bold uppercase text-[var(--si-accent)]"
       >
         Max
       </button>

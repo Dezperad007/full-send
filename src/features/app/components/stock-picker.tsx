@@ -29,7 +29,7 @@ function priceOf(info: StocksInfo | undefined, chain: StockChain, address: strin
 
 function SolBadge() {
   return (
-    <span className="si-holo inline-flex items-center gap-1 rounded-full border border-[#9945FF66] px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-[var(--si-text)] shadow-[0_0_10px_-2px_#9945FF55]">
+    <span className="si-holo inline-flex items-center gap-1 rounded-full border border-[#9945FF66] px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-[var(--si-text)] shadow-[0_0_10px_-2px_#9945FF55]">
       <span className="size-1.5 rounded-full bg-[#14F195] shadow-[0_0_6px_#14F195]" aria-hidden />SOL
     </span>
   );
@@ -75,8 +75,8 @@ function StockRow({ t, value, onPick, info }: { t: StockToken; value: StockPick 
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-xs font-bold">
           {t.symbol}
-          <span className="rounded-sm border border-[var(--si-line)] px-1 text-[9px] font-semibold uppercase tracking-wider text-[var(--si-muted)]">{STOCK_ISSUERS[t.issuer].name}</span>
-          {t.kind === "etf" && <span className="text-[9px] uppercase text-[var(--si-dim)]">ETF</span>}
+          <span className="rounded-sm border border-[var(--si-line)] px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--si-muted)]">{STOCK_ISSUERS[t.issuer].name}</span>
+          {t.kind === "etf" && <span className="text-[10px] uppercase text-[var(--si-dim)]">ETF</span>}
         </p>
         <p className="truncate text-[11px] text-[var(--si-dim)]">{t.name}</p>
       </div>

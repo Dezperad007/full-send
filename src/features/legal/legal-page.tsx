@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LEGAL_CONTACT } from "@/config/legal";
 
 export const LEGAL_UPDATED = "December 2, 2026";
-export const LEGAL_CONTACT = "bushid0toadz777@gmail.com";
+export { LEGAL_CONTACT };
 
 /** Shared Chrome Orbit shell for /terms and /privacy: readable width, large line height, mobile-first. */
 export function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
