@@ -71,6 +71,8 @@ export type BridgeTrack = {
   fromChainId: number;
   toChainId: number;
   bridge: string | null;
+  /** LI.FI's estimated duration, seconds (optional; used for the "taking longer than usual" nudge). */
+  etaSec?: number;
 };
 
 export type LineStatus = "queued" | "signing" | "pending" | "success" | "error";

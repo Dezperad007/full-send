@@ -1,3 +1,17 @@
+# v3.65 — Bridge landed, failed/stuck, and big incoming alerts
+
+**Asked:** three more push types on top of v3.64: when a bridge lands (or fails/is refunded), when a send/swap/bridge fails or sits pending too long, and a distinct "big payment" notice above a user-set USD threshold.
+
+- On submit, the app records the source tx (tied to the signed-in wallet) at `/api/tx/track`. The 5-minute schedules cron polls LI.FI `/status` for bridges and the chain receipt for EVM sends/swaps.
+- **Bridge landed:** "Full Send · bridge landed" with destination chain and token symbol only (no amounts or addresses). FAILED / REFUNDED / PARTIAL use the failed/stuck category instead.
+- **Failed or stuck:** revert, LI.FI failure, or still pending past ~10 minutes (EVM) / 2× the route estimate (bridges, floored at 10 minutes). One alert per tx (tag by hash); a later landed/failed update replaces the stuck notice. Tap opens History.
+- **Big incoming:** optional USD floor in Settings → Alerts (default off). Uses the existing received-funds cron and CoinGecko ETH/BTC prices (stables as $1). Above-threshold items get "Full Send · big payment" instead of the regular received notice.
+- Settings toggles: bridge landed and failed/stuck default on once phone alerts are enabled; big incoming is a threshold field (blank = off).
+- If a Full Send tab is already visible, the service worker shows no lock-screen banner (and nothing extra in the tab).
+- Tapping only opens the app; nothing is signed or sent from a notification.
+- Tests: `tests/v365-push.test.ts`. Migration `drizzle/0017_si_tx_tracks.sql`.
+- **Rollback:** v3.64 — dpl_CHQ3qLR4JJDmgzTiphxR9EuDBY7E / e742b68 (the extra table and columns are harmless).
+
 # v3.64 — Themed push notifications
 
 **Asked:** push notifications where it makes sense — definitely scheduled sends/reminders — in our theme.

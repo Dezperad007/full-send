@@ -233,7 +233,7 @@ async function quoteLeg(opts: {
       kind: q.crossChain ? "bridge" : "swap",
       recipient: opts.toAddress,
       extraNative: check.extraNativeValue > 0n ? check.extraNativeValue : undefined,
-      bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge } : undefined,
+      bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge, etaSec: q.durationSec || undefined } : undefined,
       trade: { inSymbol: asset.symbol, inAmount: fromBaseUnits(opts.amount, asset.decimals), outSymbol: q.toSymbol || toToken.symbol, outAmount: fromBaseUnits(q.toAmount, q.toDecimals), feeUsd: (q.gasUsd || 0) + (q.feeUsd || 0) },
       permit2: { chainId: asset.chainId, token, amount: swapAmount, deadline: permitDeadline(Date.now(), expiresAt), diamondCalldata: q.tx.data as `0x${string}` },
     });
@@ -261,7 +261,7 @@ async function quoteLeg(opts: {
     kind: q.crossChain ? "bridge" : "swap",
     recipient: opts.toAddress,
     extraNative: check.extraNativeValue > 0n ? check.extraNativeValue : undefined,
-    bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge } : undefined,
+    bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge, etaSec: q.durationSec || undefined } : undefined,
     trade: { inSymbol: asset.symbol, inAmount: fromBaseUnits(opts.amount, asset.decimals), outSymbol: q.toSymbol || toToken.symbol, outAmount: fromBaseUnits(q.toAmount, q.toDecimals), feeUsd: (q.gasUsd || 0) + (q.feeUsd || 0) },
   });
   }

@@ -13,6 +13,9 @@ export const alertPrefsSchema = z.object({
   quietEnd: z.number().int().min(0).max(23).nullable(),
   minAmount: z.string().regex(/^\d+(\.\d+)?$/).max(20),
   fid: z.number().int().positive().nullable(),
+  bridgeLanded: z.boolean().optional(),
+  failedStuck: z.boolean().optional(),
+  bigIncoming: z.union([z.string().regex(/^\d+(\.\d+)?$/).max(12), z.literal(""), z.null()]).optional(),
 });
 
 export interface AlertStore {
@@ -40,7 +43,9 @@ export async function getAlertStore(): Promise<AlertStore | null> {
   const { db } = await import("@/neynar-db-sdk/db");
   const row = (r: typeof alertPrefs.$inferSelect): AlertPrefs => ({
     owner: r.owner, received: r.received, due: r.due, tz: r.tz, quietStart: r.quietStart, quietEnd: r.quietEnd,
-    minAmount: r.minAmount, cursorMs: r.cursorMs, fid: r.fid, updatedAt: r.updatedAt.getTime(),
+    minAmount: r.minAmount, cursorMs: r.cursorMs, fid: r.fid,
+    bridgeLanded: r.bridgeLanded !== false, failedStuck: r.failedStuck !== false, bigIncoming: r.bigIncoming ?? null,
+    updatedAt: r.updatedAt.getTime(),
   });
   _s = {
     async get(owner) {
@@ -48,8 +53,8 @@ export async function getAlertStore(): Promise<AlertStore | null> {
       return r ? row(r) : null;
     },
     async upsert(p) {
-      const v = { owner: p.owner.toLowerCase(), received: p.received, due: p.due, tz: p.tz, quietStart: p.quietStart, quietEnd: p.quietEnd, minAmount: p.minAmount, cursorMs: p.cursorMs, fid: p.fid, updatedAt: new Date(p.updatedAt) };
-      await db.insert(alertPrefs).values(v).onConflictDoUpdate({ target: alertPrefs.owner, set: { received: v.received, due: v.due, tz: v.tz, quietStart: v.quietStart, quietEnd: v.quietEnd, minAmount: v.minAmount, cursorMs: v.cursorMs, fid: v.fid, updatedAt: v.updatedAt } });
+      const v = { owner: p.owner.toLowerCase(), received: p.received, due: p.due, tz: p.tz, quietStart: p.quietStart, quietEnd: p.quietEnd, minAmount: p.minAmount, cursorMs: p.cursorMs, fid: p.fid, bridgeLanded: p.bridgeLanded !== false, failedStuck: p.failedStuck !== false, bigIncoming: p.bigIncoming || null, updatedAt: new Date(p.updatedAt) };
+      await db.insert(alertPrefs).values(v).onConflictDoUpdate({ target: alertPrefs.owner, set: { received: v.received, due: v.due, tz: v.tz, quietStart: v.quietStart, quietEnd: v.quietEnd, minAmount: v.minAmount, cursorMs: v.cursorMs, fid: v.fid, bridgeLanded: v.bridgeLanded, failedStuck: v.failedStuck, bigIncoming: v.bigIncoming, updatedAt: v.updatedAt } });
     },
     async listReceived(limit) {
       return (await db.select().from(alertPrefs).where(eq(alertPrefs.received, true)).limit(limit)).map(row);

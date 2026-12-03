@@ -166,6 +166,12 @@ export const alertPrefs = pgTable("si_alert_prefs", {
   minAmount: text("min_amount").notNull().default("1"),
   cursorMs: bigint("cursor_ms", { mode: "number" }).notNull().default(0),
   fid: integer("fid"),
+  /** v3.65: notify when a submitted bridge lands (default on). */
+  bridgeLanded: boolean("bridge_landed").notNull().default(true),
+  /** v3.65: notify if a send/swap/bridge fails or sits pending too long (default on). */
+  failedStuck: boolean("failed_stuck").notNull().default(true),
+  /** v3.65: optional USD floor for a distinct "big payment" notice; null = off. */
+  bigIncoming: text("big_incoming"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
@@ -222,3 +228,21 @@ export const pushSnoozes = pgTable("si_push_snoozes", {
   dueAt: bigint("due_at", { mode: "number" }).notNull(),
   kind: text("kind").notNull(),
 }, (t) => [index("si_push_snoozes_due").on(t.dueAt)]);
+
+/** v3.65 submitted send/swap/bridge the server watches so a push can fire after the owner leaves. Server-only; no amounts or counterparty addresses. */
+export const txTracks = pgTable("si_tx_tracks", {
+  owner: text("owner").notNull(),
+  hash: text("hash").notNull(),
+  kind: text("kind").notNull(),
+  chainId: integer("chain_id").notNull(),
+  toChainId: integer("to_chain_id"),
+  symbol: text("symbol"),
+  toSymbol: text("to_symbol"),
+  bridge: text("bridge"),
+  etaMs: bigint("eta_ms", { mode: "number" }),
+  submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
+  status: text("status").notNull().default("pending"),
+  stuckAt: bigint("stuck_at", { mode: "number" }),
+  notifiedAt: bigint("notified_at", { mode: "number" }),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+}, (t) => [primaryKey({ name: "si_tx_tracks_pk", columns: [t.owner, t.hash] }), index("si_tx_tracks_pending").on(t.status, t.submittedAt)]);

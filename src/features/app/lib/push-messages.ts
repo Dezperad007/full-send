@@ -1,5 +1,5 @@
 /** v3.64 push message shapes. Pure + shared by the server (builds) and tests. Payloads never carry amounts, names or addresses. */
-export type PushKind = "due" | "ahead" | "result" | "received" | "test";
+export type PushKind = "due" | "ahead" | "result" | "received" | "test" | "landed" | "failed" | "stuck" | "big";
 
 export type PushMessage = {
   title: string;
@@ -42,6 +42,32 @@ export const PUSH_COPY = {
   result: (title: string, body: string): PushMessage => ({
     kind: "result", tag: "fs-result", url: "/?tab=scheduled", title, body, actions: [REVIEW],
   }),
+  landed: (chain: string, symbol: string | null): PushMessage => ({
+    kind: "landed", tag: "fs-landed", url: "/?tab=history",
+    title: "Full Send · bridge landed",
+    body: symbol ? `Your ${symbol} arrived on ${chain}. Open History to review.` : `Your transfer arrived on ${chain}. Open History to review.`,
+    actions: [REVIEW],
+  }),
+  failed: (kind: "send" | "swap" | "bridge", detail: "failed" | "refunded"): PushMessage => ({
+    kind: "failed", tag: "fs-failed", url: "/?tab=history",
+    title: detail === "refunded" ? "Full Send · bridge refunded" : kind === "bridge" ? "Full Send · bridge didn't complete" : kind === "swap" ? "Full Send · swap didn't go through" : "Full Send · send didn't go through",
+    body: detail === "refunded"
+      ? "The bridge came back. Nothing was lost — open History for the details."
+      : "It didn't complete. Open History for the plain-English details, then retry if you want.",
+    actions: [REVIEW],
+  }),
+  stuck: (kind: "send" | "swap" | "bridge"): PushMessage => ({
+    kind: "stuck", tag: "fs-stuck", url: "/?tab=history",
+    title: kind === "bridge" ? "Full Send · bridge still pending" : kind === "swap" ? "Full Send · swap still pending" : "Full Send · send still pending",
+    body: "This is taking longer than usual. Open History to check on it.",
+    actions: [REVIEW],
+  }),
+  big: (n: number): PushMessage => ({
+    kind: "big", tag: "fs-big", url: "/?tab=history",
+    title: "Full Send · big payment",
+    body: n === 1 ? "A larger payment just arrived. Open History to review." : `${n} larger payments just arrived. Open History to review.`,
+    actions: [REVIEW],
+  }),
   test: (): PushMessage => ({
     kind: "test", tag: "fs-test", url: "/", title: "Full Send · alerts are on",
     body: "You'll get a nudge here when a scheduled payment is due. Nothing is ever sent without your review.", actions: [REVIEW],
@@ -56,3 +82,17 @@ export function toPayload(m: PushMessage, extra?: { snooze?: string }): string {
 
 /** Only same-origin app paths may be opened from a notification. */
 export const safePushUrl = (u: unknown): string => (typeof u === "string" && /^\/(?!\/)[^\s]*$/.test(u) ? u : "/");
+
+/** One lock-screen slot per transaction: later updates (stuck → landed/failed) replace the earlier one. */
+export const txPushTag = (hash: string) => `fs-tx-${hash.replace(/^0x/i, "").slice(0, 18)}`;
+
+export function withTxTag(m: PushMessage, hash: string): PushMessage {
+  return { ...m, tag: txPushTag(hash) };
+}
+
+/** Token symbols allowed in a notification (no addresses or free text). */
+export const safeTokenSymbol = (s: unknown): string | null => {
+  if (typeof s !== "string") return null;
+  const t = s.trim().toUpperCase().slice(0, 12);
+  return /^[A-Z][A-Z0-9.-]{0,11}$/.test(t) ? t : null;
+};

@@ -29,7 +29,12 @@ export async function PUT(req: Request) {
   const p = alertPrefsSchema.safeParse(body);
   if (!p.success) return NextResponse.json({ error: p.error.issues[0]?.message ?? "Invalid" }, { status: 400 });
   const cur = (await store.get(owner)) ?? DEFAULT_ALERTS(owner);
-  const next = { ...cur, ...p.data, owner, updatedAt: Date.now(), cursorMs: cur.cursorMs };
+  const d = p.data;
+  const next = {
+    ...cur, ...d, owner, updatedAt: Date.now(), cursorMs: cur.cursorMs,
+    bridgeLanded: d.bridgeLanded ?? cur.bridgeLanded, failedStuck: d.failedStuck ?? cur.failedStuck,
+    bigIncoming: d.bigIncoming === undefined ? cur.bigIncoming : (d.bigIncoming || null),
+  };
   await store.upsert(next);
   return NextResponse.json({ prefs: next });
 }

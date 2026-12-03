@@ -75,7 +75,7 @@ describe("alerts", () => {
     expect(d.tz).toBe("America/New_York");
   });
   it("cron + prefs API + FC notify helper are wired; migration has FORCE RLS", () => {
-    expect(readFileSync("src/app/api/cron/alerts/route.ts", "utf8")).toMatch(/receivableItems/);
+    expect(readFileSync("src/app/api/cron/alerts/route.ts", "utf8")).toMatch(/partitionIncoming|receivableItems/);
     expect(readFileSync("src/app/api/alerts/route.ts", "utf8")).toMatch(/sessionAddress/);
     expect(readFileSync("src/lib/server/fc-notify.ts", "utf8")).toMatch(/getFcNotifyStore/);
     const mig = readFileSync("drizzle/0010_si_alert_prefs.sql", "utf8");

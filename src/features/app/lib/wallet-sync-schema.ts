@@ -17,7 +17,7 @@ const line = z.object({
   id: z.string().max(80), label: z.string().max(300), chain: z.string().max(30),
   status: z.enum(["queued", "signing", "pending", "success", "error"]),
   to: addr.optional(), hash: hex.optional(), error: z.string().max(300).optional(), valueUsd: z.number().finite(),
-  bridge: z.object({ fromChainId: z.number().int(), toChainId: z.number().int(), bridge: z.string().max(60).nullable() }).optional(),
+  bridge: z.object({ fromChainId: z.number().int(), toChainId: z.number().int(), bridge: z.string().max(60).nullable(), etaSec: z.number().finite().nonnegative().max(86_400).optional() }).optional(),
   bridgeStatus: z.string().max(40).optional(), receivingTx: z.string().max(200).optional(),
   kind: z.enum(["transfer", "approve", "swap", "bridge", "fee", "deposit", "withdraw"]).optional(),
   trade: z.object({ inSymbol: z.string().max(40), inAmount: z.string().max(80), outSymbol: z.string().max(40).optional(), outAmount: z.string().max(80).optional(), feeUsd: z.number().finite().min(0).optional() }).optional(),

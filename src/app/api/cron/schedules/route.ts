@@ -10,6 +10,7 @@ import { autopayMessages } from "@/lib/server/autopay-notify";
 import { getAlertStore } from "@/lib/server/alerts";
 import { notifyFid } from "@/lib/server/fc-notify";
 import { cronAuthorized } from "@/lib/server/session";
+import { tickTracks } from "@/lib/server/tx-track";
 import { verifyQstash } from "@/lib/server/qstash";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,8 @@ async function tick() {
       autopayNotified += (await notifyFid(prefs.fid, m.title, m.body, "/?tab=scheduled")) > 0 ? 1 : 0;
     }
   }
-  return NextResponse.json({ ok: true, ran: report.length, push, ahead, snoozed, fc, autopay: { notified: autopayNotified }, executed: report.filter((r) => r.outcome === "executed").length, failed: report.filter((r) => r.outcome === "failed").length, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
+  const tracks = await tickTracks(now);
+  return NextResponse.json({ ok: true, ran: report.length, push, ahead, snoozed, fc, autopay: { notified: autopayNotified }, tracks, executed: report.filter((r) => r.outcome === "executed").length, failed: report.filter((r) => r.outcome === "failed").length, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
 }
 
 /**

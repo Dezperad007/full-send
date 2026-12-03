@@ -17,12 +17,19 @@ export type AlertPrefs = {
   cursorMs: number;
   /** Optional Farcaster FID to also push via mini-app notifications. */
   fid: number | null;
+  /** v3.65: notify when a submitted bridge lands. Default on. */
+  bridgeLanded: boolean;
+  /** v3.65: notify if a send/swap/bridge fails or sits pending too long. Default on. */
+  failedStuck: boolean;
+  /** Optional USD floor for a distinct "big payment" notice; null = off. */
+  bigIncoming: string | null;
   updatedAt: number;
 };
 
 export const DEFAULT_ALERTS = (owner: string, now = Date.now()): AlertPrefs => ({
   owner: owner.toLowerCase(), received: false, due: true, tz: "America/New_York",
-  quietStart: null, quietEnd: null, minAmount: "1", cursorMs: now, fid: null, updatedAt: now,
+  quietStart: null, quietEnd: null, minAmount: "1", cursorMs: now, fid: null,
+  bridgeLanded: true, failedStuck: true, bigIncoming: null, updatedAt: now,
 });
 
 const STABLE = new Set(["USDC", "USDT", "DAI", "EURC", "USDS", "USDBC", "PYUSD", "USDE", "WETH", "ETH"]);

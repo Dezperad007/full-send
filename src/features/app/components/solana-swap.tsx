@@ -11,6 +11,7 @@ import { CHAINS, type ChainKey } from "@/features/app/lib/chains";
 import { createTargetResolver } from "@/features/app/lib/plan";
 import { keyOf, LIFI_SOL_TOKEN, LIFI_SOLANA_CHAIN_ID, type SolAsset, type SolBridgeQuote } from "@/features/app/lib/solana";
 import type { Address } from "@/features/app/lib/types";
+import { trackSubmitted } from "@/features/app/lib/track-submitted";
 
 /**
  * SOL / SPL → any EVM chain via LI.FI, or (when `toMint` is set) SOL / SPL → a Solana mint such as a tokenized stock.
@@ -65,7 +66,16 @@ export function SolanaSwapCard({ evmAccount, dest, toSymbol, toMint, blocked }: 
   const send = async () => {
     if (!quote || !ok || left <= 0 || blocked) return; // never sign without explicit review
     setBusy(true); setErr(null);
-    try { setSig(await wallet.signAndSend(quote.tx)); setQuote(null); }
+    try {
+      const sig = await wallet.signAndSend(quote.tx);
+      setSig(sig);
+      if (evmAccount) trackSubmitted(evmAccount, {
+        hash: sig, kind: toMint ? "swap" : "bridge", chainId: LIFI_SOLANA_CHAIN_ID,
+        toChainId: toMint ? LIFI_SOLANA_CHAIN_ID : CHAINS[dest].id, toSymbol: toMint?.symbol ?? toSymbol,
+        etaMs: quote.durationSec ? Math.round(quote.durationSec * 1000) : null,
+      });
+      setQuote(null);
+    }
     catch (e) { setErr(explainLine(e)); }
     finally { setBusy(false); }
   };

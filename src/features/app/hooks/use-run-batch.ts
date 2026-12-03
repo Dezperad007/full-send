@@ -11,6 +11,7 @@ import { chainById } from "@/features/app/lib/chains";
 import { historyAtom, smartWalletAtom } from "@/features/app/state/atoms";
 import { uid } from "@/features/app/lib/format";
 import type { Address, ExecLine, HistoryEntry } from "@/features/app/lib/types";
+import { trackFromLine } from "@/features/app/lib/track-submitted";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 
 export type RunPhase = "review" | "running" | "done";
@@ -78,6 +79,8 @@ export function useRunBatch(opts: { mode: "send" | "swap"; account: Address | un
       const update = (id: string, patch: Partial<ExecLine>) => {
         linesRef.current = linesRef.current.map((l) => (l.id === id ? { ...l, ...patch } : l));
         setLines(linesRef.current);
+        const line = linesRef.current.find((l) => l.id === id);
+        if (line?.hash && !opts.isDemo) trackFromLine(opts.account, line, opts.mode);
       };
 
       let result: { batched: boolean; ok: boolean; confirmations?: number; note?: string } = { batched: false, ok: false };

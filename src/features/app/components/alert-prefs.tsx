@@ -15,6 +15,7 @@ export function AlertPrefsPanel() {
   const actions = useAtomValue(syncActionsAtom);
   const qc = useQueryClient();
   const [fid, setFid] = useState("");
+  const [big, setBig] = useState("");
   const q = useQuery({
     queryKey: ["alerts", address?.toLowerCase()],
     enabled: !!address && !!sessionToken(address),
@@ -33,12 +34,16 @@ export function AlertPrefsPanel() {
         quietEnd: patch.quietEnd !== undefined ? patch.quietEnd : cur?.quietEnd ?? null,
         minAmount: patch.minAmount ?? cur?.minAmount ?? "1",
         fid: patch.fid !== undefined ? patch.fid : cur?.fid ?? null,
+        bridgeLanded: patch.bridgeLanded ?? cur?.bridgeLanded ?? true,
+        failedStuck: patch.failedStuck ?? cur?.failedStuck ?? true,
+        bigIncoming: patch.bigIncoming !== undefined ? patch.bigIncoming : cur?.bigIncoming ?? null,
       };
       return api<{ prefs: AlertPrefs }>(address, "/api/alerts", { method: "PUT", body: JSON.stringify(body) });
     },
     onSuccess: (d) => { qc.setQueryData(["alerts", address?.toLowerCase()], d); },
   });
   useEffect(() => { if (q.data?.prefs.fid) setFid(String(q.data.prefs.fid)); }, [q.data?.prefs.fid]);
+  useEffect(() => { setBig(q.data?.prefs.bigIncoming ?? ""); }, [q.data?.prefs.bigIncoming]);
   if (!address) return null;
   const p = q.data?.prefs;
   return (
@@ -54,6 +59,21 @@ export function AlertPrefsPanel() {
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={p?.due !== false} disabled={save.isPending || !p} onChange={(e) => save.mutate({ due: e.target.checked })} />
         Notify me when a scheduled payment is due (plus a heads-up about an hour before, and Auto-pay results)
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={p?.bridgeLanded !== false} disabled={save.isPending || !p} onChange={(e) => save.mutate({ bridgeLanded: e.target.checked })} />
+        Notify me when a bridge arrives
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={p?.failedStuck !== false} disabled={save.isPending || !p} onChange={(e) => save.mutate({ failedStuck: e.target.checked })} />
+        Notify me if a send, swap, or bridge fails or gets stuck
+      </label>
+      <label className="block text-[10px] uppercase text-[var(--si-dim)]">Big incoming payment (USD, optional)
+        <span className="mt-0.5 flex gap-2">
+          <input className="h-8 min-w-0 flex-1 si-input px-2 text-xs" inputMode="decimal" value={big} onChange={(e) => setBig(e.target.value)} placeholder="Off — e.g. 500" disabled={!p} />
+          <Btn size="sm" disabled={save.isPending || !p} onClick={() => save.mutate({ bigIncoming: big.trim() || null })}>Save</Btn>
+        </span>
+        <span className="mt-0.5 block normal-case tracking-normal text-[11px] text-[var(--si-dim)]">Leave blank to turn off. Above this amount, a received-funds alert uses a distinct &ldquo;big payment&rdquo; notice. Uses live USD prices for ETH and BTC; stables count as $1.</span>
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[10px] uppercase text-[var(--si-dim)]">Quiet from
