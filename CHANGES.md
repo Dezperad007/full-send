@@ -1,3 +1,14 @@
+# v3.66 — Anonymous usage tracking (free tier)
+
+**Asked:** turn on Vercel Web Analytics and persist privacy-safe install / first-send / send / sign-in counts, excluding owner and test wallets.
+
+- **Vercel Web Analytics** (Hobby, free) plus `@vercel/analytics` `<Analytics />` in the root layout. Same-origin `/_vercel/insights`; Privy is unchanged (not deferred). Custom events are skipped (Hobby may not include them).
+- **Privacy-safe counters** in Supabase (`si_usage_daily` + `si_usage_seen`, RLS forced, service-role / `fullsend_app` only). Daily totals in America/New_York. Metrics: `pwa_install` (appinstalled), `app_open_standalone` (standalone display-mode, once per device per day), `first_send` (once per wallet), `sends_success`, `bridges_landed`, `signins_daily_unique`. Wallets are stored only as a salted HMAC; no addresses or IPs. Owner/test wallets are excluded by hash compare. Tx counts are deduped by HMAC of the tx hash so track + history sync do not double-count.
+- Client may only POST `pwa_install` / `app_open_standalone` to the rate-limited `/api/usage/event`. Sign-ins, first send, and success counts are server-side (`trackSignIn`, `/api/tx/track` close/landed, history sync).
+- **Private stats:** `GET /api/usage/stats` (Bearer cron/admin secret) returns totals + last 30 days. Dashboard views: `si_usage_totals`, `si_usage_last_30`. No public page.
+- Privacy policy updated (anonymous visit analytics and anonymous counts). Tests: `tests/v366-usage.test.ts`. Migration `drizzle/0018_si_usage.sql`.
+- **Rollback:** v3.65 — dpl_EsaXGaaK6PqLguDm1Q3Lu7KzvTnY / 1fa09ce (the extra tables are harmless).
+
 # v3.65 — Bridge landed, failed/stuck, and big incoming alerts
 
 **Asked:** three more push types on top of v3.64: when a bridge lands (or fails/is refunded), when a send/swap/bridge fails or sits pending too long, and a distinct "big payment" notice above a user-set USD threshold.

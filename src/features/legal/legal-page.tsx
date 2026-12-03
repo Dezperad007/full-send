@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export const LEGAL_UPDATED = "October 31, 2026";
+export const LEGAL_UPDATED = "December 2, 2026";
 export const LEGAL_CONTACT = "bushid0toadz777@gmail.com";
 
 /** Shared Chrome Orbit shell for /terms and /privacy: readable width, large line height, mobile-first. */

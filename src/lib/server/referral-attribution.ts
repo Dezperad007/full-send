@@ -7,6 +7,7 @@ import { rateLimited } from "@/lib/server/guard";
 import { serverClient } from "@/lib/server/chain-client";
 import { getRunStore } from "@/lib/server/autopay-runs";
 import type { CleanRecord } from "@/features/app/lib/wallet-sync-schema";
+import { recordHistoryUsage, recordSigninUsage } from "@/lib/server/usage";
 
 /**
  * v3.46 referral attribution + points. Server-side only, invisible in the UI, no endpoint exposes any of it.
@@ -319,6 +320,7 @@ async function bounded<T>(p: Promise<T>): Promise<T | undefined> {
 /** Route hook: after a verified sign-in. Never throws, never blocks login for more than a few seconds, logs nothing identifying. */
 export async function trackSignIn(owner: string, ref?: string | null): Promise<void> {
   try {
+    await recordSigninUsage(owner);
     const store = await getAttributionStore();
     if (!store) return;
     const r = await bounded(recordSignIn(store, { owner, ref: ref ?? null, now: Date.now() }));
@@ -332,6 +334,7 @@ export async function trackSyncedTxs(owner: string, records: CleanRecord[]): Pro
     if (!records.some((r) => r.kind === "history" && r.data)) return;
     const store = await getAttributionStore();
     if (store) await bounded(recordTxs(store, owner.toLowerCase(), (at) => txCandidates(records, at.attributedAt)));
+    await recordHistoryUsage(owner, records);
   } catch { /* best-effort */ }
 }
 

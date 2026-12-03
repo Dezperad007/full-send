@@ -16,7 +16,9 @@ export default function PrivacyPage() {
           <li><strong>Referrals.</strong> If you share an invite link, we store a referral code linked to your address. Referrals never move funds. If you arrive through someone’s invite link and you are new to Full Send, we record which invite brought you, when you first connected, and whether you completed a first send (a transaction hash we confirm onchain), so referrers can be credited. This is attribution only; we don’t link it to anything beyond your wallet address.</li>
           <li><strong>Grok AI commands.</strong> When you type a command or ask for insights, the text and a summary of the relevant tokens are sent to our server and to xAI to work out what you meant. Don’t type secrets or seed phrases.</li>
           <li><strong>On your device only.</strong> Your contacts and address book, crews, send history, Earn deposit totals, sound and display settings, and onboarding progress are saved in your browser’s local storage and are not sent to us. Clearing your browser data deletes them.</li>
-          <li><strong>Technical logs.</strong> Our host, Vercel, processes IP addresses and request logs to run the site. We use IP addresses briefly for rate limiting and abuse prevention. We don’t use advertising trackers or third‑party analytics.</li>
+          <li><strong>Technical logs.</strong> Our host, Vercel, processes IP addresses and request logs to run the site. We use IP addresses briefly for rate limiting and abuse prevention.</li>
+          <li><strong>Anonymous visit analytics.</strong> We use Vercel Web Analytics to count page views. It does not use advertising cookies and is not used to identify you.</li>
+          <li><strong>Anonymous usage counts.</strong> We keep daily totals (for example, how many people signed in, confirmed a first send, or installed the app) as numbers only. We do not store wallet addresses or IP addresses in those counters.</li>
         </ul>
       </Section>
       <Section n={2} title="Why we use it">
@@ -26,7 +28,7 @@ export default function PrivacyPage() {
         <p>Only the service providers needed to run the app, each under its own privacy policy:</p>
         <ul>
           <li><strong>Privy</strong>: sign‑in, app‑created wallets, funding and Earn.</li>
-          <li><strong>Vercel</strong>: hosting, logs and rate limiting. <strong>Upstash</strong>: scheduling jobs.</li>
+          <li><strong>Vercel</strong>: hosting, logs, rate limiting, and anonymous visit analytics. <strong>Upstash</strong>: scheduling jobs.</li>
           <li><strong>Supabase</strong>: database for plans, push subscriptions and referrals.</li>
           <li><strong>LI.FI</strong> and <strong>Jupiter</strong>: swap and bridge quotes (they receive addresses, tokens and amounts).</li>
           <li><strong>CoinGecko</strong>, <strong>DexScreener</strong>, <strong>Alchemy</strong>, <strong>Blockscout</strong> and public blockchain RPC providers: prices, token data and balances.</li>

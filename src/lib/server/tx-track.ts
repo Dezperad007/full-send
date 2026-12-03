@@ -8,6 +8,7 @@ import { getAlertStore } from "@/lib/server/alerts";
 import { getPushStore, notifyMessages, webPushSender } from "@/lib/server/push";
 import type { StatusReply } from "@/features/app/lib/bridge-status";
 import { safeTokenSymbol } from "@/features/app/lib/push-messages";
+import { recordTrackUsage } from "@/lib/server/usage";
 import {
   evaluateTrack, isBridgeTrack, type EvmTxState, type TrackKind, type TrackStatus, type TxTrack,
 } from "@/features/app/lib/tx-track";
@@ -157,6 +158,7 @@ export async function processTracks(opts: {
     if (ev.action === "close" || ev.action === "expire") {
       await opts.store.update(t.owner, t.hash, { status: ev.action === "close" ? "done" : "expired", updatedAt: opts.now });
       out.closed++;
+      if (ev.action === "close" && !isBridgeTrack(t)) await recordTrackUsage(t.owner, { outcome: "close", hash: t.hash }, opts.now);
       continue;
     }
     const prefs = await opts.prefsOf(t.owner);
@@ -165,8 +167,10 @@ export async function processTracks(opts: {
       await opts.notify(t.owner, ev.message);
       out.notified++;
     }
-    if (ev.outcome === "landed") out.landed++;
-    else if (ev.outcome === "stuck") out.stuck++;
+    if (ev.outcome === "landed") {
+      out.landed++;
+      await recordTrackUsage(t.owner, { outcome: "landed", hash: t.hash }, opts.now);
+    } else if (ev.outcome === "stuck") out.stuck++;
     else out.failed++;
     await opts.store.update(t.owner, t.hash, {
       status: ev.status,

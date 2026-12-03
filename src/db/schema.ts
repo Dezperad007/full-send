@@ -1,4 +1,4 @@
-import { pgTable, text , bigint, boolean, index, integer, jsonb, numeric, primaryKey, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text , bigint, boolean, date, index, integer, jsonb, numeric, primaryKey, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Key-Value Store Table
@@ -246,3 +246,17 @@ export const txTracks = pgTable("si_tx_tracks", {
   notifiedAt: bigint("notified_at", { mode: "number" }),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 }, (t) => [primaryKey({ name: "si_tx_tracks_pk", columns: [t.owner, t.hash] }), index("si_tx_tracks_pending").on(t.status, t.submittedAt)]);
+
+/** v3.66 anonymous usage totals (no addresses or IPs). day is America/New_York. */
+export const usageDaily = pgTable("si_usage_daily", {
+  day: date("day").notNull(),
+  metric: text("metric").notNull(),
+  count: integer("count").notNull().default(0),
+}, (t) => [primaryKey({ name: "si_usage_daily_pk", columns: [t.day, t.metric] })]);
+
+/** v3.66 hash-only dedupe for once-per-wallet / once-per-tx / once-per-day-signin. */
+export const usageSeen = pgTable("si_usage_seen", {
+  kind: text("kind").notNull(),
+  day: date("day").notNull().default("1970-01-01"),
+  hash: text("hash").notNull(),
+}, (t) => [primaryKey({ name: "si_usage_seen_pk", columns: [t.kind, t.day, t.hash] })]);
