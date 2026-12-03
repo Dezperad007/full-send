@@ -1,3 +1,12 @@
+# v3.66.1 — Your coins title + Earn breathing room
+
+**Asked:** “YOUR COINS” was squeezed to “YO” on desktop and mobile because the header also held Fund wallet and the Hide <$1 / Spam toggles. Earn card text also felt cramped.
+
+- Panel titles no longer truncate (`flex-shrink-0` + `whitespace-nowrap`). The header and its action cluster wrap, so Fund wallet stays visible and the hide/spam toggles move to a second line on narrow widths instead of clipping the title. Same rule applies to every `Panel` (History already pinned its title this way).
+- Earn card: more vertical space between groups, more padding in the In vault / Earned tiles, wallet-balance line further from the amount field and a bit larger, footnote with better line-height/margin and slightly larger type, Terms/Privacy footer further from the card. Schedule-this-send and payment-link forms get a little more room too.
+- Tests: `tests/v3661-layout.test.ts`.
+- **Rollback:** v3.66 — dpl_26vXVH5P21EY28JDsSkUMwJVBiKa / 1bfc946.
+
 # v3.66 — Anonymous usage tracking (free tier)
 
 **Asked:** turn on Vercel Web Analytics and persist privacy-safe install / first-send / send / sign-in counts, excluding owner and test wallets.

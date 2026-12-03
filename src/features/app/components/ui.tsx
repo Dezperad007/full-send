@@ -72,9 +72,9 @@ export function Panel({ className, children, title, action, titleClassName }: { 
   return (
     <section className={cn("si-panel min-w-0 max-w-full", className)}>
       {(title || action) && (
-        <header className="flex min-h-11 min-w-0 items-center justify-between gap-2 sm:gap-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
-          <h2 className={cn("si-label flex items-center gap-2", titleClassName ?? "min-w-0 truncate")}><OrbDot />{title}</h2>
-          {action && <div className="flex min-w-0 shrink-0 items-center gap-1">{action}</div>}
+        <header className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-x-3 border-b-[length:var(--si-hair)] border-solid border-[var(--si-line)] px-4 py-2">
+          <h2 className={cn("si-label flex shrink-0 items-center gap-2 whitespace-nowrap", titleClassName)}><OrbDot />{title}</h2>
+          {action && <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">{action}</div>}
         </header>
       )}
       {children}

@@ -314,9 +314,9 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
 
   return (
     <Panel title={<span className="flex items-center gap-2"><PiggyBank className="size-4" aria-hidden /> Earn</span>} action={<span className="si-tele">{bestApy === null ? "APY —" : `UP TO ${bestApy.toFixed(2)}% APY`}</span>}>
-      <div className="space-y-3" data-testid="earn-panel">
+      <div className="space-y-5 px-4 py-4" data-testid="earn-panel">
         <p className="text-xs text-[var(--si-muted)]">Pick a yield source on Base. You review and confirm every deposit or withdrawal in your wallet — nothing is sent automatically.</p>
-        <div className="space-y-2" role="listbox" aria-label="Yield options">
+        <div className="space-y-2.5" role="listbox" aria-label="Yield options">
           {options.map((o) => {
             const selected = o.id === v.id;
             const pos = assetsById[o.id] ?? BigInt(0);
@@ -327,7 +327,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
                 role="option"
                 aria-selected={selected}
                 onClick={() => select(o.id)}
-                className={`si-input w-full p-2.5 text-left transition ${selected ? "si-glow-box border-[var(--si-line-strong)]" : ""}`}
+                className={`si-input w-full p-3 text-left transition ${selected ? "si-glow-box border-[var(--si-line-strong)]" : ""}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -345,9 +345,9 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
         </div>
 
         {address ? (
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div className="si-input p-2"><div className="si-tele">IN VAULT</div><div className="si-num">{fmt(inVault)} {v.asset.symbol}</div></div>
-            <div className="si-input p-2" data-testid="earn-earned"><div className="si-tele">EARNED</div>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="si-input px-3.5 py-3"><div className="si-tele">IN VAULT</div><div className="si-num">{fmt(inVault)} {v.asset.symbol}</div></div>
+            <div className="si-input px-3.5 py-3" data-testid="earn-earned"><div className="si-tele">EARNED</div>
               {view.kind === "ok"
                 ? <div className="si-num text-[var(--si-ok)]">+{fmt(view.earned)} {v.asset.symbol}</div>
                 : view.kind === "zero"
@@ -359,13 +359,13 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           </div>
         ) : <p className="text-sm text-[var(--si-muted)]">Connect a wallet to deposit.</p>}
 
-        <details className="text-xs text-[var(--si-muted)]" open={!understood}>
-          <summary className="cursor-pointer">Risks — please read</summary>
-          <p className="mt-1">{v.risk} This isn’t financial advice.</p>
-          {!understood && <Btn size="sm" variant="outline" className="mt-2" onClick={() => setAck((a) => ({ ...a, [v.id]: true }))}>I understand</Btn>}
+        <details className="text-xs leading-relaxed text-[var(--si-muted)]" open={!understood}>
+          <summary className="cursor-pointer py-0.5">Risks — please read</summary>
+          <p className="mt-2 leading-relaxed">{v.risk} This isn’t financial advice.</p>
+          {!understood && <Btn size="sm" variant="outline" className="mt-3" onClick={() => setAck((a) => ({ ...a, [v.id]: true }))}>I understand</Btn>}
         </details>
         {address && understood && (
-          <div className="relative z-10 space-y-2" data-testid="earn-amount-row" style={{ pointerEvents: "auto", scrollMarginBottom: "9rem" }}>
+          <div className="relative z-10 space-y-3.5" data-testid="earn-amount-row" style={{ pointerEvents: "auto", scrollMarginBottom: "9rem" }}>
             <div className="flex gap-2">
               <Btn size="sm" variant={act === "deposit" ? "primary" : "outline"} onClick={() => setMode("deposit")}>Deposit</Btn>
               <Btn size="sm" variant={act === "withdraw" ? "primary" : "outline"} onClick={() => setMode("withdraw")}>Withdraw</Btn>
@@ -381,7 +381,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
                 value={amt}
                 onChange={(e) => { setWd("amount"); setAmt(e.target.value.replace(/[^0-9.]/g, "")); }}
                 placeholder={`Amount in ${v.asset.symbol}`}
-                className="si-input si-num relative z-10 min-w-0 flex-1 p-2"
+                className="si-input si-num relative z-10 min-w-0 flex-1 px-3 py-2.5"
                 style={{ pointerEvents: "auto" }}
               />
               {act === "deposit" ? (
@@ -393,7 +393,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
                 </>
               )}
             </div>
-            <p className="si-tele">{act === "deposit" ? `WALLET ${walletKnown ? fmt(wallet) : "…"} ${v.asset.symbol}` : `AVAILABLE ${fmt(inVault)} ${v.asset.symbol}`}</p>
+            <p className="mt-0.5 text-[12px] uppercase leading-relaxed tracking-wide text-[var(--si-muted)]">{act === "deposit" ? `Wallet ${walletKnown ? fmt(wallet) : "…"} ${v.asset.symbol}` : `Available ${fmt(inVault)} ${v.asset.symbol}`}</p>
             {act === "deposit" && walletKnown && wallet === BigInt(0) && (
               <p className="text-[11px] text-[var(--si-muted)]">No {v.asset.symbol} in this wallet on Base yet. You can still enter an amount after you top up.</p>
             )}
@@ -408,7 +408,7 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           <Btn size="sm" variant="cyan" onClick={() => setSharing(true)}><Share2 className="size-3.5" aria-hidden /> Share</Btn>
         )}
         {sharing && lastEarn && <ShareSheet target={{ kind: "earn", asset: lastEarn }} onClose={() => setSharing(false)} />}
-        <p className="text-[10px] text-[var(--si-muted)]">{v.kind === "aave-v3-supply"
+        <p className="pt-1 text-[11px] leading-relaxed text-[var(--si-muted)]">{v.kind === "aave-v3-supply"
           ? "Aave balances grow in place, so interest is already included in “In vault.”"
           : "“Earned” is the vault value minus what you put in, from this wallet’s onchain deposits and withdrawals. Shows “—” when that history can’t be verified."}</p>
       </div>

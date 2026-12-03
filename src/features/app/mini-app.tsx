@@ -154,7 +154,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
           <ContactsPanel assets={ws.assets} />
         </div>
       )}
-      <LegalLinks className={cn("text-center", wide && "lg:col-span-3")} />
+      <LegalLinks className={cn("mt-8 pt-4 text-center", wide && "lg:col-span-3")} />
       <ActionBar contactsVisible={tab === "contacts" || wide} />
       <AddAppPrompt />
     </div>
@@ -278,7 +278,7 @@ function Landing({ onConnect, signIn }: { onConnect: () => void; signIn: boolean
         <Btn size="lg" variant="outline" className="w-full sm:flex-1" onClick={() => setDemo(true)}>Try demo</Btn>
       </div>
       <p className="mt-4 text-[10px] uppercase tracking-wider text-[var(--si-dim)]">Running in: {hostLabel(env.kind)} · demo never signs</p>
-      <LegalLinks className="mt-2" />
+      <LegalLinks className="mt-8 pt-2" />
     </section>
   );
 }

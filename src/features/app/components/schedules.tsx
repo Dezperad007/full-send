@@ -203,7 +203,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
   const legs = props.lines.length;
   return (
     <Panel title={<span className="flex items-center gap-1.5"><Repeat className="size-3.5" aria-hidden /> Schedule this send</span>}>
-      <div className="si-sched space-y-3 p-3 text-xs">
+      <div className="si-sched space-y-4 p-4 text-xs">
         <div className="flex items-center gap-2">
           <p className="si-tele flex-1">{legs} RECIPIENT{legs === 1 ? "" : "S"} · {new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size} TOKEN{new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size === 1 ? "" : "S"} · {new Set(props.lines.map((l) => l.asset.chain)).size} CHAIN{new Set(props.lines.map((l) => l.asset.chain)).size === 1 ? "" : "S"}</p>
           {crews.length > 0 && props.onAddLines && (
@@ -249,7 +249,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
             )}
           </div>
         )}
-        <fieldset className="space-y-1.5">
+        <fieldset className="space-y-2.5">
           <legend className="si-label mb-1">When it&apos;s due…</legend>
           <label className="flex cursor-pointer items-start gap-2">
             <input type="radio" name="sched-mode" checked={effMode === "reminder"} onChange={() => setMode("reminder")} className="mt-0.5 accent-[var(--si-accent)]" />
@@ -260,7 +260,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
             <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only up to this amount each time, and stops on the end date. Cancel any time. {!autoPayEligible && <i>{autoPayOn ? "(needs a Coinbase Smart Wallet on Base and a repeating schedule)" : "(not available yet — schedules are reminders you confirm and pay yourself)"}</i>}</span>
           </label>
         </fieldset>
-        <div className="rounded-lg border border-[var(--si-line)] bg-[rgba(120,170,255,.05)] p-2">
+        <div className="rounded-lg border border-[var(--si-line)] bg-[rgba(120,170,255,.05)] p-3">
           <p className="si-tele mb-1" aria-live="polite">{describeCadence({ ...cad, count: cad.freq === "once" ? null : endKind === "count" ? count : null })}</p>
           <p className="si-label mb-1">Next {Math.min(5, runs.length) || ""} payment{runs.length === 1 ? "" : "s"}</p>
           <UpcomingList runs={runs} tz={tz} />

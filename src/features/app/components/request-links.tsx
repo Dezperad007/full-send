@@ -73,7 +73,7 @@ export function RequestComposer({ account, assets, isDemo }: { account: Address;
 
   return (
     <Panel title={<span>Ask to be paid</span>}>
-      <div className="space-y-3 p-4 text-sm">
+      <div className="space-y-4 p-4 text-sm">
         <p className="text-[11px] text-[var(--si-muted)]">Make a link anyone can open to pay you. They review and approve the payment in their own wallet — you never touch their money.</p>
         <div role="radiogroup" aria-label="Link type" className="grid grid-cols-2 gap-2">
           {(["request", "split"] as const).map((k) => (

@@ -190,14 +190,14 @@ export function AssetList({ w }: { w: WalletAssets }) {
     <Panel
       title={`Your coins${filter !== "all" ? ` · ${filter === "zora-coins" ? "Zora coins" : CHAINS[filter].name}` : ""}`}
       action={
-        <div className="flex items-center gap-3">
-          {w.account && !w.isDemo && !w.isWatch && <FundWalletButton size="sm" variant="outline" className="whitespace-nowrap" />}
-          <label className={cn("si-tele flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5", hideDust ? "bg-[var(--si-accent)]/12 text-[var(--si-text)]" : "text-[var(--si-muted)]")} title="Hide coins worth less than $1 (off by default — every coin is shown)">
+        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          {w.account && !w.isDemo && !w.isWatch && <FundWalletButton size="sm" variant="outline" className="shrink-0 whitespace-nowrap" />}
+          <label className={cn("si-tele flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5", hideDust ? "bg-[var(--si-accent)]/12 text-[var(--si-text)]" : "text-[var(--si-muted)]")} title="Hide coins worth less than $1 (off by default — every coin is shown)">
             <input type="checkbox" checked={hideDust} onChange={(e) => setHideDust(e.target.checked)} className="size-3.5 accent-[var(--si-accent)]" />
             Hide &lt;$1{dustCount ? ` (${dustCount})` : ""}
           </label>
           {spamCount > 0 && (
-            <label className="si-tele flex cursor-pointer items-center gap-1.5 text-[var(--si-muted)]" title="Tokens that look like airdropped spam or scams. Hidden by default — never touch links in their names.">
+            <label className="si-tele flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap text-[var(--si-muted)]" title="Tokens that look like airdropped spam or scams. Hidden by default — never touch links in their names.">
               <input type="checkbox" checked={showSpam} onChange={(e) => setShowSpam(e.target.checked)} className="size-3.5 accent-[var(--si-accent)]" />
               Spam ({spamCount})
             </label>
