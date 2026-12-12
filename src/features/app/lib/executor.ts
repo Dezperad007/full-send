@@ -21,6 +21,7 @@ import { explainTxError } from "@/features/app/lib/tx-errors";
 import { parseWalletCaps, resolveCaps, walletFamily, type WalletFamily } from "@/features/app/lib/wallet-caps";
 import { chainById } from "@/features/app/lib/chains";
 import type { Hex, LineStatus } from "@/features/app/lib/types";
+import { attributeData, sendCallsCapabilities } from "@/lib/base-attribution";
 import { PERMIT2_PROXY, checkPermit, encodePermit2Call, permit2ProxyAbi, permitTypedData, randomNonce, refreshPermitDeadline } from "@/features/app/lib/permit2";
 
 /** Permit2 leg: exact-amount EIP-712 signature, then one tx to the LI.FI Permit2Proxy. */
@@ -208,7 +209,8 @@ async function viaSendCalls(config: AppWagmiConfig, b: ChainBatch, caps: ChainCa
         calls: b.calls.map((c) => ({ to: c.to, data: c.data, value: c.value })),
         // atomicRequired for dependent steps (approve+swap can never half-execute); independent payments may run in order
         forceAtomic: wantAtomic,
-        capabilities: caps.paymaster ? { paymasterService: { url: paymasterUrl() } } : undefined,
+        // Base Builder Code (ERC-8021): Base + contract calls only; wallets that do not know the capability skip it (optional).
+        capabilities: sendCallsCapabilities(b.chainId, b.calls, caps.paymaster ? { paymasterService: { url: paymasterUrl() } } : undefined),
       }));
       if (atomic && !wantAtomic) opts.onMode?.(b.chainId, "batch");
       break;
@@ -277,7 +279,7 @@ async function viaMulticall(config: AppWagmiConfig, b: ChainBatch, native: Prepa
   const account = getAccount(config).address;
   if (!mc || !client || !account || native.length < 2 || native.length > MULTICALL_MAX) return "fallback";
   const total = native.reduce((s, c) => s + (c.value ?? 0n), 0n);
-  const data = encodeFunctionData({ abi: multicallAbi, functionName: "aggregate3Value", args: [native.map((c) => ({ target: c.to, allowFailure: false, value: c.value ?? 0n, callData: "0x" as Hex }))] });
+  const data = attributeData(b.chainId, encodeFunctionData({ abi: multicallAbi, functionName: "aggregate3Value", args: [native.map((c) => ({ target: c.to, allowFailure: false, value: c.value ?? 0n, callData: "0x" as Hex }))] }));
   try {
     const [mcCode, ...codes] = await Promise.all([client.getCode({ address: mc }), ...native.map((c) => client.getCode({ address: c.to }))]);
     if (!mcCode || mcCode === "0x") return "fallback";
@@ -384,7 +386,7 @@ export async function executeBatches(
       opts.onUpdate({ callId: c.id, status: "signing" });
       try {
         ctr.confirmations += c.permit2 ? 2 : 1; // Permit2 = a typed-data signature + the transaction
-        const data = c.permit2 ? await permit2Data(config, c) : c.data;
+        const data = attributeData(b.chainId, c.permit2 ? await permit2Data(config, c) : c.data); // Base Builder Code (Base + contract calls only)
         const hash = await sendTransaction(config, {
           chainId: b.chainId as ChainId,
           to: c.to,
