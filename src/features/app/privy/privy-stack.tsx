@@ -16,6 +16,7 @@ import { ALL_CHAINS, VIEM_CHAINS } from "@/features/app/lib/chains";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 import { fundWalletAtom, privyAuthAtom, smartWalletAtom, type PrivyAuth } from "@/features/app/state/atoms";
 import type { SmartExec } from "@/features/app/lib/smart-exec";
+import { smartAccountSuffixPlugin, withSmartAccountSuffix } from "@/features/app/privy/smart-suffix";
 
 /** Public WalletConnect Cloud project id configured in the Privy dashboard (auth.privy.io app config). Not a secret. */
 const PRIVY_DASHBOARD_WC_PROJECT_ID = "16e2d7693ebda38efde126d9b2cf223e";
@@ -77,12 +78,11 @@ function PrivyBridge() {
         const c = await getClientForChain({ id: chainId });
         if (!c) throw new Error(`Smart wallet not enabled on chain ${chainId} — add it in the Privy dashboard`);
         // One UserOperation = one signature. Privy shows its own confirmation UI too.
-        // Base Builder Code (ERC-8021) is intentionally NOT added here: Privy's smart-wallet sendTransaction ignores a caller-supplied
-        // dataSuffix (it only forwards the PrivyProvider plugin's), and a suffix inside a call's data would not sit at the end of the
-        // UserOperation callData, so it would not be attributed. See base-attribution.ts.
-        return c.sendTransaction({
+        // Base Builder Code (ERC-8021): Privy's smart-wallet client only takes the suffix from the PrivyProvider plugin below (a caller-supplied
+        // dataSuffix is ignored) and puts it at the end of the UserOperation callData. The plugin is scoped: Base only, only during this send.
+        return withSmartAccountSuffix(chainId, () => c.sendTransaction({
           calls: calls.map((x) => ({ to: x.to, data: x.data ?? "0x", value: x.value ?? 0n })),
-        });
+        }));
       },
     };
     setSmart(exec);
@@ -148,6 +148,8 @@ export function PrivyStack({ children, queryProvider }: { children: ReactNode; q
         walletConnectCloudProjectId: clientEnv.walletConnectProjectId || PRIVY_DASHBOARD_WC_PROJECT_ID,
         defaultChain: base,
         supportedChains: [...VIEM_CHAINS],
+        // Base Builder Code for smart-wallet UserOperations (embedded-EOA / wagmi sends are attributed in executor.ts via attributeData).
+        plugins: [smartAccountSuffixPlugin],
       }}
     >
       <SmartWalletsProvider>

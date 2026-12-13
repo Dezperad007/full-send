@@ -1,3 +1,12 @@
+# Base Builder Code on Privy smart-wallet sends
+
+**Asked:** make every Base transaction carry bc_bllid3hk, including embedded smart wallets (ERC-4337 UserOperations).
+
+- New `src/features/app/privy/smart-suffix.ts`: a scoped Privy `dataSuffix` plugin registered on `PrivyProvider`. Privy's smart-wallet client takes the suffix only from that plugin and appends it to the END of the UserOperation callData (what Base reads for smart accounts).
+- Scoped on purpose: `appendDataSuffix` is a no-op (embedded-EOA / wagmi sends keep using `attributeData`, so nothing doubles and plain transfers stay empty), and `suffix` is only set while a Base smart-wallet send is in flight. Other chains: unchanged.
+- No change to amounts, recipients, approvals, routing or the paymaster.
+- Tests: `tests/smart-wallet-builder-code.test.ts` (mock bundler captures the real UserOperation; no signing, no broadcast).
+
 # v3.67.1 — Legal contact email
 
 **Asked:** use the new legal email fullsend.tech1@gmail.com on Terms (and Privacy).
