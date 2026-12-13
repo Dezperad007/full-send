@@ -3,6 +3,7 @@ import { encodeFunctionData, erc20Abi, type Account, type Hex, type PublicClient
 import { privateKeyToAccount } from "viem/accounts";
 import { privateConfig } from "@/config/private-config";
 import { executorAllowed, nextRun, recipientExtraData, SPEND_PERMISSION_MANAGER, smartWalletOwnerAbi, spendPermissionAbi, type Cadence } from "@/features/app/lib/schedule";
+import { attributeData } from "@/lib/base-attribution";
 import { autopayPublicClient, autopayWalletClient, executorChainAllowed } from "@/lib/server/autopay-chain";
 import type { ScheduleRow, ScheduleStore } from "@/lib/server/schedule-store";
 
@@ -134,7 +135,8 @@ export async function executeSpend(deps: SpendDeps, row: ScheduleRow, hooks?: Ex
   const bal = await pub.getBalance({ address: account.address });
   if (bal < MIN_GAS_WEI) throw new AutopayError("UNFUNDED", "Auto-pay spender has no gas — operator needs to top it up");
 
-  const send = async (data: Hex, simulate = true): Promise<Hex> => {
+  const send = async (data0: Hex, simulate = true): Promise<Hex> => {
+    const data = attributeData(row.chainId, data0); // Base Builder Code (ERC-8021): Base contract calls only
     if (simulate) await pub.call({ account: account.address, to: SPEND_PERMISSION_MANAGER, data }); // reverts here = no gas burned
     const hash = await wallet.sendTransaction({ account, chain: wallet.chain, to: SPEND_PERMISSION_MANAGER, data });
     const rc = await pub.waitForTransactionReceipt({ hash });
@@ -148,7 +150,7 @@ export async function executeSpend(deps: SpendDeps, row: ScheduleRow, hooks?: Ex
     if (g) throw new AutopayError("GUARD", g);
     const hash = row.token.toLowerCase() === NATIVE_SP
       ? await wallet.sendTransaction({ account, chain: wallet.chain, to, value: amount })
-      : await wallet.sendTransaction({ account, chain: wallet.chain, to: row.token as Hex, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] }) });
+      : await wallet.sendTransaction({ account, chain: wallet.chain, to: row.token as Hex, data: attributeData(row.chainId, encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] })) }); // native forward above has no data and stays plain
     const rc = await pub.waitForTransactionReceipt({ hash });
     if (rc.status !== "success") throw new AutopayError("REVERTED", "forward reverted");
     return hash;

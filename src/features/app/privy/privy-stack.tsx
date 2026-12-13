@@ -77,6 +77,9 @@ function PrivyBridge() {
         const c = await getClientForChain({ id: chainId });
         if (!c) throw new Error(`Smart wallet not enabled on chain ${chainId} — add it in the Privy dashboard`);
         // One UserOperation = one signature. Privy shows its own confirmation UI too.
+        // Base Builder Code (ERC-8021) is intentionally NOT added here: Privy's smart-wallet sendTransaction ignores a caller-supplied
+        // dataSuffix (it only forwards the PrivyProvider plugin's), and a suffix inside a call's data would not sit at the end of the
+        // UserOperation callData, so it would not be attributed. See base-attribution.ts.
         return c.sendTransaction({
           calls: calls.map((x) => ({ to: x.to, data: x.data ?? "0x", value: x.value ?? 0n })),
         });

@@ -23,6 +23,7 @@ import { ownedBy } from "@/features/app/components/due-banner";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { SyncHint } from "@/features/app/components/sync-hint";
 import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
+import { attributeData } from "@/lib/base-attribution";
 import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
 import { AutoPayApproval, AutoPayBadge, AutoPayHistory } from "@/features/app/components/autopay-ui";
 import { approvalSummary, failReason, periodLabel } from "@/features/app/lib/autopay";
@@ -399,7 +400,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
               abi: spendPermissionAbi, functionName: "revoke",
               args: [{ account: d.account as Address, spender: d.spender as Address, token: d.token as Address, allowance: BigInt(d.allowance), period: Number(d.period), start: Number(d.start), end: Number(d.end), salt: BigInt(d.salt), extraData: d.extraData as `0x${string}` }],
             });
-            await sendTransactionAsync({ to: SPEND_PERMISSION_MANAGER, data });
+            await sendTransactionAsync({ to: SPEND_PERMISSION_MANAGER, data: attributeData(s.chainId, data) }); // Base Builder Code (Base only)
           }
         }
         await remote(s, "revoke");
