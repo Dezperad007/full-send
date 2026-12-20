@@ -208,6 +208,20 @@ async function quoteLeg(opts: {
   const legId = uid();
   const expiresAt = q.expiresAt ?? Date.now() + 60_000;
   const p2 = opts.permit2;
+  const expectedSpend = approveToken ? { token: approveToken, amount: swapAmount } : undefined;
+  const requote = {
+    fromChainId: asset.chainId,
+    toChainId: CHAINS[toChain].id,
+    fromToken,
+    toToken: toToken.address,
+    fromAmount: swapAmount.toString(),
+    fromAddress: account,
+    toAddress: opts.toAddress,
+    slippage: opts.slippage,
+    minToAmount: q.toAmountMin,
+    expiresAt,
+    approvalAddress: p2 ? null : q.approvalAddress,
+  };
   if (p2 && !asset.isNative && q.approvalAddress && permit2Supported(asset.chainId)) {
     const token = asset.contractAddress as Address;
     let have = 0n;
@@ -222,6 +236,7 @@ async function quoteLeg(opts: {
           : `Approve Permit2 for exactly ${fromBaseUnits(swapAmount, asset.decimals)} ${asset.symbol}`,
         valueUsd: 0,
         kind: "approve",
+        legGroup: legId,
       });
     }
     calls.push({
@@ -236,6 +251,9 @@ async function quoteLeg(opts: {
       bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge, etaSec: q.durationSec || undefined } : undefined,
       trade: { inSymbol: asset.symbol, inAmount: fromBaseUnits(opts.amount, asset.decimals), outSymbol: q.toSymbol || toToken.symbol, outAmount: fromBaseUnits(q.toAmount, q.toDecimals), feeUsd: (q.gasUsd || 0) + (q.feeUsd || 0) },
       permit2: { chainId: asset.chainId, token, amount: swapAmount, deadline: permitDeadline(Date.now(), expiresAt), diamondCalldata: q.tx.data as `0x${string}` },
+      legGroup: legId,
+      expectedSpend,
+      requote,
     });
   } else {
   if (approveToken && q.approvalAddress) {
@@ -249,6 +267,7 @@ async function quoteLeg(opts: {
       label: a.amount === 0n ? `Reset ${asset.symbol} approval to 0 (required by ${asset.symbol} before a new approval)` : `Approve exactly ${fromBaseUnits(swapAmount, asset.decimals)} ${asset.symbol}`,
       valueUsd: 0,
       kind: "approve",
+      legGroup: legId,
     }));
   }
   calls.push({
@@ -263,6 +282,9 @@ async function quoteLeg(opts: {
     extraNative: check.extraNativeValue > 0n ? check.extraNativeValue : undefined,
     bridge: q.crossChain ? { fromChainId: asset.chainId, toChainId: CHAINS[toChain].id, bridge: q.bridge, etaSec: q.durationSec || undefined } : undefined,
     trade: { inSymbol: asset.symbol, inAmount: fromBaseUnits(opts.amount, asset.decimals), outSymbol: q.toSymbol || toToken.symbol, outAmount: fromBaseUnits(q.toAmount, q.toDecimals), feeUsd: (q.gasUsd || 0) + (q.feeUsd || 0) },
+    legGroup: legId,
+    expectedSpend,
+    requote,
   });
   }
   return {

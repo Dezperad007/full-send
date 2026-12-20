@@ -107,8 +107,9 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
     });
   }, [lines, recipients, selected, sel, split, dest]);
 
+  const eachMult = !lines && split === "each" ? Math.max(1, recipients.length) : 1;
   const missingAmt = composed.length > 0 && composed.some((l) => !Number(l.amount));
-  const overBal = selected.some((a) => { const r = toBaseUnits(sel[a.id] ?? "", a.decimals); return r !== null && r > BigInt(a.rawBalance); });
+  const overBal = selected.some((a) => isAmountOverBalance(sel[a.id] ?? "", a, eachMult));
   const blockReason = !recipients.length && !lines ? "Add who you're sending to" : !selected.length && !lines ? "Pick at least one token" : missingAmt ? "Enter an amount for each token" : overBal ? "One amount is more than you have" : null;
   const totalUsd = composed.reduce((s, l) => s + Number(l.amount || 0) * l.asset.priceUsd, 0);
 
@@ -239,7 +240,7 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
                       <p className="flex items-center gap-1 font-bold">{a.symbol} <ChainBadge chain={a.chain} /></p>
                       <p className="si-num text-[var(--si-dim)]">You have {fmtAmount(a.balanceNum)}</p>
                     </div>
-                    <AmountInput asset={a} value={sel[a.id] ?? ""} onChange={(v) => setSel((s) => ({ ...s, [a.id]: v }))} />
+                    <AmountInput asset={a} value={sel[a.id] ?? ""} multiplier={eachMult} onChange={(v) => setSel((s) => ({ ...s, [a.id]: v }))} />
                   </li>
                 ))}
                 <li className="p-3"><details><summary className="cursor-pointer text-[11px] text-[var(--si-cyan)]">+ Add another coin</summary><div className="mt-2"><CoinChips assets={w.assets} exclude={sel} onPick={(a) => setSel((s) => ({ ...s, [a.id]: "" }))} /></div></details></li>
@@ -304,10 +305,20 @@ function CoinChips({ assets, exclude, onPick }: { assets: TokenAsset[]; exclude:
   );
 }
 
-export function AmountInput({ asset, value, onChange, dataSwapAmount }: { asset: TokenAsset; value: string; onChange: (v: string) => void; dataSwapAmount?: boolean }) {
+/** True when entered amount × multiplier exceeds the asset's available rawBalance. */
+export function isAmountOverBalance(value: string, asset: Pick<TokenAsset, "decimals" | "rawBalance">, multiplier = 1): boolean {
   const r = toBaseUnits(value, asset.decimals);
-  const over = r !== null && r > BigInt(asset.rawBalance);
-  const noGas = !over && asset.isNative && r !== null && r > maxSendableRaw(asset);
+  if (r === null) return false;
+  return r * BigInt(Math.max(1, multiplier)) > BigInt(asset.rawBalance);
+}
+
+export function AmountInput({ asset, value, onChange, dataSwapAmount, multiplier = 1 }: { asset: TokenAsset; value: string; onChange: (v: string) => void; dataSwapAmount?: boolean; multiplier?: number }) {
+  const mult = Math.max(1, multiplier);
+  const r = toBaseUnits(value, asset.decimals);
+  const needed = r !== null ? r * BigInt(mult) : null;
+  const over = needed !== null && needed > BigInt(asset.rawBalance);
+  const noGas = !over && asset.isNative && needed !== null && needed > maxSendableRaw(asset);
+  const maxForRow = () => (mult > 1 ? fromBaseUnits(maxSendableRaw(asset) / BigInt(mult), asset.decimals) : maxSendable(asset));
   return (
     <div className="si-input flex w-36 items-center">
       <input
@@ -323,7 +334,7 @@ export function AmountInput({ asset, value, onChange, dataSwapAmount }: { asset:
       />
       <button
         type="button"
-        onClick={() => onChange(maxSendable(asset))}
+        onClick={() => onChange(maxForRow())}
         aria-label={`Use max ${asset.symbol}${asset.isNative ? " (keeps a little for gas)" : ""}`}
         title={asset.isNative ? "Max minus a small gas reserve" : "Use full balance"}
         className="si-focus rounded px-1.5 text-[10px] font-bold uppercase text-[var(--si-accent)]"

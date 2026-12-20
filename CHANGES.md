@@ -1,3 +1,14 @@
+# v3.67.2 — Trading reliability fixes (preview)
+
+**Asked:** fix Farcaster multi-send fallback, sequential multi-token swap quote refresh, pre-sign simulation false positive, and multi-recipient balance warning.
+
+- Farcaster multi-send fallback: if `wallet_sendCalls` fails before anything is submitted and the error is not a user rejection or paymaster error, `viaSendCalls` falls back to sending one transaction at a time while preserving the reason in diagnostics. Never falls back after a user rejection or after submission (`id` returned).
+- Sequential multi-token swaps: refreshes quotes right before executing later sequential swap/bridge legs via `refreshSequentialCall`, re-verifies calldata with `checkQuote`, stops a leg if the fresh minimum output falls below the user-reviewed minimum, and isolates failures per `legGroup` so an unrelated token failure does not skip remaining tokens (while keeping approve → swap safety and user-rejection halts). Refreshed swap calldata on Base still carries Base Builder Code (`bc_bllid3hk`) via `attributeData`.
+- Pre-sign simulation: `expectedOutflows` now counts `expectedSpend` for planned ERC-20 swaps/bridges whose `approve()` was skipped due to an existing allowance, while still blocking genuinely unexpected outflows.
+- SendFlow inline balance warning: `isAmountOverBalance` and `AmountInput` multiply by recipient count when "Same amount to each" is selected.
+- Tests: `tests/v3672-trading-fixes.test.ts`, `tests/base-builder-code.test.ts`, `tests/smart-wallet-builder-code.test.ts`, `tests/executor.test.ts`, `tests/simulate.test.ts`.
+- **Rollback:** Base Builder Code (live prod) — dpl_ApzxBYm4GyVEuLnhcbXU5vngqNjh / bd32eab.
+
 # Base Builder Code on Privy smart-wallet sends
 
 **Asked:** make every Base transaction carry bc_bllid3hk, including embedded smart wallets (ERC-4337 UserOperations).

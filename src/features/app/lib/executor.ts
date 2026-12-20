@@ -14,7 +14,9 @@ import {
   waitForTransactionReceipt,
 } from "wagmi/actions";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
-import type { ChainBatch , PreparedCall } from "@/features/app/lib/calls";
+import type { ChainBatch, PreparedCall, SwapRequote } from "@/features/app/lib/calls";
+import { checkQuote } from "@/features/app/lib/quote-guard";
+import type { SwapQuote } from "@/app/api/swap/quote/route";
 import { resolvePaymasterUrl, type GasMode } from "@/features/app/lib/gas";
 import { errMsg } from "@/features/app/lib/format";
 import { explainTxError } from "@/features/app/lib/tx-errors";
@@ -51,11 +53,80 @@ type ChainId = AppWagmiConfig["chains"][number]["id"];
 
 export type ExecUpdate = { callId: string; status: LineStatus; hash?: Hex; error?: string };
 
+export type QuoteFetcher = (body: {
+  fromChainId: number;
+  toChainId: number;
+  fromToken: Address;
+  toToken: Address;
+  fromAmount: string;
+  fromAddress: Address;
+  toAddress?: Address;
+  slippage?: number;
+}) => Promise<SwapQuote>;
+
+async function defaultQuoteFetcher(body: Parameters<QuoteFetcher>[0]): Promise<SwapQuote> {
+  const r = await fetch("/api/swap/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = (await r.json().catch(() => ({}))) as SwapQuote & { error?: string };
+  if (!r.ok) throw new Error(j.error ?? "Couldn't refresh quote");
+  return j;
+}
+
+/** Refresh a sequential swap/bridge leg right before signing so later legs never execute an expired quote. */
+export async function refreshSequentialCall(c: PreparedCall, fetchQ: QuoteFetcher = defaultQuoteFetcher): Promise<PreparedCall> {
+  const rq: SwapRequote | undefined = c.requote;
+  if (!rq) return c;
+  const q = await fetchQ({
+    fromChainId: rq.fromChainId,
+    toChainId: rq.toChainId,
+    fromToken: rq.fromToken,
+    toToken: rq.toToken,
+    fromAmount: rq.fromAmount,
+    fromAddress: rq.fromAddress,
+    toAddress: rq.toAddress,
+    slippage: rq.slippage,
+  });
+  const check = checkQuote({
+    fromChainId: rq.fromChainId,
+    fromToken: rq.fromToken,
+    fromAmount: BigInt(rq.fromAmount),
+    receiver: rq.toAddress ?? rq.fromAddress,
+    tx: q.tx,
+    approvalAddress: q.approvalAddress,
+  });
+  if (!check.ok) throw new Error(check.reason);
+  if (!c.permit2 && rq.approvalAddress && q.approvalAddress?.toLowerCase() !== rq.approvalAddress.toLowerCase()) {
+    throw new Error("Fresh quote changed router spender — stopped for safety. Re-quote to retry.");
+  }
+  const reviewedMin = BigInt(rq.minToAmount || "0");
+  const freshMin = BigInt(q.toAmountMin || "0");
+  if (reviewedMin > 0n && freshMin < reviewedMin) {
+    throw new Error("Price moved beyond your slippage limit — stopped so you don't get less than reviewed. Re-quote to retry.");
+  }
+  const value = BigInt(q.tx.value || "0");
+  if (c.permit2) {
+    return {
+      ...c,
+      value,
+      permit2: { ...c.permit2, diamondCalldata: q.tx.data as Hex },
+      requote: { ...rq, expiresAt: q.expiresAt ?? Date.now() + 60_000 },
+    };
+  }
+  return {
+    ...c,
+    to: q.tx.to as Address,
+    data: q.tx.data as Hex,
+    value,
+    requote: { ...rq, expiresAt: q.expiresAt ?? Date.now() + 60_000 },
+  };
+}
+
 export type ExecOptions = {
   onUpdate: (u: ExecUpdate) => void;
   onMode?: (chainId: number, mode: UiMode) => void;
   /** Stop after first failure on a chain (default true for swaps: approve→swap ordering). */
   haltOnError?: boolean;
+  /** Injectable quote refresher for sequential multi-token swaps (defaults to POST /api/swap/quote). */
+  fetchQuote?: QuoteFetcher;
 };
 
 export type ChainCaps = { atomic: boolean; paymaster: boolean; /** wallet_sendCalls is usable even if the wallet won't promise atomicity (e.g. Farcaster Wallet runs the calls one after another under ONE confirmation) */ batch: boolean; family?: WalletFamily };
@@ -215,19 +286,27 @@ async function viaSendCalls(config: AppWagmiConfig, b: ChainBatch, caps: ChainCa
       if (atomic && !wantAtomic) opts.onMode?.(b.chainId, "batch");
       break;
     } catch (e) {
-      if (!isUnsupportedError(e)) {
-        // Rejection, insufficient gas, etc. — never silently re-prompt the same calls.
-        if (caps.paymaster && isPaymasterError(e)) {
-          paymasterDown = true;
-          for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: "Gas payment service unavailable — nothing was sent. Retry to pay gas normally." });
-          return "failed";
-        }
+      if (explainTxError(e).kind === "rejected") {
+        // User explicitly declined — never fall back or re-prompt.
+        const m = errMsg(e);
+        for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: m });
+        return "failed";
+      }
+      if (caps.paymaster && isPaymasterError(e)) {
+        paymasterDown = true;
+        for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: "Gas payment service unavailable — nothing was sent. Retry to pay gas normally." });
+        return "failed";
+      }
+      // Pre-submission failure (sendCalls threw before returning an id): safe to fall back for unsupported wallets
+      // or Farcaster host multi-sends whose wallet_sendCalls failed with a non-standard error.
+      const canFallback = isUnsupportedError(e) || (caps.family === "farcaster" && independent);
+      if (!canFallback) {
         const m = errMsg(e);
         for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "error", error: m });
         return "failed";
       }
       if (i < attempts.length - 1) continue;
-      // Wallet can't do it at all: fall back (nothing was submitted). Keep why, so a support report says more than "3 prompts".
+      // Wallet can't do it (or Farcaster wallet_sendCalls failed pre-submission): fall back (nothing was submitted). Keep why.
       ctr.note = `wallet_sendCalls refused (${family(caps)}): ${errMsg(e).slice(0, 160)}`;
       for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "queued" });
       return "fallback";
@@ -378,21 +457,36 @@ export async function executeBatches(
       } else { for (const c of b.calls) opts.onUpdate({ callId: c.id, status: "queued" }); opts.onMode?.(b.chainId, "sequential"); }
     }
 
+    const failedGroups = new Set<string>();
+    let executedPrior = false;
     for (const c of rest) {
-      if (halted) {
+      if (halted || (c.legGroup && failedGroups.has(c.legGroup))) {
         opts.onUpdate({ callId: c.id, status: "error", error: "Skipped after earlier failure" });
         continue;
       }
+      let active = c;
+      if (c.requote && (executedPrior || Date.now() >= c.requote.expiresAt - 10_000)) {
+        try {
+          active = await refreshSequentialCall(c, opts.fetchQuote);
+        } catch (e) {
+          allOk = false;
+          opts.onUpdate({ callId: c.id, status: "error", error: errMsg(e) });
+          if (c.legGroup) failedGroups.add(c.legGroup);
+          else if (opts.haltOnError) halted = true;
+          continue;
+        }
+      }
       opts.onUpdate({ callId: c.id, status: "signing" });
       try {
-        ctr.confirmations += c.permit2 ? 2 : 1; // Permit2 = a typed-data signature + the transaction
-        const data = attributeData(b.chainId, c.permit2 ? await permit2Data(config, c) : c.data); // Base Builder Code (Base + contract calls only)
+        ctr.confirmations += active.permit2 ? 2 : 1; // Permit2 = a typed-data signature + the transaction
+        const data = attributeData(b.chainId, active.permit2 ? await permit2Data(config, active) : active.data); // Base Builder Code (Base + contract calls only)
         const hash = await sendTransaction(config, {
           chainId: b.chainId as ChainId,
-          to: c.to,
+          to: active.to,
           data,
-          value: c.value,
+          value: active.value,
         });
+        executedPrior = true;
         opts.onUpdate({ callId: c.id, status: "pending", hash });
         const receipt = await waitForTransactionReceipt(config, {
           chainId: b.chainId as ChainId,
@@ -402,13 +496,18 @@ export async function executeBatches(
         const ok = receipt.status === "success";
         if (!ok) allOk = false;
         opts.onUpdate({ callId: c.id, status: ok ? "success" : "error", hash, error: ok ? undefined : "Reverted" });
-        if (!ok && (opts.haltOnError || c.kind === "approve")) halted = true;
+        if (!ok) {
+          if (c.legGroup) failedGroups.add(c.legGroup);
+          else if (opts.haltOnError || c.kind === "approve") halted = true;
+        }
       } catch (e) {
         allOk = false;
         const m = errMsg(e);
         opts.onUpdate({ callId: c.id, status: "error", error: m });
-        // A rejected prompt means "stop"; a failed approve makes the next swap pointless.
-        if (opts.haltOnError || c.kind === "approve" || explainTxError(e).kind === "rejected") halted = true;
+        // A rejected prompt always stops the run; a failed leg only skips its own dependent steps when legGroup is set.
+        if (explainTxError(e).kind === "rejected") halted = true;
+        else if (c.legGroup) failedGroups.add(c.legGroup);
+        else if (opts.haltOnError || c.kind === "approve") halted = true;
       }
     }
   }

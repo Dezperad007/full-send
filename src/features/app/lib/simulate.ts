@@ -81,14 +81,23 @@ export function analyzeCalls(chainId: number, calls: PreparedCall[], account: Ad
 export function expectedOutflows(calls: PreparedCall[]): Map<string, bigint> {
   const out = new Map<string, bigint>();
   const add = (t: string, v: bigint) => out.set(t.toLowerCase(), (out.get(t.toLowerCase()) ?? 0n) + v);
+  const approved = new Set<string>();
   for (const c of calls) {
     if (c.value) add(NATIVE, c.value);
     if (!c.data || c.data === "0x") continue;
     try {
       const fn = decodeFunctionData({ abi: erc20Abi, data: c.data });
       if (fn.functionName === "transfer") add(c.to, fn.args[1]);
-      if (fn.functionName === "approve") add(c.to, fn.args[1]); // the router will pull exactly this
-    } catch { /* router calldata — covered by approve */ }
+      if (fn.functionName === "approve") {
+        add(c.to, fn.args[1]); // the router will pull exactly this
+        approved.add(c.to.toLowerCase());
+      }
+    } catch { /* router calldata — covered by approve or expectedSpend */ }
+  }
+  for (const c of calls) {
+    if (c.expectedSpend && !approved.has(c.expectedSpend.token.toLowerCase())) {
+      add(c.expectedSpend.token, c.expectedSpend.amount);
+    }
   }
   return out;
 }

@@ -20,6 +20,29 @@ export type PreparedCall = {
   permit2?: import("@/features/app/lib/permit2").Permit2Leg;
   /** v3.58: what moved, for the activity CSV (display/export only — never used to build calldata). */
   trade?: import("@/features/app/lib/types").TradeInfo;
+  /** Shared id linking an approve call to its dependent swap/bridge call so unrelated legs can continue if one fails. */
+  legGroup?: string;
+  /** Planned ERC-20 input pulled by a swap/bridge call (used by pre-sign simulation when existing allowance skips approve()). */
+  expectedSpend?: { token: Address; amount: bigint };
+  /** Metadata to fetch a fresh verified quote before executing a later sequential swap/bridge leg. */
+  requote?: SwapRequote;
+};
+
+export type SwapRequote = {
+  fromChainId: number;
+  toChainId: number;
+  fromToken: Address;
+  toToken: Address;
+  fromAmount: string;
+  fromAddress: Address;
+  toAddress?: Address;
+  slippage?: number;
+  /** User-reviewed minimum output (base units); fresh quote must guarantee at least this much. */
+  minToAmount: string;
+  /** Initial quote expiry (ms epoch). */
+  expiresAt: number;
+  /** Approval spender used by the initial quote (null for native or Permit2). */
+  approvalAddress: Address | null;
 };
 
 const ZERO = "0x0000000000000000000000000000000000000000";
