@@ -19,7 +19,7 @@ import { attributeData } from "@/lib/base-attribution";
 import { screenAtom, privyAuthAtom, privyBootAtom } from "@/features/app/state/atoms";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { TokenPicker, type PickedToken } from "@/features/app/components/token-picker";
-import { Btn, Notice, Panel, Segmented, Spinner } from "@/features/app/components/ui";
+import { Btn, Notice, Panel, Spinner } from "@/features/app/components/ui";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 
 const FREQ_LABEL: Record<DcaFreq, string> = { "1m": "1 min", "5m": "5 min", "15m": "15 min", "1h": "Hourly", daily: "Daily", weekly: "Weekly" };
@@ -148,8 +148,8 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
         });
       }
 
-      if (!privy?.embeddedAddress) throw new Error("Fast DCA needs a Full Send embedded wallet");
-      if (!optIn) throw new Error("Opt in to the revocable delegated signer first");
+      if (!privy?.embeddedAddress) throw new Error("Fast DCA needs a Full Send wallet created when you sign in");
+      if (!optIn) throw new Error("Confirm the Fast DCA safety limits first");
       if (!privy.delegated) await privy.grant();
       return createDca(account, {
         engine: "privy", chainId: CHAINS[chain].id,
@@ -182,16 +182,16 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
   const past = (plans.data?.plans ?? []).filter((p) => p.status !== "active" && p.status !== "paused");
 
   return (
-    <div className="si-settle space-y-3">
-      <div className="flex items-center gap-2">
-        <button className="si-focus flex items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
+    <div className="si-settle min-w-0 max-w-full space-y-3 overflow-x-hidden">
+      <div className="flex min-w-0 items-center gap-2">
+        <button className="si-focus flex shrink-0 items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
           <ArrowLeft className="size-3.5" aria-hidden /> Wallet
         </button>
-        <h2 className="si-display si-metal ml-auto text-lg font-bold tracking-[0.2em]">AUTO DCA</h2>
+        <h2 className="si-display si-metal ml-auto min-w-0 text-right text-[15px] font-bold tracking-[0.08em] min-[360px]:text-lg min-[360px]:tracking-[0.16em]">AUTO DCA</h2>
       </div>
 
       {status.data && !status.data.fast && (
-        <Notice tone="warn">{status.data.message} CoW TWAP still works from any connected wallet.</Notice>
+        <Notice tone="warn"><span className="break-words">{status.data.message}</span></Notice>
       )}
 
       <Panel title="New DCA plan">
@@ -207,7 +207,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
             </select>
           </label>
           {sell?.isNative && route.engine === "cow" && (
-            <Notice>CoW TWAP sells WETH. This plan wraps {sell.symbol} first. You pay gas for the wrap.</Notice>
+            <Notice>This plan spends wrapped {sell.symbol} (WETH). Full Send will ask you to wrap {sell.symbol} first. You pay the network fee for that wrap. Your private key stays in your wallet.</Notice>
           )}
           <div>
             <p className="mb-1 text-[11px] text-[var(--si-muted)]">Buy</p>
@@ -216,9 +216,9 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
           <label className="block text-[11px] text-[var(--si-muted)]">Amount per buy
             <input className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
           </label>
-          <div>
+          <div className="min-w-0">
             <p className="mb-1 text-[11px] text-[var(--si-muted)]">Frequency</p>
-            <Segmented label="Frequency" value={freq} onChange={setFreq} options={DCA_FREQS.map((f) => ({ value: f, label: FREQ_LABEL[f] }))} />
+            <FreqPicker value={freq} onChange={setFreq} />
           </div>
           <label className="block text-[11px] text-[var(--si-muted)]">Max buys
             <input className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" type="number" min={1} max={500} value={maxRuns} onChange={(e) => setMaxRuns(Math.max(1, Number(e.target.value) || 1))} />
@@ -232,18 +232,37 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
             </select>
           </label>
 
-          <div className="rounded-md border border-[var(--si-line)] p-3 text-xs">
-            <p className="si-label mb-1">Engine</p>
-            {route.engine === "cow" && <p>CoW Protocol TWAP — default for standard DCA. You sign the setup; CoW fills each slice.</p>}
-            {route.engine === "privy" && <p>Fast / Small-Cap DCA — Privy delegated signer + 1-minute server runner. Caps, expiry, and Revoke stay in your control.</p>}
-            {!route.engine && <p className="text-[var(--si-amber)]">{route.reasons.join(" ")}</p>}
-            {route.engine && <p className="mt-1 text-[var(--si-muted)]">{route.reasons[0]}</p>}
+          <div className="min-w-0 rounded-md border border-[var(--si-line)] p-3 text-xs">
+            <p className="si-label mb-1">How this plan runs</p>
+            {route.engine === "cow" && <p>Standard buys use CoW TWAP. You sign once in your wallet, then each buy happens on the schedule you set.</p>}
+            {route.engine === "privy" && <p>Fast DCA is for 1-minute buys, small amounts, and tokens CoW does not trade. Full Send can place only the buys you approve below.</p>}
+            {route.engine === "privy" && route.cowBlockers.length > 0 && (
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[var(--si-muted)]">
+                {route.cowBlockers.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+            )}
+            {!route.engine && (
+              <ul className="list-disc space-y-0.5 pl-4 text-[var(--si-amber)]">
+                {route.reasons.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+            )}
           </div>
+
+          {route.engine && (
+            <SafetyNote
+              engine={route.engine}
+              sell={sell?.symbol ?? "the coin you spend"}
+              buy={buy?.symbol ?? "the coin you buy"}
+              amount={amount}
+              maxRuns={maxRuns}
+              freq={FREQ_LABEL[freq]}
+            />
+          )}
 
           {route.engine === "privy" && (
             <label className="flex items-start gap-2 text-[11px] leading-relaxed">
               <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5" />
-              <span>I grant a revocable delegated signer for this plan only: up to {maxRuns} buys of {amount} {sell?.symbol ?? ""}, {FREQ_LABEL[freq]}, spend cap {fmtAmount(Number(amount) * maxRuns)} {sell?.symbol ?? ""}. I can Revoke at any time. Full Send never holds my keys.</span>
+              <span>I allow Full Send to place this Fast DCA plan only: up to {maxRuns} buys of {amount} {sell?.symbol ?? ""}, {FREQ_LABEL[freq]}, and never more than {fmtAmount(Number(amount) * maxRuns)} {sell?.symbol ?? ""} in total. Spending is capped and never unlimited. I can pause, cancel, or revoke in one tap. Full Send never sees my private key.</span>
             </label>
           )}
 
@@ -251,7 +270,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
             <Btn className="w-full" onClick={() => setConfirming(true)} reason={!account ? "Connect a wallet" : w.isDemo ? "Demo never signs" : !route.engine ? route.reasons[0] : null}>Review DCA</Btn>
           ) : (
             <div className="space-y-2">
-              <Notice>First run {new Date(firstDcaRunAt(freq, Date.now())).toLocaleString()}. Nothing is signed until you confirm in your wallet{route.engine === "privy" ? " / Privy" : ""}.</Notice>
+              <Notice>First buy {new Date(firstDcaRunAt(freq, Date.now())).toLocaleString()}. Nothing moves until you confirm. Full Send never sees your private key.</Notice>
               <div className="flex gap-2">
                 <Btn variant="ghost" className="flex-1" onClick={() => setConfirming(false)}>Back</Btn>
                 <Btn className="flex-1" loading={place.isPending} onClick={() => place.mutate()}>Confirm {route.engine === "cow" ? "CoW TWAP" : "Fast DCA"}</Btn>
@@ -276,8 +295,46 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
         </div>
       </Panel>
       {privy?.delegated && (
-        <Btn variant="danger" className="w-full" onClick={() => privy.revoke().then(() => qc.invalidateQueries({ queryKey: ["dca"] }))}>Revoke delegated signer</Btn>
+        <Btn variant="danger" className="w-full" onClick={() => privy.revoke().then(() => qc.invalidateQueries({ queryKey: ["dca"] }))}>Revoke Fast DCA access</Btn>
       )}
+    </div>
+  );
+}
+
+function SafetyNote({ engine, sell, buy, amount, maxRuns, freq }: { engine: "cow" | "privy"; sell: string; buy: string; amount: string; maxRuns: number; freq: string }) {
+  return (
+    <div className="min-w-0 rounded-md border border-[var(--si-line)] p-3 text-[11px] leading-relaxed text-[var(--si-muted)]">
+      <p className="si-label mb-1 text-[var(--si-text)]">Your safety limits</p>
+      <ul className="list-disc space-y-0.5 pl-4">
+        <li>Full Send never sees your private key. You stay in control of the wallet.</li>
+        <li>Spending is strictly capped: {amount || "0"} {sell} per buy, up to {maxRuns} buys, and never unlimited.</li>
+        <li>This plan can only spend {sell} and buy {buy === "the coin you buy" ? "the coin you choose" : buy}. It cannot switch coins or send funds to anyone else.</li>
+        {engine === "cow" ? (
+          <li>You sign the setup once. After that, you can cancel this plan in one tap.</li>
+        ) : (
+          <li>You can pause, cancel, or revoke this plan in one tap. Revoke stops Full Send from placing any more buys.</li>
+        )}
+        <li>Schedule: {freq}.</li>
+      </ul>
+    </div>
+  );
+}
+
+function FreqPicker({ value, onChange }: { value: DcaFreq; onChange: (v: DcaFreq) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Frequency" className="grid min-w-0 grid-cols-3 gap-1 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(4,10,24,.6)] p-1 min-[420px]:grid-cols-6">
+      {DCA_FREQS.map((f) => (
+        <button
+          key={f}
+          type="button"
+          role="radio"
+          aria-checked={value === f}
+          onClick={() => onChange(f)}
+          className={`si-display min-w-0 rounded-md px-1 py-2 text-[10px] font-bold ${value === f ? "si-btn-chrome text-[#06122a]" : "text-[var(--si-muted)] hover:text-[var(--si-text)]"}`}
+        >
+          {FREQ_LABEL[f]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -285,9 +342,9 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
 function PlanRow({ p, onAct, busy }: { p: DcaPlanDto; onAct: (a: "pause" | "resume" | "cancel" | "revoke") => void; busy: boolean }) {
   const pct = p.maxRuns ? Math.min(100, Math.round((p.runs / p.maxRuns) * 100)) : 0;
   return (
-    <div className="rounded-md border border-[var(--si-line)] p-3 text-xs">
-      <div className="flex items-center justify-between gap-2">
-        <b>{p.label || `${p.sellSymbol} → ${p.buySymbol}`}</b>
+    <div className="min-w-0 rounded-md border border-[var(--si-line)] p-3 text-xs">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <b className="min-w-0 break-words">{p.label || `${p.sellSymbol} → ${p.buySymbol}`}</b>
         <span className="uppercase tracking-wider text-[10px] text-[var(--si-muted)]">{p.engine === "cow" ? "CoW TWAP" : "Fast DCA"} · {p.status}</span>
       </div>
       <p className="mt-1 text-[var(--si-muted)]">{p.runs}/{p.maxRuns} buys · {pct}%</p>

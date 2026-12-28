@@ -258,7 +258,7 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
           </label>
           <label className={cn("flex items-start gap-2", autoPayEligible ? "cursor-pointer" : "opacity-50")}>
             <input type="radio" name="sched-mode" disabled={!autoPayEligible} checked={effMode === "permission"} onChange={() => setMode("permission")} className="mt-0.5 accent-[var(--si-accent)]" />
-            <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only up to this amount each time, and stops on the end date. Cancel any time. {!autoPayEligible && <i>{autoPayOn ? "(needs a Coinbase Smart Wallet on Base and a repeating schedule)" : "(not available yet — schedules are reminders you confirm and pay yourself)"}</i>}</span>
+            <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only that token, and only up to this amount each time. Spending is never unlimited. It stops on the end date. You can revoke it in one tap. Full Send never sees your private key. {!autoPayEligible && <i>{autoPayOn ? "(needs a Coinbase Smart Wallet on Base and a repeating schedule)" : "(not available yet — schedules are reminders you confirm and pay yourself)"}</i>}</span>
           </label>
         </fieldset>
         <div className="rounded-lg border border-[var(--si-line)] bg-[rgba(120,170,255,.05)] p-3">
@@ -311,7 +311,7 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
   return (
     <div className="si-sched space-y-2 border-t border-[var(--si-line)] p-3 text-xs">
       {g.legs.length > 1 && <label className="block"><span className="si-label">Name</span><input className="si-input mt-1 h-9 w-full px-2" maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
-      {isAuto ? <Notice tone="info">Auto-pay: you can lower amounts, change the day/time, or end sooner. A higher amount or a different frequency needs a new permission — cancel and re-create.</Notice> : null}
+      {isAuto ? <Notice tone="info">Auto-pay: you can lower amounts, change the day or time, or end sooner. A higher amount or a different frequency needs a new approval — cancel and create it again. Spending stays capped. Full Send never sees your private key.</Notice> : null}
       <CadenceEditor cad={cad} setCad={(f) => setCadRaw(f)} />
       <ul className="space-y-1">
         {g.legs.map((l) => (
@@ -478,7 +478,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                   </button>
                 )}
                 <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Cancel ${g.label}`} disabled={cancel.isPending}
-                  onClick={async () => (await ask(g.mode === "permission" ? { title: "Cancel and revoke?", body: `Revokes ${g.legs.length} spend permission${g.legs.length === 1 ? "" : "s"} onchain. Your wallet will ask you to confirm each.`, confirm: "Revoke", cancel: "Keep", danger: true } : { title: "Delete this schedule?", body: "Future payments in this plan won't come due.", confirm: "Delete", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
+                  onClick={async () => (await ask(g.mode === "permission" ? { title: "Cancel and revoke?", body: `This stops Auto-pay for ${g.legs.length} ${g.legs.length === 1 ? "person" : "people"}. Your wallet will ask you to confirm. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true } : { title: "Delete this schedule?", body: "Future payments in this plan won't come due.", confirm: "Delete", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -496,12 +496,12 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
               )}
               {isOpen && editing !== g.key && g.mode === "permission" && (
                 <div className="space-y-1.5 border-t border-[var(--si-line)] px-3 py-2">
-                  <p className="si-label flex items-center gap-1"><AutoPayBadge /> permission</p>
-                  <p className="text-[var(--si-dim)]">Limit {totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} per {periodLabel(g.cadence)} · ends {new Date(g.legs[0].expiresAt).toLocaleDateString()} · pays only {g.legs.length === 1 ? g.legs[0].recipient.label : `${g.legs.length} approved people`}</p>
+                  <p className="si-label flex items-center gap-1"><AutoPayBadge /> limits</p>
+                  <p className="text-[var(--si-dim)]">Capped at {totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} per {periodLabel(g.cadence)}, never unlimited · ends {new Date(g.legs[0].expiresAt).toLocaleDateString()} · pays only {g.legs.length === 1 ? g.legs[0].recipient.label : `${g.legs.length} approved people`}. Revoke in one tap. Full Send never sees your private key.</p>
                   {g.legs.map((l) => (l.remoteId && serverById.get(l.remoteId)?.lastError ? <Notice key={l.id} tone="warn">Last attempt failed: {failReason(serverById.get(l.remoteId)!.lastError)}. Nothing was lost; it will try again next time.</Notice> : null))}
                   {live && (
                     <Btn size="sm" variant="ghost" disabled={cancel.isPending}
-                      onClick={async () => (await ask({ title: "Revoke Auto-pay?", body: `Revokes ${g.legs.length} spend permission${g.legs.length === 1 ? "" : "s"} onchain and ends this plan. Your wallet will ask you to confirm each. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
+                      onClick={async () => (await ask({ title: "Revoke Auto-pay?", body: `This ends Auto-pay for ${g.legs.length} ${g.legs.length === 1 ? "person" : "people"}. Your wallet will ask you to confirm. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
                       Revoke Auto-pay
                     </Btn>
                   )}

@@ -17,9 +17,9 @@ export async function GET(req: Request) {
     db: features.dca,
     missing: features.dca ? missing : ["DATABASE_URL", "SESSION_SECRET", ...missing],
     message: !features.dca
-      ? "DCA plans need a database and wallet sessions on this deployment."
+      ? "Saved DCA plans need a database on this deployment. You can still place a CoW TWAP from your wallet."
       : missing.length
-        ? "Fast DCA is waiting on the Privy server authorization key. CoW TWAP still works."
+        ? "Fast DCA (1-min buys & small slices) isn't enabled on this deployment yet. Standard CoW TWAP buys still work from any connected wallet."
         : "Fast DCA is ready.",
   }, { headers: { "cache-control": "no-store" } });
 }

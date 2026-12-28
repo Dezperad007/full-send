@@ -13,7 +13,7 @@ export function useDcaPrivy() {
     embeddedAddress: embedded?.address ?? null,
     delegated,
     grant: async () => {
-      if (!embedded) throw new Error("Sign in with a Full Send embedded wallet to use Fast DCA");
+      if (!embedded) throw new Error("Sign in with a Full Send wallet to use Fast DCA");
       await delegateWallet({ address: embedded.address, chainType: "ethereum" });
     },
     revoke: async () => { await revokeWallets(); },

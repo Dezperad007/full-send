@@ -88,7 +88,8 @@ describe("engine routing", () => {
   it("explains eligibility when neither engine can run", () => {
     const r = routeDca({ ...base, freq: "1m", privyEmbedded: false, privyFastReady: false });
     expect(r.engine).toBeNull();
-    expect(r.reasons.join(" ")).toMatch(/1-minute|embedded|configured/i);
+    expect(r.reasons.join(" ")).toMatch(/5-minute|embedded|enabled/i);
+    expect(r.reasons.every((x) => /[.!?]$/.test(x))).toBe(true);
   });
 });
 
@@ -244,6 +245,22 @@ describe("ops constraints", () => {
     expect(v.crons.some((c) => c.path.includes("/dca"))).toBe(false);
     expect(readFileSync("drizzle/0020_si_dca.sql", "utf8")).toMatch(/\* \* \* \* \*/);
     expect(readFileSync("drizzle/0020_si_dca.sql", "utf8")).toMatch(/FORCE ROW LEVEL SECURITY/);
+  });
+  it("keeps the DCA screen wrap-safe and the Home subtitle short", () => {
+    const panel = readFileSync("src/features/app/components/dca-panel.tsx", "utf8");
+    const home = readFileSync("src/features/app/mini-app.tsx", "utf8");
+    const status = readFileSync("src/app/api/dca/status/route.ts", "utf8");
+    expect(panel).toMatch(/grid-cols-3/);
+    expect(panel).toMatch(/overflow-x-hidden/);
+    expect(panel).not.toMatch(/reasons\.join\(" "\)/);
+    expect(panel).not.toMatch(/CoW TWAP still works from any connected wallet/);
+    expect(home).toMatch(/Recurring buys on a schedule/);
+    expect(home).not.toMatch(/Buy on a schedule — CoW TWAP/);
+    expect(status).toMatch(/Fast DCA \(1-min buys & small slices\) isn't enabled/);
+    expect(status).not.toMatch(/authorization key/);
+    expect(panel).toMatch(/Full Send never sees your private key/);
+    expect(panel).toMatch(/never unlimited/);
+    expect(panel).not.toMatch(/delegated signer/);
   });
   it("canonicalizes Privy auth payloads with sorted keys", () => {
     expect(canonicalize({ b: 1, a: { d: 2, c: 3 } })).toBe('{"a":{"c":3,"d":2},"b":1}');

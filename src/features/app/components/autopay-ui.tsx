@@ -23,12 +23,12 @@ export function AutoPayApproval({ s, busy, error, onApprove, onBack }: { s: Appr
   return (
     <section aria-label="Approve Auto-pay" className="space-y-2 rounded-xl border border-[var(--si-accent)]/60 bg-[rgba(255,90,40,.06)] p-3 text-xs">
       <p className="flex items-center gap-1.5 text-sm font-bold"><ShieldCheck className="size-4 text-[var(--si-accent)]" aria-hidden /> Approve Auto-pay</p>
-      <p className="text-[var(--si-dim)]">Full Send will pay these people for you on schedule — and only within these limits. You&apos;ll sign once in your wallet{s.signatures > 1 ? ` (${s.signatures} signatures, one per person)` : ""}. Nothing moves until a payment is due.</p>
+      <p className="text-[var(--si-dim)]">Full Send will pay these people for you on schedule, and only within these limits. You&apos;ll sign once in your wallet{s.signatures > 1 ? ` (${s.signatures} signatures, one per person)` : ""}. Nothing moves until a payment is due. Full Send never sees your private key.</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="si-label">Token</dt><dd className="font-bold">{s.tokens} on {s.chain}</dd>
-        <dt className="si-label">Limit</dt><dd className="font-bold">{s.caps.join(" · ")}<span className="font-normal text-[var(--si-dim)]"> — enforced onchain by the permission contract</span></dd>
+        <dt className="si-label">Limit</dt><dd className="font-bold">{s.caps.join(" · ")}<span className="font-normal text-[var(--si-dim)]"> — this cap is locked in. Spending is never unlimited.</span></dd>
         <dt className="si-label">When</dt><dd>{s.cadence}</dd>
-        <dt className="si-label">Ends</dt><dd className="font-bold">{s.endsOn}<span className="font-normal text-[var(--si-dim)]"> — enforced onchain, then it stops on its own</span></dd>
+        <dt className="si-label">Ends</dt><dd className="font-bold">{s.endsOn}<span className="font-normal text-[var(--si-dim)]"> — payments stop on this date</span></dd>
       </dl>
       <div>
         <p className="si-label mb-1">Can only pay</p>
@@ -41,7 +41,7 @@ export function AutoPayApproval({ s, busy, error, onApprove, onBack }: { s: Appr
           ))}
         </ul>
       </div>
-      <p className="text-[var(--si-dim)]">The limit, period and end date are enforced onchain. Who gets paid is signed into the permission and checked by Full Send before every payment. {s.revokeNote}</p>
+      <p className="text-[var(--si-dim)]">The token, amount, and people who can be paid are locked to what you set here. {s.revokeNote}</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex gap-2">
         <Btn size="sm" variant="ghost" onClick={onBack} disabled={busy}>Back</Btn>

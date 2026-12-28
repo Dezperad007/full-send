@@ -151,19 +151,19 @@ export function routeDca(i: DcaRouteInput): DcaRoute {
   const cowBlockers: string[] = [];
   const privyBlockers: string[] = [];
 
-  if (!isCowChain(i.chainId)) cowBlockers.push("CoW TWAP is not available on this chain");
-  if (i.freq === "1m") cowBlockers.push("CoW TWAP starts at 5-minute intervals");
-  if (i.maxRuns < 2) cowBlockers.push("CoW TWAP needs at least 2 buys");
+  if (!isCowChain(i.chainId)) cowBlockers.push("CoW TWAP is not available on this chain.");
+  if (i.freq === "1m") cowBlockers.push("CoW TWAP starts at 5-minute intervals.");
+  if (i.maxRuns < 2) cowBlockers.push("CoW TWAP needs at least 2 buys.");
   const min = cowMinSliceUsd(i.chainId);
-  if (min != null && i.sliceUsd + 1e-9 < min) cowBlockers.push(`Each CoW buy must be at least $${min} on this chain`);
+  if (min != null && i.sliceUsd + 1e-9 < min) cowBlockers.push(`Each CoW buy must be at least $${min} on this chain.`);
   if (!isCowToken(i.sellSymbol, i.sellToken) || !isCowToken(i.buySymbol, i.buyToken)) {
-    cowBlockers.push("CoW TWAP does not route this token pair");
+    cowBlockers.push("CoW TWAP does not route this token pair.");
   }
-  if (i.cowQuoted === false) cowBlockers.push("CoW has no route for this pair right now");
+  if (i.cowQuoted === false) cowBlockers.push("CoW has no route for this pair right now.");
 
-  if (!i.privyEmbedded) privyBlockers.push("Fast DCA needs a Full Send embedded wallet");
-  if (!i.privyFastReady) privyBlockers.push("Fast DCA is not configured on this deployment yet");
-  if (i.sliceUsd > 0 && i.sliceUsd + 1e-9 < MIN_PRIVY_SLICE_USD) privyBlockers.push(`Each Fast DCA buy must be at least $${MIN_PRIVY_SLICE_USD}`);
+  if (!i.privyEmbedded) privyBlockers.push("Fast DCA needs a Full Send wallet created when you sign in.");
+  if (!i.privyFastReady) privyBlockers.push("Fast DCA is not enabled on this deployment yet.");
+  if (i.sliceUsd > 0 && i.sliceUsd + 1e-9 < MIN_PRIVY_SLICE_USD) privyBlockers.push(`Each Fast DCA buy must be at least $${MIN_PRIVY_SLICE_USD}.`);
 
   const eligibleCow = cowBlockers.length === 0;
   const eligiblePrivy = privyBlockers.length === 0;
@@ -171,10 +171,10 @@ export function routeDca(i: DcaRouteInput): DcaRoute {
   let engine: DcaEngine | null = null;
   if (eligibleCow) {
     engine = "cow";
-    reasons.push("Standard DCA runs as a CoW Protocol TWAP from your wallet. You sign once; CoW fills each slice.");
+    reasons.push("Standard DCA uses CoW TWAP. You sign once in your wallet, and each buy spends only the amount you set.");
   } else if (eligiblePrivy) {
     engine = "privy";
-    reasons.push("This plan uses Fast DCA: a revocable delegated signer buys on your schedule, including 1-minute slices and long-tail tokens.");
+    reasons.push("This plan uses Fast DCA for quicker or smaller buys. Full Send can place only the buys you approve.");
     reasons.push(...cowBlockers);
   } else {
     reasons.push(...cowBlockers, ...privyBlockers);

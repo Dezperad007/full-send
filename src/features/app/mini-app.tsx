@@ -213,7 +213,7 @@ function DcaEntry() {
       <PlanetEye className="si-planet-icon size-8 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="si-display si-metal block text-xs font-bold tracking-[0.2em]">AUTO DCA</span>
-        <span className="block truncate text-[11px] text-[var(--si-muted)]">Buy on a schedule — CoW TWAP by default, Fast DCA for 1-minute and small slices</span>
+        <span className="block text-[11px] text-[var(--si-muted)]">Recurring buys on a schedule</span>
       </span>
       <span className="text-[var(--si-accent)]" aria-hidden>→</span>
     </button>

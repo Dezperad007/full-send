@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   if (s.engine === "privy" && !privyFastConfigured()) {
     return NextResponse.json({ error: "Fast DCA is not configured on this deployment. CoW TWAP still works." }, { status: 503 });
   }
-  if (s.engine === "privy" && !s.delegated) return NextResponse.json({ error: "Grant the revocable delegated signer before starting Fast DCA" }, { status: 400 });
+  if (s.engine === "privy" && !s.delegated) return NextResponse.json({ error: "Allow Fast DCA on this wallet before starting the plan" }, { status: 400 });
   if (s.engine === "cow" && !s.cow) return NextResponse.json({ error: "CoW TWAP setup details are required" }, { status: 400 });
 
   if (s.engine === "cow" && s.freq === "1m") return NextResponse.json({ error: "1-minute plans use Fast DCA, not CoW TWAP" }, { status: 400 });
