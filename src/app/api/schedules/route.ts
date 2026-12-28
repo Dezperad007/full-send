@@ -9,6 +9,8 @@ import { guard } from "@/lib/server/guard";
 import { getStore, MAX_SCHEDULES_PER_OWNER, publicRow } from "@/lib/server/schedule-store";
 import { spenderAddress } from "@/lib/server/schedule-runner";
 import { sessionAddress } from "@/lib/server/session";
+import { isReservedWallet, validateAutoSendCreate } from "@/features/app/lib/auto-send";
+import { privyFastConfigured } from "@/lib/server/privy-wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +49,13 @@ export async function POST(req: Request) {
   if (!chainById(s.chainId) && !(s.mode === "permission" && executorChainAllowed(s.chainId))) return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
   if (s.expiresAt <= nowSec || s.expiresAt > nowSec + MAX_SCHEDULE_SECONDS) return NextResponse.json({ error: "Expiry must be within a year" }, { status: 400 });
   if (s.recipient.toLowerCase() === a.owner) return NextResponse.json({ error: "Can't schedule a send to yourself" }, { status: 400 });
+  if (s.mode === "delegated") {
+    if (isReservedWallet(a.owner) || isReservedWallet(s.recipient)) return NextResponse.json({ error: "This wallet can't be used for Auto-send" }, { status: 400 });
+    if (!privyFastConfigured()) return NextResponse.json({ error: "Auto-send isn't enabled on this deployment yet. Save it as a reminder instead." }, { status: 503 });
+    const maxRuns = s.maxRuns ?? s.cadence.count ?? (s.cadence.freq === "once" ? 1 : null);
+    const err = validateAutoSendCreate({ amount: s.amount, totalCap: s.totalCap ?? "", maxRuns, expiresAt: s.expiresAt, recipient: s.recipient, token: s.token, chainId: s.chainId, delegated: s.delegated }, nowSec);
+    if (err) return NextResponse.json({ error: err }, { status: 400 });
+  }
   const firstRun = nextRun(s.cadence, now);
   if (firstRun === NEVER || firstRun > s.expiresAt * 1000) return NextResponse.json({ error: "The first run must be in the future and before the end date" }, { status: 400 });
   const existing = await a.store.list(a.owner);
@@ -79,7 +88,11 @@ export async function POST(req: Request) {
     tokenSymbol: s.tokenSymbol, decimals: s.decimals, amount: s.amount, recipient: s.recipient.toLowerCase(),
     recipientLabel: s.recipientLabel, cadence: s.cadence, permission: s.mode === "permission" ? s.permission : null,
     groupId: s.groupId ?? null, groupLabel: s.groupLabel ?? null,
-    maxRuns: s.cadence.freq === "once" ? 1 : (s.cadence.count ?? null), expiresAt: s.expiresAt, nextRunAt: firstRun,
+    maxRuns: s.mode === "delegated" ? (s.maxRuns ?? s.cadence.count ?? (s.cadence.freq === "once" ? 1 : null)) : (s.cadence.freq === "once" ? 1 : (s.cadence.count ?? null)),
+    totalCap: s.mode === "delegated" ? s.totalCap ?? null : null,
+    spent: "0",
+    delegated: s.mode === "delegated",
+    expiresAt: s.expiresAt, nextRunAt: firstRun,
   });
   return NextResponse.json({ ok: true, id }, { status: 201 });
 }

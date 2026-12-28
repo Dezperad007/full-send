@@ -6,7 +6,7 @@ import { CalendarClock, Pause, Pencil, Play, Repeat, Share2, Trash2, Users } fro
 import dynamic from "next/dynamic";
 import { nextDay, type Cadence as ShareCadence, type LaunchCard } from "@/features/app/lib/launch";
 import { useEffect, useMemo, useState } from "react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { encodeFunctionData } from "viem";
 import { useAccount, useSendTransaction, useSignMessage, useSignTypedData, useSwitchChain } from "wagmi";
@@ -22,7 +22,9 @@ import { overdueSchedules } from "@/features/app/lib/wallet-sync";
 import { ownedBy } from "@/features/app/components/due-banner";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
 import { SyncHint } from "@/features/app/components/sync-hint";
-import { addressBookAtom, crewsAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
+import { addressBookAtom, crewsAtom, privyAuthAtom, privyBootAtom, schedulesAtom, screenAtom } from "@/features/app/state/atoms";
+import { AutoSendApproval } from "@/features/app/components/auto-send-ui";
+import { fetchDcaStatus } from "@/features/app/lib/dca-api";
 import { attributeData } from "@/lib/base-attribution";
 import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
 import { AutoPayApproval, AutoPayBadge, AutoPayHistory } from "@/features/app/components/autopay-ui";
@@ -138,13 +140,13 @@ function UpcomingList({ runs, tz }: { runs: number[]; tz: string }) {
 }
 
 /** Schedule builder + save. Saving a schedule never moves funds. */
-export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Cadence | null; isDemo: boolean; account?: Address; onSaved: () => void; saveId?: string; assets?: TokenAsset[]; onAddLines?: (l: TransferLine[]) => void }) {
+export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: Cadence | null; isDemo: boolean; account?: Address; onSaved: () => void; saveId?: string; assets?: TokenAsset[]; onAddLines?: (l: TransferLine[]) => void; privy?: { embeddedAddress: string | null; delegated: boolean; grant: () => Promise<void> } | null }) {
   const [cad, setCadRaw] = useState<Cadence>(() => toV2(props.initial));
   const setCad = (f: (c: Cadence) => Cadence) => setCadRaw(f);
   const [endKind, setEndKind] = useState<"count" | "date">(props.initial?.count ? "count" : "date");
   const [count, setCount] = useState(props.initial?.count ?? 4);
   const [until, setUntil] = useState(() => new Date(Date.now() + 90 * 86400_000).toISOString().slice(0, 10));
-  const [mode, setMode] = useState<"reminder" | "permission">("reminder");
+  const [mode, setMode] = useState<"reminder" | "permission" | "delegated">("reminder");
   const [groupLabel, setGroupLabel] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [, setAll] = useAtom(schedulesAtom);
@@ -158,7 +160,9 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
   const { data: health } = useQuery({ queryKey: ["health-autopay"], staleTime: 5 * 60_000, retry: false, queryFn: async () => (await (await fetch("/api/health")).json()) as { autopay?: boolean } });
   const autoPayOn = health?.autopay === true;
   const autoPayEligible = autoPayOn && !props.isDemo && cad.freq !== "once" && /coinbase/i.test(connector?.id ?? "") && props.lines.every((l) => AUTO_PAY_CHAINS.includes(l.asset.chainId));
-  const effMode = autoPayEligible ? mode : "reminder";
+  const { data: autoSendStatus } = useQuery({ queryKey: ["dca-status"], staleTime: 30_000, retry: false, queryFn: fetchDcaStatus });
+  const autoSendReady = !!props.privy?.embeddedAddress && autoSendStatus?.fast === true && !props.isDemo;
+  const effMode = mode === "permission" && autoPayEligible ? "permission" : mode === "delegated" && autoSendReady ? "delegated" : "reminder";
   const tz = cad.tz ?? "UTC";
 
   const ends: ScheduleEnds = endKind === "count" ? { kind: "count", count } : { kind: "date", at: fromInputs(until, "23:59", tz) ?? Date.parse(until + "T23:59:59Z") };
@@ -191,6 +195,12 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
           const signature = await signTypedDataAsync({ domain: spendPermissionDomain(s.chainId), types: spendPermissionTypes, primaryType: "SpendPermission", message: perm });
           s.remoteId = (await post(s, { permission: { signature, data: { ...perm, allowance: perm.allowance.toString(), salt: perm.salt.toString() } } })).id;
         }
+      } else if (effMode === "delegated") {
+        if (!account) throw new Error("Sign in to turn on Auto-send");
+        if (!sessionToken(account)) await signIn(account, schedules[0].chainId, (m) => signMessageAsync({ message: m }));
+        if (!props.privy?.embeddedAddress) throw new Error("Auto-send needs a Full Send wallet created when you sign in");
+        if (!props.privy.delegated) await props.privy.grant();
+        for (const s of schedules) s.remoteId = (await post(s, {})).id;
       } else if (account && !props.isDemo && sessionToken(account)) {
         // Already signed in (push on): sync reminders so the server can push when they're due. Best effort.
         for (const s of schedules) s.remoteId = await post(s, {}).then((r) => r.id, () => undefined);
@@ -260,7 +270,12 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
             <input type="radio" name="sched-mode" disabled={!autoPayEligible} checked={effMode === "permission"} onChange={() => setMode("permission")} className="mt-0.5 accent-[var(--si-accent)]" />
             <span><b>Auto-pay</b> — you approve once per person. It can only pay that person, only that token, and only up to this amount each time. Spending is never unlimited. It stops on the end date. You can revoke it in one tap. Full Send never sees your private key. {!autoPayEligible && <i>{autoPayOn ? "(needs a Coinbase Smart Wallet on Base and a repeating schedule)" : "(not available yet — schedules are reminders you confirm and pay yourself)"}</i>}</span>
           </label>
+          <label className={cn("flex items-start gap-2", props.privy?.embeddedAddress ? "cursor-pointer" : "opacity-50")}>
+            <input type="radio" name="sched-mode" disabled={!props.privy?.embeddedAddress || props.isDemo} checked={mode === "delegated"} onChange={() => setMode("delegated")} className="mt-0.5 accent-[var(--si-accent)]" />
+            <span><b>Auto-send</b> — for a Full Send wallet. Each send uses the amount, token, and person you set. A hard total cap and end date are required. Spending is never unlimited. You can pause, cancel, or revoke in one tap. Full Send never sees your private key. {!autoSendReady && <i>{props.privy?.embeddedAddress ? " (not enabled on this deployment yet — save as a reminder)" : " (sign in with a Full Send wallet)"}</i>}</span>
+          </label>
         </fieldset>
+        {mode === "delegated" && autoSendStatus && !autoSendStatus.fast && <Notice tone="warn">Auto-send isn&apos;t enabled on this deployment yet. You can still save this as a reminder and approve each send yourself.</Notice>}
         <div className="rounded-lg border border-[var(--si-line)] bg-[rgba(120,170,255,.05)] p-3">
           <p className="si-tele mb-1" aria-live="polite">{describeCadence({ ...cad, count: cad.freq === "once" ? null : endKind === "count" ? count : null })}</p>
           <p className="si-label mb-1">Next {Math.min(5, runs.length) || ""} payment{runs.length === 1 ? "" : "s"}</p>
@@ -270,9 +285,11 @@ export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Caden
         {save.error && !(reviewing && effMode === "permission") && <Notice tone="error">{(save.error as Error).message}</Notice>}
         {reviewing && effMode === "permission" && preview.schedules.length > 0 ? (
           <AutoPayApproval s={approvalSummary(preview.schedules, tz)} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
+        ) : reviewing && effMode === "delegated" && preview.schedules.length > 0 ? (
+          <AutoSendApproval legs={preview.schedules} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
         ) : (
-          <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => (effMode === "permission" ? setReviewing(true) : save.mutate())}>
-            <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? "Review Auto-pay" : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
+          <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : mode === "delegated" && !autoSendReady ? "Auto-send isn't available yet — save as a reminder instead." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => (effMode === "permission" || effMode === "delegated" ? setReviewing(true) : save.mutate())}>
+            <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? "Review Auto-pay" : effMode === "delegated" ? "Review Auto-send" : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
           </Btn>
         )}
       </div>
@@ -329,8 +346,25 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
   );
 }
 
+const SchedulePrivyLazy = dynamic(() => import("@/features/app/components/schedules-privy-bridge").then((m) => m.ScheduleComposerWithPrivy), { ssr: false });
+const SchedulesPanelPrivyLazy = dynamic(() => import("@/features/app/components/schedules-privy-bridge").then((m) => m.SchedulesPanelWithPrivy), { ssr: false });
+
+export function ScheduleComposer(props: { lines: TransferLine[]; initial?: Cadence | null; isDemo: boolean; account?: Address; onSaved: () => void; saveId?: string; assets?: TokenAsset[]; onAddLines?: (l: TransferLine[]) => void }) {
+  const boot = useAtomValue(privyBootAtom);
+  const auth = useAtomValue(privyAuthAtom);
+  if (boot === "on" && auth) return <SchedulePrivyLazy {...props} />;
+  return <ScheduleComposerInner {...props} privy={null} />;
+}
+
 /** "Scheduled" tab: due batch, grouped schedules with pause / resume / edit / cancel and upcoming runs. */
-export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; account?: Address }) {
+export function SchedulesPanel(props: { assets: TokenAsset[]; account?: Address }) {
+  const boot = useAtomValue(privyBootAtom);
+  const auth = useAtomValue(privyAuthAtom);
+  if (boot === "on" && auth) return <SchedulesPanelPrivyLazy {...props} />;
+  return <SchedulesPanelInner {...props} privy={null} />;
+}
+
+export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenAsset[]; account?: Address; privy?: { revoke: () => Promise<void> } | null }) {
   const ask = useConfirm();
   const [all, setAll] = useAtom(schedulesAtom);
   const setScreen = useSetAtom(screenAtom);
@@ -346,7 +380,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
   const missed = overdueSchedules(mine, now).missed;
   const groups = useMemo(() => groupSchedules(mine), [mine]);
   // Auto-pay runs on the server: fold its results (runs, status, next run, last error) back into this device's plans.
-  const hasAuto = mine.some((s) => s.mode === "permission" && !!s.remoteId);
+  const hasAuto = mine.some((s) => (s.mode === "permission" || s.mode === "delegated") && !!s.remoteId);
   const { data: serverRows } = useQuery({
     queryKey: ["autopay-state", account], enabled: hasAuto && !!account && !!sessionToken(account), staleTime: 30_000, refetchInterval: 60_000, retry: false,
     queryFn: async () => (await api<{ schedules: { id: string; status: LocalSchedule["status"]; runs: number; nextRunAt: number; lastTx: string | null; lastError: string | null }[] }>(account!, "/api/schedules")).schedules,
@@ -357,7 +391,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
     setAll((xs) => {
       let changed = false;
       const out = xs.map((x) => {
-        const r = x.mode === "permission" && x.remoteId ? serverById.get(x.remoteId) : undefined;
+        const r = (x.mode === "permission" || x.mode === "delegated") && x.remoteId ? serverById.get(x.remoteId) : undefined;
         // The server no longer lists it → it was revoked (in the wallet or elsewhere): stop showing it as active.
         if (!r && x.mode === "permission" && x.remoteId && x.status !== "revoked" && x.status !== "done") { changed = true; return { ...x, status: "revoked" as const }; }
         if (!r || (r.runs === x.runs && r.status === x.status && r.nextRunAt === x.nextRunAt && (r.lastTx ?? undefined) === x.lastTx)) return x;
@@ -403,6 +437,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
             await sendTransactionAsync({ to: SPEND_PERMISSION_MANAGER, data: attributeData(s.chainId, data) }); // Base Builder Code (Base only)
           }
         }
+        if (s.mode === "delegated" && privy) await privy.revoke().catch(() => undefined);
         await remote(s, "revoke");
         patchLocal([s.id], (x) => ({ ...x, status: "revoked" }));
       }
@@ -456,7 +491,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                   </p>
                   <p className="text-[var(--si-dim)]">
                     {g.legs.length > 1 && <>{totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} · </>}
-                    {describeCadence(g.cadence)} · {g.mode === "permission" ? <AutoPayBadge /> : "reminder"}
+                    {describeCadence(g.cadence)} · {g.mode === "permission" ? <AutoPayBadge /> : g.mode === "delegated" ? "Auto-send" : "reminder"}
                     {g.status === "active" && g.nextRunAt < Number.MAX_SAFE_INTEGER ? <> · next {fmtRun(g.nextRunAt, tz)}</> : g.status !== "active" ? <> · {g.status}</> : null}
                     {g.legs[0].runs > 0 && <> · ran {g.legs[0].runs}×</>}
                   </p>
@@ -466,9 +501,11 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                     <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-text)]" aria-label={`${g.status === "active" ? "Pause" : "Resume"} ${g.label}`} onClick={() => toggle.mutate(g)}>
                       {g.status === "active" ? <Pause className="size-4" /> : <Play className="size-4" />}
                     </button>
-                    <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-text)]" aria-label={`Edit ${g.label}`} onClick={() => { setEditing(editing === g.key ? null : g.key); setOpen(g.key); }}>
-                      <Pencil className="size-4" />
-                    </button>
+                    {g.mode !== "delegated" && (
+                      <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-text)]" aria-label={`Edit ${g.label}`} onClick={() => { setEditing(editing === g.key ? null : g.key); setOpen(g.key); }}>
+                        <Pencil className="size-4" />
+                      </button>
+                    )}
                   </>
                 )}
                 {live && (
@@ -478,7 +515,7 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                   </button>
                 )}
                 <button type="button" className="si-focus p-1 text-[var(--si-dim)] hover:text-[var(--si-red)]" aria-label={`Cancel ${g.label}`} disabled={cancel.isPending}
-                  onClick={async () => (await ask(g.mode === "permission" ? { title: "Cancel and revoke?", body: `This stops Auto-pay for ${g.legs.length} ${g.legs.length === 1 ? "person" : "people"}. Your wallet will ask you to confirm. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true } : { title: "Delete this schedule?", body: "Future payments in this plan won't come due.", confirm: "Delete", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
+                  onClick={async () => (await ask(g.mode === "permission" ? { title: "Cancel and revoke?", body: `This stops Auto-pay for ${g.legs.length} ${g.legs.length === 1 ? "person" : "people"}. Your wallet will ask you to confirm. Nothing more will be paid.`, confirm: "Revoke", cancel: "Keep", danger: true } : g.mode === "delegated" ? { title: "Revoke Auto-send?", body: "This stops future automatic sends. You can turn Auto-send back on later. Nothing more will be sent.", confirm: "Revoke", cancel: "Keep", danger: true } : { title: "Delete this schedule?", body: "Future payments in this plan won't come due.", confirm: "Delete", cancel: "Keep", danger: true })) && cancel.mutate(g)}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -492,6 +529,12 @@ export function SchedulesPanel({ assets, account }: { assets: TokenAsset[]; acco
                     <p className="si-label mb-1">Recipients</p>
                     <ul className="space-y-0.5">{g.legs.map((l) => <li key={l.id} className="truncate"><span className="si-num">{fmtAmount(Number(fromBaseUnits(BigInt(l.amount), l.decimals)))}</span> {l.symbol} → {l.recipient.label}</li>)}</ul>
                   </div>
+                </div>
+              )}
+              {isOpen && editing !== g.key && g.mode === "delegated" && (
+                <div className="space-y-1.5 border-t border-[var(--si-line)] px-3 py-2">
+                  <p className="si-label">Auto-send limits</p>
+                  <p className="text-[var(--si-dim)]">Capped at {totals.map(([sym, v]) => `${fmtAmount(v)} ${sym}`).join(" + ")} each send, hard total cap locked, never unlimited · ends {new Date(g.legs[0].expiresAt).toLocaleDateString()} · pays only {g.legs.length === 1 ? g.legs[0].recipient.label : `${g.legs.length} approved people`}. Pause, cancel, or revoke in one tap. Full Send never sees your private key.</p>
                 </div>
               )}
               {isOpen && editing !== g.key && g.mode === "permission" && (

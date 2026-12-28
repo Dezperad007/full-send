@@ -6,7 +6,10 @@ import type { ResolvedRecipient, TokenAsset, TransferLine } from "@/features/app
 /** A device-local recurring reminder (works with any wallet, no server needed). Never auto-executes. */
 export type LocalSchedule = {
   id: string;
-  mode: "reminder" | "permission";
+  mode: "reminder" | "permission" | "delegated";
+  /** Privy Auto-send hard total cap, base units. */
+  totalCap?: string;
+  maxRuns?: number;
   /** server id when synced */
   remoteId?: string;
   chain: ChainKey;
@@ -64,10 +67,13 @@ export function schedulesFromLines(lines: TransferLine[], cadence: Cadence, ends
     if (l.toChain || l.toToken) { errors.push(`${l.asset.symbol} → ${l.recipient.label}: cross-chain sends can't be scheduled yet`); continue; }
     const raw = toBaseUnits(l.amount, l.asset.decimals);
     if (!raw || raw <= 0n) { errors.push(`${l.asset.symbol} → ${l.recipient.label}: enter an amount`); continue; }
+    const maxRuns = mode === "delegated" ? (once ? 1 : ends.kind === "count" ? ends.count : upcomingRuns(c, now, 366, { expiresAt: Math.floor(expiresAt / 1000) }).length) : undefined;
+    if (mode === "delegated" && (!maxRuns || maxRuns < 1)) { errors.push("Auto-send needs a finite number of sends before the end date"); continue; }
     schedules.push({
       id: uid(), mode, chain: l.asset.chain, chainId: l.asset.chainId, token: l.asset.contractAddress, symbol: l.asset.symbol,
       decimals: l.asset.decimals, amount: raw.toString(), recipient: l.recipient, cadence: c, createdAt: now, expiresAt,
       nextRunAt: first, runs: 0, status: "active", groupId, groupLabel: groupLabel.trim().slice(0, 60) || undefined, updatedAt: now,
+      ...(mode === "delegated" && maxRuns ? { maxRuns, totalCap: (raw * BigInt(maxRuns)).toString() } : {}),
     });
   }
   return { schedules: errors.length ? [] : schedules, errors };
@@ -118,7 +124,9 @@ export function remoteBody(s: LocalSchedule, extra: object = {}) {
   return {
     mode: s.mode, label: "", groupId: s.groupId ?? null, groupLabel: s.groupLabel ?? null, chainId: s.chainId, token: s.token ?? "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
     tokenSymbol: s.symbol, decimals: s.decimals, amount: s.amount, recipient: s.recipient.address, recipientLabel: s.recipient.label.slice(0, 80),
-    cadence: s.cadence, expiresAt: Math.floor(s.expiresAt / 1000), ...extra,
+    cadence: s.cadence, expiresAt: Math.floor(s.expiresAt / 1000),
+    ...(s.mode === "delegated" ? { maxRuns: s.maxRuns, totalCap: s.totalCap, delegated: true } : {}),
+    ...extra,
   };
 }
 

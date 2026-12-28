@@ -47,7 +47,7 @@ export const schedules = pgTable(
   {
     id: text("id").primaryKey(),
     owner: text("owner").notNull(),
-    mode: text("mode").notNull(), // reminder | permission
+    mode: text("mode").notNull(), // reminder | permission | delegated
     label: text("label").notNull().default(""),
     chainId: integer("chain_id").notNull(),
     token: text("token").notNull(),
@@ -64,6 +64,10 @@ export const schedules = pgTable(
     status: text("status").notNull().default("active"), // active | paused | revoked | done
     runs: integer("runs").notNull().default(0),
     maxRuns: integer("max_runs"),
+    /** Privy Auto-send: hard total cap in base units. Null for reminder / Coinbase Auto-pay. */
+    totalCap: text("total_cap"),
+    spent: text("spent").notNull().default("0"),
+    delegated: boolean("delegated").notNull().default(false),
     expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
     nextRunAt: bigint("next_run_at", { mode: "number" }).notNull(),
     dueSince: bigint("due_since", { mode: "number" }),

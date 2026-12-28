@@ -13,6 +13,11 @@ export function editPatch(row: Row, e: { cadence?: Cadence; amount?: string; lab
   const expiresAt = e.expiresAt ?? row.expiresAt;
   const nowSec = Math.floor(now / 1000);
   if (expiresAt <= nowSec || expiresAt > nowSec + MAX_SCHEDULE_SECONDS) return { error: "End date must be within a year" };
+  if (row.mode === "delegated") {
+    if (e.amount && e.amount !== row.amount) return { error: "Auto-send amount is locked. Cancel and create a new schedule to change it." };
+    if (e.cadence) return { error: "Auto-send timing is locked. Cancel and create a new schedule to change it." };
+    if (expiresAt > row.expiresAt) return { error: "Auto-send can only end sooner, not later." };
+  }
   if (row.mode === "permission") {
     const d = (row.permission as { data?: { allowance: string; period: number; end: number } } | null)?.data;
     if (!d) return { error: "Permission missing" };

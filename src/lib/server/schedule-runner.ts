@@ -47,6 +47,7 @@ export async function runDue(store: ScheduleStore, now: number, exec: Permission
       out.push({ id: row.id, outcome: "expired" });
       continue;
     }
+    if (row.mode === "delegated") continue; // Privy Auto-send is executed by runDueAutoSend, never by Coinbase Auto-pay.
     if (row.mode === "reminder") {
       // Never executes. The app shows a one-tap prefilled batch the user reviews and signs.
       if (!(await store.claim(row.id, row.nextRunAt, { dueSince: row.dueSince ?? now, nextRunAt: next }))) continue;
