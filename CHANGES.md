@@ -1,3 +1,14 @@
+# v3.68 — Unified Auto-DCA (preview)
+
+**Asked:** one Auto-DCA UI with CoW Protocol TWAP as the default engine and Privy Fast DCA for 1-minute / small-cap / long-tail plans.
+
+- **CoW TWAP (default):** any connected EVM wallet on CoW TWAP chains. Encoded with viem (ComposableCoW + ComposableCowPoller + CoW Shed `executeOwnHooks`). Native ETH is wrapped to WETH first. Exact Poller approval, active/past tracking, on-chain cancel.
+- **Privy Fast DCA:** embedded-wallet users can opt in to a revocable delegated signer (`useHeadlessDelegatedActions` / `delegateWallet`) with per-plan caps, max buys, expiry, and one-tap Revoke. Server cron `/api/cron/dca` claims each due row atomically, advances `nextRunAt`, quotes LI.FI, enforces slippage/cap/expiry, and stamps Base Builder Code `bc_bllid3hk` via `attributeData`.
+- **Routing:** CoW when the chain, interval (≥5m), slice minimum, and token pair allow it. Otherwise Fast DCA, with the engine named on the review screen.
+- **Ops:** Drizzle + `drizzle/0020_si_dca.sql` (FORCE RLS). 1-minute ticks come from Supabase `pg_cron`, not `vercel.json` (Hobby stays daily-only). Missing `PRIVY_AUTHORIZATION_KEY` degrades Fast DCA with a clear status; CoW keeps working.
+- Tests: `tests/dca.test.ts`.
+- **Rollback:** v3.67.2.
+
 # v3.67.2 — Trading reliability fixes (preview)
 
 **Asked:** fix Farcaster multi-send fallback, sequential multi-token swap quote refresh, pre-sign simulation false positive, and multi-recipient balance warning.

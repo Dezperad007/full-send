@@ -26,6 +26,7 @@ export default function TermsPage() {
         <ul>
           <li><strong>Buying crypto</strong> (card, Apple Pay or exchange) is handled by MoonPay or Coinbase through Privy. Their terms, identity checks and fees apply.</li>
           <li><strong>Swaps and bridges</strong> are routed by LI.FI (EVM chains) and Jupiter (Solana), using third‑party DEXs and bridges.</li>
+          <li><strong>Auto DCA</strong> places recurring buys. Standard plans use CoW Protocol TWAP after you sign. Fast DCA, if you opt in, lets a revocable Privy delegated signer execute slices on the schedule and caps you approved. You can pause, cancel, or revoke. Prices can move; a slice can fail or fill at a worse price within your slippage limit.</li>
           <li><strong>Earn</strong> deposits go into independent third‑party protocols you pick in the app (Morpho vaults and Aave v3 on Base, including a Privy Earn vault). Each has its own terms.</li>
           <li>Prices and token data come from sources such as CoinGecko and DexScreener and may be delayed or wrong.</li>
         </ul>

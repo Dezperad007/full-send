@@ -14,6 +14,8 @@ const privateConfigSchema = z.object({
   xaiApiKey: z.string(),
   alchemyApiKey: z.string(),
   privyAppSecret: z.string(),
+  /** P-256 authorization private key for Privy delegated Fast DCA. Server-only. Empty = Fast DCA degrades; CoW TWAP still works. */
+  privyAuthorizationKey: z.string(),
   baseBuilderAddress: z.string().regex(/^0x[0-9a-fA-F]{40}$/).or(z.literal("")),
   /** Fee switch: OFF unless FEE_ENABLED=1. Fraction of the swap (0.0025 = 0.25%), capped at 1%. */
   lifiFee: z.number().min(0).max(0.01).catch(0),
@@ -60,6 +62,7 @@ export const privateConfig = privateConfigSchema.parse({
   xaiApiKey: process.env.XAI_API_KEY || "",
   alchemyApiKey: process.env.ALCHEMY_API_KEY || "",
   privyAppSecret: process.env.PRIVY_APP_SECRET || "",
+  privyAuthorizationKey: process.env.PRIVY_AUTHORIZATION_KEY || "",
   privyEarnVaultId: process.env.PRIVY_EARN_VAULT_ID || "",
   earnVaultPin: process.env.EARN_VAULT_PIN || "",
   baseBuilderAddress: process.env.BASE_BUILDER_ADDRESS || "",
@@ -92,6 +95,8 @@ export const features = {
   schedules: Boolean(process.env.DATABASE_URL) && privateConfig.sessionSecret.length >= 32,
   links: privateConfig.linkSecret.length >= 32,
   paymaster: Boolean(privateConfig.paymasterUrl),
+  dca: Boolean(process.env.DATABASE_URL) && privateConfig.sessionSecret.length >= 32,
+  dcaFast: Boolean(process.env.DATABASE_URL) && privateConfig.sessionSecret.length >= 32 && Boolean(privateConfig.privyAppSecret) && Boolean(privateConfig.privyAuthorizationKey),
 };
 
 /** Server-only RPC override (RPC_<CHAIN>) — keeps paid RPC URLs out of the browser bundle. */

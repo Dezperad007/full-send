@@ -38,6 +38,7 @@ const SolanaPanel = dynamic(() => import("@/features/app/components/solana-panel
 const RequestComposer = dynamic(() => import("@/features/app/components/request-links").then((m) => m.RequestComposer), { ssr: false });
 const HistoryPanel = dynamic(() => import("@/features/app/components/history-contacts").then((m) => m.HistoryPanel), { ssr: false });
 const TradePage = dynamic(() => import("@/features/app/components/trade-page").then((m) => m.TradePage), { ssr: false });
+const DcaScreen = dynamic(() => import("@/features/app/components/dca-panel").then((m) => m.DcaScreen), { ssr: false });
 const EarnPanel = dynamic(() => import("@/features/app/components/earn-panel").then((m) => m.EarnPanel), { ssr: false });
 const AnimatedBg = dynamic(() => import("@/features/app/components/animated-bg").then((m) => m.AnimatedBg), { ssr: false });
 
@@ -87,6 +88,8 @@ export function MiniApp() {
             <Focus wide={wide} k="swap"><SwapFlow key="swap" w={ws} prefill={screen.prefill} note={screen.note} /></Focus>
           ) : screen.name === "trade" ? (
             <Focus wide={wide} k="trade"><TradePage w={ws} /></Focus>
+          ) : screen.name === "dca" ? (
+            <Focus wide={wide} k="dca"><DcaScreen w={ws} /></Focus>
           ) : (
             <Home w={w} wide={wide} />
           )}
@@ -132,6 +135,7 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
       <div className="min-w-0 space-y-4">
         {!w.isWatch && <CommandBar w={ws} />}
         {!w.isWatch && <TradeEntry />}
+        {!w.isWatch && <DcaEntry />}
         <div className={cn(wide && "lg:hidden")}>
           <Segmented label="Section" value={tab} onChange={setTab} options={[{ value: "portfolio", label: "Assets" }, { value: "scheduled", label: due ? `Plans · ${due}` : "Plans" }, { value: "history", label: "History" }, { value: "contacts", label: "Contacts" }]} />
         </div>
@@ -196,6 +200,20 @@ function TradeEntry() {
       <span className="min-w-0 flex-1">
         <span className="si-display si-metal block text-xs font-bold tracking-[0.2em]">TRADE</span>
         <span className="block truncate text-[11px] text-[var(--si-muted)]">Crypto, stocks, stablecoins, DeFi, memes, AI — on any chain</span>
+      </span>
+      <span className="text-[var(--si-accent)]" aria-hidden>→</span>
+    </button>
+  );
+}
+
+function DcaEntry() {
+  const setScreen = useSetAtom(screenAtom);
+  return (
+    <button onClick={() => setScreen({ name: "dca" })} className="si-panel si-lift si-focus flex w-full items-center gap-3 p-3 text-left">
+      <PlanetEye className="si-planet-icon size-8 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="si-display si-metal block text-xs font-bold tracking-[0.2em]">AUTO DCA</span>
+        <span className="block truncate text-[11px] text-[var(--si-muted)]">Buy on a schedule — CoW TWAP by default, Fast DCA for 1-minute and small slices</span>
       </span>
       <span className="text-[var(--si-accent)]" aria-hidden>→</span>
     </button>

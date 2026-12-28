@@ -35,6 +35,7 @@ No secrets are hardcoded. `NEXT_PUBLIC_*` values are shipped to the browser — 
 | `NEXT_PUBLIC_PRIVY_CLIENT_ID` | browser | Optional Privy app client id | — |
 | `NEXT_PUBLIC_PRIVY_SPONSORED_CHAIN_IDS` | browser | Chains where your Privy paymaster sponsors gas (comma ids), shown as "gasless" on review | not shown as gasless |
 | `PRIVY_APP_SECRET` | server | **Needed for silent sync (v3.38):** lets the server list the wallets linked to a verified Privy login. Without it Privy users fall back to one wallet signature | — |
+| `PRIVY_AUTHORIZATION_KEY` | server | Privy P-256 authorization private key for Fast DCA (`/api/cron/dca`). Never `NEXT_PUBLIC_`. | Fast DCA shows a status message; CoW TWAP still works |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | browser | WalletConnect (plain modal + Privy list) | WC hidden |
 | `NEXT_PUBLIC_PAYMASTER_URL` | browser | **Legacy/discouraged** — exposes the paymaster URL (often keyed) to the browser. Prefer `PAYMASTER_URL` + the `/api/paymaster` proxy | user pays gas |
 | `PAYMASTER_URL` | server | ERC-7677 paymaster (Pimlico/Coinbase CDP/etc.) kept server-side; proxied by `/api/paymaster` with a method/chain allowlist | no gasless / no pay-gas-in-token |
@@ -85,6 +86,8 @@ Farcaster-only features (cast/share, fid context) hide themselves outside a mini
 5. **Smart wallets**: *Wallet infrastructure → Smart wallets* → enable, pick a type (Kernel/ZeroDev, Coinbase Smart Wallet, Safe, Light Account, Biconomy, Thirdweb), and **add every chain you want** (at least Base) with bundler + optional paymaster URLs. Chains not configured fail clearly at signing ("Smart wallet not enabled on chain …").
 6. **Gas sponsorship**: set a paymaster per chain there, then list those chain ids in `NEXT_PUBLIC_PRIVY_SPONSORED_CHAIN_IDS` so the review screen shows "gasless".
 7. WalletConnect: set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (passed to Privy as `walletConnectCloudProjectId`).
+8. **Fast DCA (optional):** Privy Dashboard → *Wallet infrastructure → Authorization keys* → **Create new key**. Copy the private key once (Privy cannot recover it) into Vercel env `PRIVY_AUTHORIZATION_KEY` (server-only, never `NEXT_PUBLIC_`). Keep `PRIVY_APP_SECRET` set. Enable delegated actions / signers for embedded wallets if the dashboard asks. Users opt in with `delegateWallet` and can Revoke in Auto DCA. Without this key, Fast DCA shows a status message and CoW TWAP still works.
+9. Apply `drizzle/0020_si_dca.sql`, then schedule Supabase `pg_cron` to `GET /api/cron/dca` every minute (`* * * * *`) with `Authorization: Bearer $CRON_SECRET`. Do **not** add that path to `vercel.json` (Hobby is daily-only). The SQL comments in the migration have the exact `pg_cron` snippet.
 
 Onboarding flow (first visit in a browser): **Welcome → Sign in** (email / Google / Apple / existing wallet) **→ Wallet ready + Fund/Receive** (QR + copy address + tips). The header address button reopens Receive / Sign out at any time. Without a Privy app id the sign-in step routes to the plain connect modal.
 
