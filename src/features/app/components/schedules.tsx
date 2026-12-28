@@ -26,7 +26,7 @@ import { addressBookAtom, crewsAtom, privyAuthAtom, privyBootAtom, schedulesAtom
 import { AutoSendApproval } from "@/features/app/components/auto-send-ui";
 import { fetchDcaStatus } from "@/features/app/lib/dca-api";
 import { attributeData } from "@/lib/base-attribution";
-import { Btn, ChainBadge, Empty, Notice, Panel, Segmented } from "@/features/app/components/ui";
+import { Btn, ChainBadge, Empty, Notice, Panel } from "@/features/app/components/ui";
 import { AutoPayApproval, AutoPayBadge, AutoPayHistory } from "@/features/app/components/autopay-ui";
 import { approvalSummary, failReason, periodLabel } from "@/features/app/lib/autopay";
 
@@ -78,13 +78,26 @@ function CadenceEditor({ cad, setCad }: { cad: Cadence; setCad: (f: (c: Cadence)
   const setStart = (date: string, t: string) => { const ms = fromInputs(date, t, tz); if (ms != null) setCad((c) => ({ ...c, startAt: ms, hour: +t.slice(0, 2), minute: +t.slice(3, 5) })); };
   return (
     <div className="space-y-2">
-      <Segmented dense label="How often" value={cad.freq} options={FREQ_OPTS} onChange={(f) => setCad((c) => ({
-        ...c, freq: f,
-        weekday: f === "weekly" || f === "biweekly" ? (c.weekday ?? 5) : c.weekday,
-        dayOfMonth: f === "monthly" ? (c.dayOfMonth ?? 1) : c.dayOfMonth,
-        every: f === "custom" ? (c.every ?? 10) : c.every, unit: f === "custom" ? (c.unit ?? "day") : c.unit,
-        startAt: f === "once" || f === "biweekly" || f === "custom" ? (c.startAt ?? defaultStart(c)) : c.startAt,
-      }))} />
+      <div role="radiogroup" aria-label="How often" className="grid grid-cols-3 gap-1 rounded-[var(--si-radius-sm)] border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(4,10,24,.6)] p-1 min-[420px]:grid-cols-6">
+        {FREQ_OPTS.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={cad.freq === o.value}
+            onClick={() => setCad((c) => ({
+              ...c, freq: o.value,
+              weekday: o.value === "weekly" || o.value === "biweekly" ? (c.weekday ?? 5) : c.weekday,
+              dayOfMonth: o.value === "monthly" ? (c.dayOfMonth ?? 1) : c.dayOfMonth,
+              every: o.value === "custom" ? (c.every ?? 10) : c.every, unit: o.value === "custom" ? (c.unit ?? "day") : c.unit,
+              startAt: o.value === "once" || o.value === "biweekly" || o.value === "custom" ? (c.startAt ?? defaultStart(c)) : c.startAt,
+            }))}
+            className={cn("si-display min-w-0 rounded-md px-1 py-2 text-[10px] font-bold", cad.freq === o.value ? "bg-[var(--si-accent)] text-[#06122a]" : "text-[var(--si-muted)]")}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-2 gap-2">
         {(cad.freq === "weekly" || cad.freq === "biweekly") && (
           <label className="block"><span className="si-label">Day</span>

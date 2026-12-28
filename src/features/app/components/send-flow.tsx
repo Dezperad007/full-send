@@ -272,8 +272,8 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
           ),
           // Scheduling is ON: the main button saves the schedule. It must never fall through to the send-now flow.
           schedule: (
-            <Btn size="lg" className="flex-1" onClick={() => { const b = document.getElementById(SCHED_SAVE_ID); b?.scrollIntoView({ block: "center", behavior: "smooth" }); b?.click(); }}>
-              Save schedule · nothing sends now
+            <Btn size="lg" className="min-w-0 flex-1 whitespace-normal px-2 text-center leading-tight" onClick={() => { const b = document.getElementById(SCHED_SAVE_ID); b?.scrollIntoView({ block: "center", behavior: "smooth" }); b?.click(); }}>
+              Save schedule
             </Btn>
           ),
           saved: (
