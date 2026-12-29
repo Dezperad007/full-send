@@ -24,6 +24,7 @@ import {
 import { chooseRoute, executeBatches, getChainCaps } from "@/features/app/lib/executor";
 import type { ChainBatch } from "@/features/app/lib/calls";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
+import { trackSubmitted } from "@/features/app/lib/track-submitted";
 
 /* v3.26: the old "si-earn:" ledger summed raw deposits/withdrawals per device and is ignored (it caused phantom Earned).
  * Primary source is the onchain Deposit/Withdraw history; this per-device cost-basis ledger (built from each tx receipt's
@@ -246,6 +247,9 @@ function EarnBody({ options }: { options: YieldOptionView[] }) {
           if (u.status === "error" && u.error) lastErr = u.error;
         },
       }, smart);
+      if (hashes.length) {
+        trackSubmitted(address, { hash: hashes[hashes.length - 1]!, kind: act === "withdraw" ? "earn_withdraw" : "earn_deposit", chainId: 8453 });
+      }
       if (hashes.length) {
         // v3.58: Earn deposits/withdrawals go into History (and the activity CSV) like sends and swaps.
         const usd = Number(formatUnits(x, v.asset.decimals)) * (/USD|DAI/i.test(v.asset.symbol) ? 1 : 0);

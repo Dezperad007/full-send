@@ -11,14 +11,14 @@ const SEC = "s".repeat(40);
 
 describe("v3.64 themed push", () => {
   it("copy is themed, generic, and never carries amounts/addresses", () => {
-    for (const m of [PUSH_COPY.due(1), PUSH_COPY.due(3), PUSH_COPY.ahead(2), PUSH_COPY.snoozed(), PUSH_COPY.test(), PUSH_COPY.received("Funds arrived in your wallet.")]) {
+    for (const m of [PUSH_COPY.due(1), PUSH_COPY.due(3), PUSH_COPY.ahead(2), PUSH_COPY.snoozed(), PUSH_COPY.test(), PUSH_COPY.received(1)]) {
       expect(m.title.startsWith("Full Send · ")).toBe(true);
       expect(JSON.stringify(m)).not.toMatch(/0x[0-9a-f]{6}|\$\d|USDC/i);
       expect(m.url.startsWith("/")).toBe(true);
     }
     expect(PUSH_COPY.due(2).actions.map((a) => a.action)).toEqual(["review", "snooze"]);
     expect(PUSH_COPY.ahead(1).actions.map((a) => a.action)).toEqual(["review"]);
-    expect(new Set([PUSH_COPY.due(1).tag, PUSH_COPY.ahead(1).tag, PUSH_COPY.received("x").tag]).size).toBe(3);
+    expect(new Set([PUSH_COPY.due(1).tag, PUSH_COPY.ahead(1).tag, PUSH_COPY.received(1).tag]).size).toBe(3);
   });
   it("only same-origin paths are openable", () => {
     expect(safePushUrl("/?tab=scheduled")).toBe("/?tab=scheduled");
@@ -46,9 +46,9 @@ describe("v3.64 themed push", () => {
     await st.save({ endpoint: "https://p/1", owner: "0xa", p256dh: "k", auth: "a" });
     await st.save({ endpoint: "https://p/2", owner: "0xa", p256dh: "k", auth: "a" });
     const got: Array<{ ep: string; p: Record<string, unknown> }> = [];
-    const send = async (s: { endpoint: string }, p: string) => { got.push({ ep: s.endpoint, p: JSON.parse(p) }); return { gone: s.endpoint.endsWith("2") }; };
+    const send = async (s: { endpoint: string }, p: string) => { got.push({ ep: s.endpoint, p: JSON.parse(p) }); return { gone: s.endpoint.endsWith("2"), ok: !s.endpoint.endsWith("2") }; };
     const r = await notifyDue(st, send, new Map([["0xa", 1]]));
-    expect(r).toEqual({ sent: 1, pruned: 1 });
+    expect(r).toEqual({ sent: 1, pruned: 1, failed: 0 });
     const p = got[0]!.p;
     expect(typeof p.snooze).toBe("string");
     expect(checkSnoozeToken(SEC, "https://p/1", p.snooze as string)).toBe(true);

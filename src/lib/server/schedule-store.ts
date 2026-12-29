@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte } from "drizzle-orm";
 import { schedules } from "@/db/schema";
 
 export type ScheduleRow = typeof schedules.$inferSelect;
@@ -14,6 +14,8 @@ export interface ScheduleStore {
   dueDelegated(now: number, limit: number): Promise<ScheduleRow[]>;
   /** Active schedules whose next run falls in (from, to] — used for the "due in about an hour" heads-up. */
   upcoming(from: number, to: number, limit: number): Promise<ScheduleRow[]>;
+  /** Reminder schedules that have been due since `before` (ms) and still need a review. */
+  listWaiting(before: number, limit: number): Promise<ScheduleRow[]>;
   /** Atomic compare-and-set on nextRunAt: true only for the one caller that wins this run (overlapping schedulers). */
   claim(id: string, expectedNextRunAt: number, patch: Partial<ScheduleRow>): Promise<boolean>;
 }
@@ -34,6 +36,7 @@ export function memoryStore(): ScheduleStore {
     async due(now, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
     async dueDelegated(now, limit) { return [...rows.values()].filter((r) => r.mode === "delegated" && r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
     async upcoming(from, to, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt > from && r.nextRunAt <= to).slice(0, limit); },
+    async listWaiting(before, limit) { return [...rows.values()].filter((r) => r.mode === "reminder" && r.status === "active" && r.dueSince != null && r.dueSince <= before).slice(0, limit); },
   };
 }
 
@@ -56,6 +59,7 @@ export async function getStore(): Promise<ScheduleStore | null> {
     async due(now, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), lte(schedules.nextRunAt, now))).limit(limit); },
     async dueDelegated(now, limit) { return db.select().from(schedules).where(and(eq(schedules.mode, "delegated"), eq(schedules.status, "active"), lte(schedules.nextRunAt, now))).limit(limit); },
     async upcoming(from, to, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), gt(schedules.nextRunAt, from), lte(schedules.nextRunAt, to))).limit(limit); },
+    async listWaiting(before, limit) { return db.select().from(schedules).where(and(eq(schedules.mode, "reminder"), eq(schedules.status, "active"), isNotNull(schedules.dueSince), lte(schedules.dueSince, before))).limit(limit); },
   };
   return _store;
 }

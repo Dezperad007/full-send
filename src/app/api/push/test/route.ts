@@ -16,5 +16,6 @@ export async function POST(req: Request) {
   const [ps, send] = await Promise.all([getPushStore(), webPushSender()]);
   if (!pushConfigured() || !ps || !send) return NextResponse.json({ error: "Push isn't configured on this deployment" }, { status: 503 });
   const r = await notifyMessages(ps, send, new Map([[owner, PUSH_COPY.test()]]));
+  if (!r.sent && !r.pruned) return NextResponse.json({ ok: false, error: r.failed ? "The sample couldn't be delivered. Try turning alerts off and on again." : "No device is subscribed for alerts yet.", ...r }, { status: 502 });
   return NextResponse.json({ ok: true, ...r });
 }

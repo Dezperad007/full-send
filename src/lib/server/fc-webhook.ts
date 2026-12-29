@@ -69,14 +69,18 @@ export interface FcNotifyStore {
   save(fid: number, appKey: string, url: string, token: string): Promise<void>;
   remove(fid: number, appKey: string): Promise<void>;
   list(fid: number): Promise<{ url: string; token: string }[]>;
+  removeToken?(fid: number, token: string): Promise<void>;
 }
 
 export function memoryFcNotifyStore(): FcNotifyStore {
-  const m = new Map<string, { fid: number; url: string; token: string }>();
+  const m = new Map<string, { fid: number; appKey: string; url: string; token: string }>();
   return {
-    async save(fid, appKey, url, token) { m.set(`${fid}:${appKey}`, { fid, url, token }); },
+    async save(fid, appKey, url, token) { m.set(`${fid}:${appKey}`, { fid, appKey, url, token }); },
     async remove(fid, appKey) { m.delete(`${fid}:${appKey}`); },
     async list(fid) { return [...m.values()].filter((r) => r.fid === fid).map(({ url, token }) => ({ url, token })); },
+    async removeToken(fid, token) {
+      for (const [k, r] of m) if (r.fid === fid && r.token === token) m.delete(k);
+    },
   };
 }
 
@@ -92,6 +96,7 @@ export async function getFcNotifyStore(): Promise<FcNotifyStore | null> {
     },
     async remove(fid, appKey) { await db.delete(fcNotify).where(and(eq(fcNotify.fid, fid), eq(fcNotify.appKey, appKey))); },
     async list(fid) { return db.select({ url: fcNotify.url, token: fcNotify.token }).from(fcNotify).where(eq(fcNotify.fid, fid)); },
+    async removeToken(fid, token) { await db.delete(fcNotify).where(and(eq(fcNotify.fid, fid), eq(fcNotify.token, token))); },
   };
   return _s;
 }

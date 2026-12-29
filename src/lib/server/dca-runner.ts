@@ -8,7 +8,7 @@ import type { DcaPlanRow, DcaStore } from "@/lib/server/dca-store";
 import { quoteDcaSwap, type DcaQuote } from "@/lib/server/dca-quote";
 import { livePrivyWallet, type PrivyWalletClient } from "@/lib/server/privy-wallet";
 
-export type DcaRunReport = { id: string; outcome: "executed" | "failed" | "skipped" | "done"; tx?: string; error?: string };
+export type DcaRunReport = { id: string; owner?: string; outcome: "executed" | "failed" | "skipped" | "done"; tx?: string; error?: string };
 
 export type QuoteFn = typeof quoteDcaSwap;
 export type AllowanceFn = (chainId: number, token: string, owner: string, spender: string) => Promise<bigint>;
@@ -55,7 +55,7 @@ export async function runDueDca(
     const next = nextDcaRunAt(freq, now);
     const claimed = await store.claim(row.id, row.nextRunAt, { nextRunAt: next, lastError: null });
     if (!claimed) {
-      report.push({ id: row.id, outcome: "skipped", error: "already claimed" });
+      report.push({ id: row.id, owner: row.owner, outcome: "skipped", error: "already claimed" });
       continue;
     }
 
@@ -66,7 +66,7 @@ export async function runDueDca(
       const status = terminal ? (reason.includes("expired") || reason.includes("Max buys") || reason.includes("cap") ? "done" : row.status) : "active";
       await store.update(row.id, { lastError: reason.slice(0, 300), status: terminal ? "done" : status });
       await store.addRun({ id: crypto.randomUUID(), planId: row.id, owner: row.owner, status: terminal ? "skipped" : "failed", sellAmount: row.amount, buyAmount: null, tx: null, error: reason.slice(0, 300), at: now });
-      report.push({ id: row.id, outcome: terminal ? "done" : "failed", error: reason });
+      report.push({ id: row.id, owner: row.owner, outcome: terminal ? "done" : "failed", error: reason });
     };
 
     if (!row.delegated) {
@@ -153,7 +153,7 @@ export async function runDueDca(
         error: null,
         at: now,
       });
-      report.push({ id: row.id, outcome: done ? "done" : "executed", tx: sent.hash });
+      report.push({ id: row.id, owner: row.owner, outcome: done ? "done" : "executed", tx: sent.hash });
     } catch (e) {
       await fail(e instanceof Error ? e.message : "Swap failed");
     }

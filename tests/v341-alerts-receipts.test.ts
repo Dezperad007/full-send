@@ -65,8 +65,9 @@ describe("alerts", () => {
   it("receivableItems skips dust, old cursor, unknown tokens; formats body", () => {
     const act = (o: Partial<ActivityItem>): ActivityItem => ({ chainId: 8453, hash: "0xh", block: 1, ts: 2000, dir: "in", token: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", symbol: "USDC", decimals: 6, amount: "5000000", counterparty: MOM, source: "rpc", ...o });
     expect(receivableItems([act({ amount: "0" }), act({ ts: 500 }), act({ symbol: "SCAM" }), act({})], 1000, 1)).toHaveLength(1);
-    expect(formatReceivedBody([act({})])).toMatch(/5 USDC/);
-    expect(formatReceivedBody([act({}), act({ hash: "0x2" })])).toMatch(/2 payments/);
+    expect(formatReceivedBody([act({})])).toMatch(/Funds arrived/);
+    expect(formatReceivedBody([act({}), act({ hash: "0x2" })])).toMatch(/Several payments/);
+    expect(formatReceivedBody([act({})])).not.toMatch(/5 USDC|0x|\$/);
   });
   it("defaults are opt-in for received, opt-out-able for due", () => {
     const d = DEFAULT_ALERTS(OWNER);

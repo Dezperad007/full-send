@@ -14,6 +14,7 @@ export interface DcaStore {
   insert(row: NewDcaPlan): Promise<void>;
   update(id: string, patch: Partial<DcaPlanRow>): Promise<void>;
   due(now: number, limit: number): Promise<DcaPlanRow[]>;
+  listActiveCow(limit: number): Promise<DcaPlanRow[]>;
   /** Atomic compare-and-set on nextRunAt: true only for the caller that wins this slice. */
   claim(id: string, expectedNextRunAt: number, patch: Partial<DcaPlanRow>): Promise<boolean>;
   addRun(row: NewDcaRun): Promise<void>;
@@ -33,6 +34,8 @@ const defaults = {
   cowShed: null,
   cowOrderHash: null,
   cowSetupTx: null,
+  cowSeenParts: 0,
+  lastDigestAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 } as const;
@@ -53,6 +56,9 @@ export function memoryDcaStore(): DcaStore {
     },
     async due(now, limit) {
       return [...rows.values()].filter((r) => r.engine === "privy" && r.status === "active" && r.nextRunAt <= now).slice(0, limit);
+    },
+    async listActiveCow(limit) {
+      return [...rows.values()].filter((r) => r.engine === "cow" && (r.status === "active" || r.status === "paused")).slice(0, limit);
     },
     async addRun(row) { runs.push({ buyAmount: null, tx: null, error: null, ...row } as DcaRunRow); },
     async listRuns(planId, limit = 50) { return runs.filter((r) => r.planId === planId).slice(-limit); },
@@ -77,6 +83,9 @@ export async function getDcaStore(): Promise<DcaStore | null> {
     },
     async due(now, limit) {
       return db.select().from(dcaPlans).where(and(eq(dcaPlans.engine, "privy"), eq(dcaPlans.status, "active"), lte(dcaPlans.nextRunAt, now))).limit(limit);
+    },
+    async listActiveCow(limit) {
+      return db.select().from(dcaPlans).where(and(eq(dcaPlans.engine, "cow"), eq(dcaPlans.status, "active"))).limit(limit);
     },
     async addRun(row) { await db.insert(dcaRuns).values(row); },
     async listRuns(planId, limit = 50) { return db.select().from(dcaRuns).where(eq(dcaRuns.planId, planId)).limit(limit); },

@@ -5,7 +5,7 @@ import { txTracks } from "@/db/schema";
 import { lifiHeaders } from "@/lib/server/lifi";
 import { serverClient } from "@/lib/server/chain-client";
 import { getAlertStore } from "@/lib/server/alerts";
-import { getPushStore, notifyMessages, webPushSender } from "@/lib/server/push";
+import { notifyOwner } from "@/lib/server/notify";
 import type { StatusReply } from "@/features/app/lib/bridge-status";
 import { safeTokenSymbol } from "@/features/app/lib/push-messages";
 import { recordTrackUsage } from "@/lib/server/usage";
@@ -16,7 +16,7 @@ import {
 const HASH = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{64,88})$/;
 export const trackBodySchema = z.object({
   hash: z.string().regex(HASH),
-  kind: z.enum(["send", "swap", "bridge"]),
+  kind: z.enum(["send", "swap", "bridge", "earn_deposit", "earn_withdraw"]),
   chainId: z.number().int().positive().max(2_000_000_000_000_000),
   toChainId: z.number().int().positive().max(2_000_000_000_000_000).nullable().optional(),
   symbol: z.string().max(12).nullable().optional(),
@@ -139,7 +139,7 @@ export async function processTracks(opts: {
   now: number;
   evmStatus: (chainId: number, hash: string) => Promise<EvmTxState | null>;
   lifiStatus: (t: TxTrack) => Promise<StatusReply>;
-  prefsOf: (owner: string) => Promise<{ bridgeLanded: boolean; failedStuck: boolean }>;
+  prefsOf: (owner: string) => Promise<{ bridgeLanded: boolean; failedStuck: boolean; txConfirmed?: boolean; earnConfirmed?: boolean }>;
   notify: (owner: string, message: import("@/features/app/lib/push-messages").PushMessage) => Promise<void>;
   limit?: number;
 }): Promise<TrackTickReport> {
@@ -162,7 +162,10 @@ export async function processTracks(opts: {
       continue;
     }
     const prefs = await opts.prefsOf(t.owner);
-    const allowed = ev.outcome === "landed" ? prefs.bridgeLanded : prefs.failedStuck;
+    const earn = t.kind === "earn_deposit" || t.kind === "earn_withdraw";
+    const allowed = ev.outcome === "landed" ? prefs.bridgeLanded
+      : ev.outcome === "confirmed" ? (earn ? !!prefs.earnConfirmed : !!prefs.txConfirmed)
+      : prefs.failedStuck;
     if (allowed) {
       await opts.notify(t.owner, ev.message);
       out.notified++;
@@ -171,6 +174,7 @@ export async function processTracks(opts: {
       out.landed++;
       await recordTrackUsage(t.owner, { outcome: "landed", hash: t.hash }, opts.now);
     } else if (ev.outcome === "stuck") out.stuck++;
+    else if (ev.outcome === "confirmed") out.closed++;
     else out.failed++;
     await opts.store.update(t.owner, t.hash, {
       status: ev.status,
@@ -178,6 +182,7 @@ export async function processTracks(opts: {
       notifiedAt: allowed ? opts.now : t.notifiedAt,
       updatedAt: opts.now,
     });
+    if (ev.outcome === "confirmed" && !isBridgeTrack(t)) await recordTrackUsage(t.owner, { outcome: "close", hash: t.hash }, opts.now);
   }
   return out;
 }
@@ -186,13 +191,14 @@ export async function processTracks(opts: {
 export async function tickTracks(now = Date.now()): Promise<TrackTickReport | { skipped: string }> {
   const store = await getTrackStore();
   if (!store) return { skipped: "no database" };
-  const [ps, sender, as] = await Promise.all([getPushStore(), webPushSender(), getAlertStore()]);
+  const as = await getAlertStore();
   const prefsOf = async (owner: string) => {
     const p = await as?.get(owner);
-    return { bridgeLanded: p?.bridgeLanded !== false, failedStuck: p?.failedStuck !== false };
+    return { bridgeLanded: p?.bridgeLanded !== false, failedStuck: p?.failedStuck !== false, txConfirmed: !!p?.txConfirmed, earnConfirmed: !!p?.earnConfirmed };
   };
   const notify = async (owner: string, message: import("@/features/app/lib/push-messages").PushMessage) => {
-    if (ps && sender) await notifyMessages(ps, sender, new Map([[owner, message]]));
+    const cat = message.kind === "landed" ? "bridgeLanded" : message.kind === "confirmed" ? "txConfirmed" : message.kind === "earn" ? "earnConfirmed" : "failedStuck";
+    await notifyOwner(owner, message, cat);
   };
   return processTracks({ store, now, evmStatus: evmTxState, lifiStatus: fetchLifiStatus, prefsOf, notify, limit: 40 });
 }

@@ -34,6 +34,8 @@ export async function PUT(req: Request) {
     ...cur, ...d, owner, updatedAt: Date.now(), cursorMs: cur.cursorMs,
     bridgeLanded: d.bridgeLanded ?? cur.bridgeLanded, failedStuck: d.failedStuck ?? cur.failedStuck,
     bigIncoming: d.bigIncoming === undefined ? cur.bigIncoming : (d.bigIncoming || null),
+    dca: d.dca ?? cur.dca, autoSend: d.autoSend ?? cur.autoSend,
+    txConfirmed: d.txConfirmed ?? cur.txConfirmed, earnConfirmed: d.earnConfirmed ?? cur.earnConfirmed,
   };
   await store.upsert(next);
   return NextResponse.json({ prefs: next });

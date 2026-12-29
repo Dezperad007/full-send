@@ -13,8 +13,8 @@ describe("push", () => {
     await st.save({ endpoint: "https://p/2", owner: "0xa", p256dh: "k", auth: "a" });
     await st.save({ endpoint: "https://p/3", owner: "0xb", p256dh: "k", auth: "a" });
     const payloads: string[] = [];
-    const r = await notifyDue(st, async (s, p) => { payloads.push(p); return { gone: s.endpoint.endsWith("2") }; }, new Map([["0xa", 2]]));
-    expect(r).toEqual({ sent: 1, pruned: 1 });
+    const r = await notifyDue(st, async (s, p) => { payloads.push(p); return { gone: s.endpoint.endsWith("2"), ok: !s.endpoint.endsWith("2") }; }, new Map([["0xa", 2]]));
+    expect(r).toEqual({ sent: 1, pruned: 1, failed: 0 });
     expect(JSON.parse(payloads[0]!).body).toMatch(/2 scheduled payments/);
     expect(payloads.join()).not.toMatch(/0x/);
     expect(await st.forOwners(["0xa"])).toHaveLength(1);
