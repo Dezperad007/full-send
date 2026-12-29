@@ -164,7 +164,7 @@ export function OrbitMap({ slices, total, active, onPick }: { slices: RadarSlice
                 {b.icon === ZORA_ICON
                   ? <span className="si-zora-orb size-2 shrink-0 rounded-full" aria-hidden />
                   : <span className="size-2 shrink-0 rounded-full" style={{ background: b.color, boxShadow: `0 0 6px ${b.color}` }} aria-hidden />}
-                <span className="si-tele min-w-0 truncate text-[var(--si-muted)]">{b.short}</span>
+                <span className="si-tele shrink-0 whitespace-nowrap text-[var(--si-muted)]">{b.short}</span>
                 <span className="si-num ml-auto shrink-0 text-[11px] text-[var(--si-text)]">{fmtUsd(b.usd, { compact: b.usd >= 1000 })}</span>
                 <span className="si-tele w-8 shrink-0 text-right text-[var(--si-dim)] max-[339px]:hidden">{pct(b.share)}</span>
               </button>

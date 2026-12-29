@@ -46,7 +46,7 @@ export function PortfolioSummary({ w }: { w: WalletAssets }) {
   return (
     <Panel
       title={<span className="flex items-center gap-2">Total balance <span className="si-live" aria-hidden /> <span className="si-tele normal-case tracking-[.14em]">{w.isFetching ? "UPDATING" : "LIVE"}</span></span>}
-      action={<Btn size="sm" variant="ghost" onClick={w.refetch} loading={w.isFetching} aria-label="Refresh balances">{!w.isFetching && <RefreshCw className="size-3.5" strokeWidth={1.75} />}</Btn>}
+      action={<Btn size="sm" variant="ghost" className="min-h-10 min-w-10" onClick={w.refetch} loading={w.isFetching} aria-label="Refresh balances">{!w.isFetching && <RefreshCw className="size-3.5" strokeWidth={1.75} />}</Btn>}
     >
       <div className="space-y-4 p-4">
         <div>

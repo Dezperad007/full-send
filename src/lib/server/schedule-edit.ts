@@ -17,6 +17,20 @@ export function editPatch(row: Row, e: { cadence?: Cadence; amount?: string; lab
     if (e.amount && e.amount !== row.amount) return { error: "Auto-send amount is locked. Cancel and create a new schedule to change it." };
     if (e.cadence) return { error: "Auto-send timing is locked. Cancel and create a new schedule to change it." };
     if (expiresAt > row.expiresAt) return { error: "Auto-send can only end sooner, not later." };
+    // Keep the signed caps and the already-queued next run. Label / end-sooner only.
+    return {
+      patch: {
+        expiresAt,
+        maxRuns: row.maxRuns,
+        nextRunAt: row.nextRunAt,
+        cadence: row.cadence,
+        amount: row.amount,
+        dueSince: row.dueSince,
+        ...(e.label != null ? { label: e.label } : {}),
+        ...(e.groupLabel !== undefined ? { groupLabel: e.groupLabel } : {}),
+        updatedAt: new Date(now),
+      },
+    };
   }
   if (row.mode === "permission") {
     const d = (row.permission as { data?: { allowance: string; period: number; end: number } } | null)?.data;

@@ -1,3 +1,22 @@
+# v3.69 — Audit fixes (preview)
+
+**Asked:** fix every code-side finding from the v3.68 read-only audit. Preview first; do not merge until the user reviews.
+
+- **Delegated plan authorization:** creating an Auto-send schedule or Fast DCA plan now needs a fresh EIP-712 wallet signature over the exact terms (recipients, token or pair, chain, amount per run, total cap, max runs, expiry) plus a single-use server nonce. The server verifies the signature for EOAs and smart wallets (ERC-1271 / ERC-6492) and no longer trusts a client `delegated: true` flag. SIWE nonces are single-use. Sessions last 7 days, include a per-wallet version, and **Sign out on all devices** bumps that version. Sign-in copy is plain English and says automatic sends still need a separate approval.
+- **Fast DCA approve race:** the runner waits for the ERC-20 approve receipt (30s timeout) before sending the swap, and does not swap if approval fails or times out.
+- **Auto-send edits:** delegated schedules keep `maxRuns` and `nextRunAt`. Only the label / group name and a sooner end date can change.
+- **CoW index:** `/api/dca/cow` queries `programmaticOrders` on `programmatic-orders.cow.fi` (the live schema). Upstream errors are logged server-side without leaking internals.
+- **Schedules PATCH:** `resume` only from `paused`; `revoke` also clears `delegated`.
+- **Referrals:** `POST /api/referrals` requires a wallet session and mints the code for that owner.
+- **CSP:** `https://vercel.live` is preview/dev only.
+- **Rate limits:** `guard()` already uses Upstash when `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are set, with the in-memory fallback kept. Env vars documented.
+- **Dependencies:** pnpm override `es-toolkit >= 1.53.1`. App zod is already 4.6.7. Transitive zod 3.x inside Privy / Farcaster / Reown cannot be forced to zod 4 without breaking sign-in.
+- **UI:** sound popover stays on screen at 320–390px; radar legend keeps full chain names and compact dollar amounts; Auto DCA defaults to USDC when held, uses token-sensible amounts, hides the spend coin from Buy chips, and warns on insufficient balance; command badge jargon removed; AI-off copy no longer says Grok; TRADE subtitle shortened; key mobile tap targets are at least 40px.
+- **Smoke script:** `verify-live.sh` resolves `puppeteer-core` from `NODE_PATH` or `/tmp/pp/node_modules`.
+- **DB:** additive migration `drizzle/0022_si_auth.sql` (`si_auth_nonces`, `si_session_state`, FORCE RLS). Safe for live v3.68, which does not read these tables.
+- Tests: `tests/v369-audit-fixes.test.ts`.
+- **Rollback:** v3.68.
+
 # v3.68 — Unified Auto-DCA (preview)
 
 **Asked:** one Auto-DCA UI with CoW Protocol TWAP as the default engine and Privy Fast DCA for 1-minute / small-cap / long-tail plans.

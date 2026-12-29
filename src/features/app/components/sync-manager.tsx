@@ -18,8 +18,8 @@ const ATOMS = { history: historyAtom, schedule: schedulesAtom, contact: addressB
 const KINDS = Object.keys(ATOMS) as SyncKind[];
 const metaKey = (o: string) => `sendit:sync:meta:${o}`;
 const curKey = (o: string) => `sendit:sync:cursor:${o}`;
-/** When we last asked this wallet for the signature on this device (only wallets with no silent route are ever asked; re-asked only once the 14-day session has surely lapsed). */
-const ASK_AGAIN_AFTER = 13 * 86_400_000;
+/** When we last asked this wallet for the signature on this device (only wallets with no silent route are ever asked; re-asked only once the 7-day session has surely lapsed). */
+const ASK_AGAIN_AFTER = 6 * 86_400_000;
 const askedKey = (o: string) => `sendit:sync:asked:${o}`;
 const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -38,7 +38,7 @@ const stamp = (kind: SyncKind, owner: string, it: Item): Item => (kind === "sche
 /**
  * Supabase is the source of truth for a wallet's history, scheduled sends, contacts and crews; this device only caches them.
  * v3.38: sync starts by itself — no card, no button. How the wallet is proven, in order:
- *   1. an existing 14-day session on this device;
+ *   1. an existing 7-day session on this device;
  *   2. the user's Privy login (access token → server verifies it and checks the wallet is linked to that user) — no signature;
  *   3. inside Farcaster / Base App: Quick Auth (server checks the wallet is verified on that FID) — no signature;
  *   4. otherwise (an external wallet with no Privy/Farcaster identity): ONE wallet signature, asked once per wallet per device.

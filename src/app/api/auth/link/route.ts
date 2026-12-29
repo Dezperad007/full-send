@@ -4,7 +4,7 @@ import { privateConfig } from "@/config/private-config";
 import { guard } from "@/lib/server/guard";
 import { authorizeLink } from "@/lib/server/link-auth";
 import { trackSignIn } from "@/lib/server/referral-attribution";
-import { issueSession, SESSION_TTL } from "@/lib/server/session";
+import { mintSession, SESSION_TTL } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const body = z.object({
 });
 
 /**
- * Silent sign-in (v3.38): trade a verified Privy access token / Farcaster Quick Auth token for the same 14-day wallet session
+ * Silent sign-in (v3.38): trade a verified Privy access token / Farcaster Quick Auth token for the same wallet session
  * the signature flow gives — no wallet prompt. The wallet must be one the verified identity actually owns.
  */
 export async function POST(req: Request) {
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status, headers: { "cache-control": "no-store" } });
   await trackSignIn(r.address, p.data.ref);
   return NextResponse.json(
-    { ok: true, address: r.address, token: issueSession(secret, r.address), expiresIn: SESSION_TTL, via: p.data.kind },
+    { ok: true, address: r.address, token: await mintSession(secret, r.address), expiresIn: SESSION_TTL, via: p.data.kind },
     { headers: { "cache-control": "no-store" } },
   );
 }

@@ -44,7 +44,7 @@ export function Section({ n, title, children }: { n: number; title: string; chil
 export function LegalLinks({ className = "" }: { className?: string }) {
   return (
     <p className={`text-[10px] uppercase tracking-wider text-[var(--si-dim)] ${className}`}>
-      <Link prefetch={false} href="/terms" className="hover:text-[var(--si-text)]">Terms</Link> · <Link prefetch={false} href="/privacy" className="hover:text-[var(--si-text)]">Privacy</Link>
+      <Link prefetch={false} href="/terms" className="inline-flex min-h-10 items-center px-2 hover:text-[var(--si-text)]">Terms</Link> · <Link prefetch={false} href="/privacy" className="inline-flex min-h-10 items-center px-2 hover:text-[var(--si-text)]">Privacy</Link>
     </p>
   );
 }

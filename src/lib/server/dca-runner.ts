@@ -12,6 +12,16 @@ export type DcaRunReport = { id: string; outcome: "executed" | "failed" | "skipp
 
 export type QuoteFn = typeof quoteDcaSwap;
 export type AllowanceFn = (chainId: number, token: string, owner: string, spender: string) => Promise<bigint>;
+export type WaitReceiptFn = (chainId: number, hash: `0x${string}`) => Promise<{ status: string }>;
+
+const APPROVE_WAIT_MS = 30_000;
+
+async function liveWaitReceipt(chainId: number, hash: `0x${string}`): Promise<{ status: string }> {
+  const client = serverClient(chainId);
+  if (!client) throw new Error("Can't confirm the token approval on this chain");
+  const receipt = await client.waitForTransactionReceipt({ hash, timeout: APPROVE_WAIT_MS });
+  return { status: receipt.status };
+}
 
 async function liveAllowance(chainId: number, token: string, owner: string, spender: string): Promise<bigint> {
   if (isNativeToken(token)) return 2n ** 256n - 1n;
@@ -40,6 +50,7 @@ export async function runDueDca(
     privy?: PrivyWalletClient;
     quote?: QuoteFn;
     allowance?: AllowanceFn;
+    waitReceipt?: WaitReceiptFn;
     limit?: number;
   } = {},
 ): Promise<DcaRunReport[]> {
@@ -47,6 +58,7 @@ export async function runDueDca(
   if (!privy.configured) return [];
   const quote = opts.quote ?? quoteDcaSwap;
   const allowance = opts.allowance ?? liveAllowance;
+  const waitReceipt = opts.waitReceipt ?? liveWaitReceipt;
   const due = await store.due(now, opts.limit ?? 20);
   const report: DcaRunReport[] = [];
 
@@ -120,7 +132,14 @@ export async function runDueDca(
             functionName: "approve",
             args: [q.approvalAddress, slice],
           }));
-          await privy.sendTransaction({ walletId, chainId: row.chainId, to: row.sellToken as `0x${string}`, data: approveData, value: 0n });
+          const approveRes = await privy.sendTransaction({ walletId, chainId: row.chainId, to: row.sellToken as `0x${string}`, data: approveData, value: 0n });
+          let receipt: { status: string };
+          try {
+            receipt = await waitReceipt(row.chainId, approveRes.hash);
+          } catch {
+            throw new Error("Token approval was not confirmed in time");
+          }
+          if (receipt.status !== "success") throw new Error("Token approval failed");
         }
       }
 

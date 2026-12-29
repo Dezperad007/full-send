@@ -7,12 +7,13 @@ import { firstDcaRunAt, MAX_DCA_PLANS_PER_OWNER, MAX_DCA_SECONDS } from "@/featu
 import { guard } from "@/lib/server/guard";
 import { getDcaStore, publicDcaPlan } from "@/lib/server/dca-store";
 import { sessionAddress } from "@/lib/server/session";
-import { privyFastConfigured } from "@/lib/server/privy-wallet";
+import { livePrivyWallet, privyFastConfigured } from "@/lib/server/privy-wallet";
+import { verifyFastDcaPlan } from "@/lib/server/plan-auth";
 
 export const dynamic = "force-dynamic";
 
 async function auth(req: Request) {
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return { ok: false, error: NextResponse.json({ error: "Sign in with your wallet to manage DCA plans" }, { status: 401 }) } as const;
   const store = await getDcaStore();
   if (!store) return { ok: false, error: NextResponse.json({ error: "DCA isn't configured on this deployment" }, { status: 503 }) } as const;
@@ -46,7 +47,16 @@ export async function POST(req: Request) {
   if (s.engine === "privy" && !privyFastConfigured()) {
     return NextResponse.json({ error: "Fast DCA is not configured on this deployment. CoW TWAP still works." }, { status: 503 });
   }
-  if (s.engine === "privy" && !s.delegated) return NextResponse.json({ error: "Allow Fast DCA on this wallet before starting the plan" }, { status: 400 });
+  if (s.engine === "privy") {
+    if (!s.planAuth) return NextResponse.json({ error: "Approve this Fast DCA plan in your wallet first" }, { status: 400 });
+    const walletId = await livePrivyWallet().lookupWalletId(a.owner);
+    if (!walletId) return NextResponse.json({ error: "Fast DCA needs a Full Send wallet created when you sign in" }, { status: 400 });
+    const signed = await verifyFastDcaPlan({
+      owner: a.owner, chainId: s.chainId, sellToken: s.sellToken, buyToken: s.buyToken,
+      amount: s.amount, capAmount: s.capAmount, maxRuns: s.maxRuns, expiresAt: s.expiresAt, proof: s.planAuth,
+    });
+    if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: 401 });
+  }
   if (s.engine === "cow" && !s.cow) return NextResponse.json({ error: "CoW TWAP setup details are required" }, { status: 400 });
 
   if (s.engine === "cow" && s.freq === "1m") return NextResponse.json({ error: "1-minute plans use Fast DCA, not CoW TWAP" }, { status: 400 });
@@ -90,7 +100,7 @@ export async function POST(req: Request) {
     nextRunAt: s.engine === "privy" ? firstDcaRunAt(s.freq, now) : now,
     lastTx: s.cow?.setupTx ?? null,
     lastError: null,
-    delegated: s.engine === "privy" ? !!s.delegated : false,
+    delegated: s.engine === "privy",
     cowSalt: s.cow?.salt ?? null,
     cowShed: s.cow?.shed.toLowerCase() ?? null,
     cowOrderHash: s.cow?.orderHash ?? null,

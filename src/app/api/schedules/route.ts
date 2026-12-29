@@ -10,13 +10,14 @@ import { getStore, MAX_SCHEDULES_PER_OWNER, publicRow } from "@/lib/server/sched
 import { spenderAddress } from "@/lib/server/schedule-runner";
 import { sessionAddress } from "@/lib/server/session";
 import { isReservedWallet, validateAutoSendCreate } from "@/features/app/lib/auto-send";
-import { privyFastConfigured } from "@/lib/server/privy-wallet";
+import { privyFastConfigured, livePrivyWallet } from "@/lib/server/privy-wallet";
+import { verifyAutoSendPlan } from "@/lib/server/plan-auth";
 
 export const dynamic = "force-dynamic";
 
 
 async function auth(req: Request) {
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return { ok: false, error: NextResponse.json({ error: "Sign in with your wallet to manage schedules" }, { status: 401 }) } as const;
   const store = await getStore();
   if (!store) return { ok: false, error: NextResponse.json({ error: "Schedules aren't configured on this deployment — reminders are kept on this device" }, { status: 503 }) } as const;
@@ -53,8 +54,16 @@ export async function POST(req: Request) {
     if (isReservedWallet(a.owner) || isReservedWallet(s.recipient)) return NextResponse.json({ error: "This wallet can't be used for Auto-send" }, { status: 400 });
     if (!privyFastConfigured()) return NextResponse.json({ error: "Auto-send isn't enabled on this deployment yet. Save it as a reminder instead." }, { status: 503 });
     const maxRuns = s.maxRuns ?? s.cadence.count ?? (s.cadence.freq === "once" ? 1 : null);
-    const err = validateAutoSendCreate({ amount: s.amount, totalCap: s.totalCap ?? "", maxRuns, expiresAt: s.expiresAt, recipient: s.recipient, token: s.token, chainId: s.chainId, delegated: s.delegated }, nowSec);
+    const err = validateAutoSendCreate({ amount: s.amount, totalCap: s.totalCap ?? "", maxRuns, expiresAt: s.expiresAt, recipient: s.recipient, token: s.token, chainId: s.chainId, delegated: true }, nowSec);
     if (err) return NextResponse.json({ error: err }, { status: 400 });
+    if (!s.planAuth) return NextResponse.json({ error: "Approve this Auto-send plan in your wallet first" }, { status: 400 });
+    const walletId = await livePrivyWallet().lookupWalletId(a.owner);
+    if (!walletId) return NextResponse.json({ error: "Auto-send needs a Full Send wallet created when you sign in" }, { status: 400 });
+    const signed = await verifyAutoSendPlan({
+      owner: a.owner, chainId: s.chainId, token: s.token, recipient: s.recipient, amount: s.amount,
+      totalCap: s.totalCap ?? "", maxRuns: maxRuns ?? 0, expiresAt: s.expiresAt, proof: s.planAuth,
+    });
+    if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: 401 });
   }
   const firstRun = nextRun(s.cadence, now);
   if (firstRun === NEVER || firstRun > s.expiresAt * 1000) return NextResponse.json({ error: "The first run must be in the future and before the end date" }, { status: 400 });

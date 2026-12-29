@@ -1,11 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom, useAtomValue } from "jotai";
 import { ArrowLeft } from "lucide-react";
-import { useAccount, useConfig, useSendTransaction, useSwitchChain } from "wagmi";
+import { useAccount, useConfig, useSendTransaction, useSignTypedData, useSwitchChain } from "wagmi";
 import { readContract, waitForTransactionReceipt } from "wagmi/actions";
 import type { Address } from "viem";
 import { CHAINS, NATIVE_TOKEN, type ChainKey } from "@/features/app/lib/chains";
@@ -15,6 +15,7 @@ import { DCA_FREQS, firstDcaRunAt, routeDca, type DcaFreq } from "@/features/app
 import { buildCowCancelCalls, buildCowSetupCalls, COW_SHED_FACTORY, hashConditionalOrder, randomSalt, resolveCowTokens, twapParams, buildCowTwapData } from "@/features/app/lib/cow-twap";
 import { createDca, fetchDcaStatus, listDca, patchDca, type DcaPlanDto } from "@/features/app/lib/dca-api";
 import { sessionToken, signIn } from "@/features/app/lib/schedule-api";
+import { signFastDcaPlan } from "@/features/app/lib/plan-auth-client";
 import { attributeData } from "@/lib/base-attribution";
 import { screenAtom, privyAuthAtom, privyBootAtom } from "@/features/app/state/atoms";
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
@@ -40,13 +41,23 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
   const config = useConfig() as AppWagmiConfig;
   const { sendTransactionAsync } = useSendTransaction();
   const { switchChainAsync } = useSwitchChain();
+  const { signTypedDataAsync } = useSignTypedData();
 
   const [chain, setChain] = useState<ChainKey>("base");
   const sellables = useMemo(() => w.assets.filter((a) => a.chain === chain && !a.viewOnly && !a.spam), [w.assets, chain]);
   const [sellId, setSellId] = useState<string>("");
-  const sell = sellables.find((a) => a.id === sellId) ?? sellables[0];
+  const defaultSell = sellables.find((a) => a.symbol.toUpperCase() === "USDC") ?? sellables[0];
+  const sell = sellables.find((a) => a.id === sellId) ?? defaultSell;
   const [buy, setBuy] = useState<PickedToken | null>(null);
   const [amount, setAmount] = useState("10");
+  const [amountTouched, setAmountTouched] = useState(false);
+  useEffect(() => {
+    if (!sell || amountTouched) return;
+    const sym = sell.symbol.toUpperCase();
+    if (["USDC", "USDT", "DAI", "USDS", "USDE"].includes(sym)) setAmount("10");
+    else if (sell.isNative || sym === "ETH" || sym === "WETH") setAmount("0.005");
+    else setAmount("1");
+  }, [sell, amountTouched]);
   const [freq, setFreq] = useState<DcaFreq>("1h");
   const [maxRuns, setMaxRuns] = useState(8);
   const [slip, setSlip] = useState(50);
@@ -151,12 +162,18 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
       if (!privy?.embeddedAddress) throw new Error("Fast DCA needs a Full Send wallet created when you sign in");
       if (!optIn) throw new Error("Confirm the Fast DCA safety limits first");
       if (!privy.delegated) await privy.grant();
+      const planAuth = await signFastDcaPlan({
+        address: account, chainId: CHAINS[chain].id,
+        sellToken: sell.contractAddress ?? NATIVE_TOKEN, buyToken: buy.address,
+        amount: raw.toString(), capAmount: cap, maxRuns, expiresAt,
+        signTypedData: (args) => signTypedDataAsync(args as never),
+      });
       return createDca(account, {
         engine: "privy", chainId: CHAINS[chain].id,
         sellToken: sell.contractAddress ?? NATIVE_TOKEN, sellSymbol: sell.symbol, sellDecimals: sell.decimals,
         buyToken: buy.address, buySymbol: buy.symbol, buyDecimals: buy.decimals,
         amount: raw.toString(), freq, maxRuns, expiresAt, slippageBps: slip,
-        minBuyAmount: "0", capAmount: cap, label: `${sell.symbol} → ${buy.symbol}`, delegated: true,
+        minBuyAmount: "0", capAmount: cap, label: `${sell.symbol} → ${buy.symbol}`, planAuth,
       });
     },
     onSuccess: () => { setConfirming(false); void qc.invalidateQueries({ queryKey: ["dca"] }); },
@@ -184,7 +201,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
   return (
     <div className="si-settle min-w-0 max-w-full space-y-3 overflow-x-hidden">
       <div className="flex min-w-0 items-center gap-2">
-        <button className="si-focus flex shrink-0 items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
+        <button className="si-focus flex min-h-10 shrink-0 items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
           <ArrowLeft className="size-3.5" aria-hidden /> Wallet
         </button>
         <h2 className="si-display si-metal ml-auto min-w-0 text-right text-[15px] font-bold tracking-[0.08em] min-[360px]:text-lg min-[360px]:tracking-[0.16em]">AUTO DCA</h2>
@@ -197,12 +214,12 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
       <Panel title="New DCA plan">
         <div className="space-y-3 p-4">
           <label className="block text-[11px] text-[var(--si-muted)]">Chain
-            <select className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={chain} onChange={(e) => { setChain(e.target.value as ChainKey); setSellId(""); setBuy(null); }}>
+            <select className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={chain} onChange={(e) => { setChain(e.target.value as ChainKey); setSellId(""); setBuy(null); setAmountTouched(false); }}>
               {SWAP_CHAINS.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
             </select>
           </label>
           <label className="block text-[11px] text-[var(--si-muted)]">Spend
-            <select className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={sell?.id ?? ""} onChange={(e) => setSellId(e.target.value)}>
+            <select className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={sell?.id ?? ""} onChange={(e) => { setSellId(e.target.value); setAmountTouched(false); }}>
               {sellables.map((a) => <option key={a.id} value={a.id}>{a.symbol} · {fmtAmount(a.balanceNum)}</option>)}
             </select>
           </label>
@@ -211,11 +228,17 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
           )}
           <div>
             <p className="mb-1 text-[11px] text-[var(--si-muted)]">Buy</p>
-            <TokenPicker chain={chain} value={{ symbol: buy?.symbol ?? "", address: buy?.address }} selected={buy} onPick={setBuy} onClear={() => setBuy(null)} />
+            <TokenPicker chain={chain} value={{ symbol: buy?.symbol ?? "", address: buy?.address }} selected={buy} onPick={setBuy} onClear={() => setBuy(null)} excludeAddress={sell?.contractAddress ?? NATIVE_TOKEN} excludeSymbol={sell?.symbol} />
           </div>
           <label className="block text-[11px] text-[var(--si-muted)]">Amount per buy
-            <input className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+            <input className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={amount} onChange={(e) => { setAmountTouched(true); setAmount(e.target.value); }} inputMode="decimal" />
           </label>
+          {sell && Number(amount) > sell.balanceNum && (
+            <p className="text-[11px] text-[var(--si-amber)]" role="status">Not enough {sell.symbol} for one buy. You have {fmtAmount(sell.balanceNum)} {sell.symbol}.</p>
+          )}
+          {sell && Number(amount) > 0 && Number(amount) * maxRuns > sell.balanceNum && Number(amount) <= sell.balanceNum && (
+            <p className="text-[11px] text-[var(--si-muted)]" role="status">This plan can spend up to {fmtAmount(Number(amount) * maxRuns)} {sell.symbol}, which is more than the {fmtAmount(sell.balanceNum)} {sell.symbol} you hold now. Later buys will wait until the wallet has enough.</p>
+          )}
           <div className="min-w-0">
             <p className="mb-1 text-[11px] text-[var(--si-muted)]">Frequency</p>
             <FreqPicker value={freq} onChange={setFreq} />
@@ -270,7 +293,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
             <Btn className="w-full" onClick={() => setConfirming(true)} reason={!account ? "Connect a wallet" : w.isDemo ? "Demo never signs" : !route.engine ? route.reasons[0] : null}>Review DCA</Btn>
           ) : (
             <div className="space-y-2">
-              <Notice>First buy {new Date(firstDcaRunAt(freq, Date.now())).toLocaleString()}. Nothing moves until you confirm. Full Send never sees your private key.</Notice>
+              <Notice>First buy {new Date(firstDcaRunAt(freq, Date.now())).toLocaleString()}. {route.engine === "privy" ? "Your wallet will ask you to approve this exact plan: coins, amount per buy, total cap, max buys, and end date. " : ""}Nothing moves until you confirm. Full Send never sees your private key.</Notice>
               <div className="flex gap-2">
                 <Btn variant="ghost" className="flex-1" onClick={() => setConfirming(false)}>Back</Btn>
                 <Btn className="flex-1" loading={place.isPending} onClick={() => place.mutate()}>Confirm {route.engine === "cow" ? "CoW TWAP" : "Fast DCA"}</Btn>
@@ -330,7 +353,7 @@ function FreqPicker({ value, onChange }: { value: DcaFreq; onChange: (v: DcaFreq
           role="radio"
           aria-checked={value === f}
           onClick={() => onChange(f)}
-          className={`si-display min-w-0 rounded-md px-1 py-2 text-[10px] font-bold ${value === f ? "si-btn-chrome text-[#06122a]" : "text-[var(--si-muted)] hover:text-[var(--si-text)]"}`}
+          className={`si-display min-h-10 min-w-0 rounded-md px-1 py-2 text-[10px] font-bold ${value === f ? "si-btn-chrome text-[#06122a]" : "text-[var(--si-muted)] hover:text-[var(--si-text)]"}`}
         >
           {FREQ_LABEL[f]}
         </button>

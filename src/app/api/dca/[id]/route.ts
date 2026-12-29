@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const blocked = await guard(req, "dca-update", 30);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet" }, { status: 401 });
   const store = await getDcaStore();
   if (!store) return NextResponse.json({ error: "DCA not configured" }, { status: 503 });

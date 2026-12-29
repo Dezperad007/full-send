@@ -18,9 +18,11 @@ describe("v3.34 audit fixes", () => {
   });
   it("the wallet sign-in text matches on client and server and names the sync use", () => {
     const m = sessionMessage({ domain: "full-send.tech", address: "0x1", chainId: 8453, nonce: "n" });
-    expect(m).toMatch(/sync your history, scheduled sends and contacts across your devices/);
-    expect(m).toMatch(/NOT a transaction/);
-    expect(src("src/features/app/lib/schedule-api.ts")).toContain("Purpose: sign in to sync your history, scheduled sends and contacts across your devices. This is NOT a transaction and costs no gas.");
+    expect(m).toMatch(/sync your history, scheduled sends, and contacts across your devices/);
+    expect(m).toMatch(/not a transaction/);
+    expect(m).toMatch(/Automatic sends and Fast DCA still need a separate approval/);
+    expect(src("src/features/app/lib/schedule-api.ts")).toContain("sessionMessage");
+    expect(src("src/features/app/lib/session-message.ts")).toContain("This proves you own this wallet. It is not a transaction and costs no gas.");
   });
   it("every state-changing API route is guarded or authenticated", () => {
     const routes: Record<string, RegExp> = {

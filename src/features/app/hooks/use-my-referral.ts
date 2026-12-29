@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { REF_CODE } from "@/features/app/lib/referral-ref";
+import { sessionToken } from "@/features/app/lib/schedule-api";
 
 const mem = new Map<string, string>();
 const key = (a: string) => `sendit:myref:${a.toLowerCase()}`;
@@ -24,7 +25,7 @@ export function useMyReferralCode(address?: string | null): string | null {
     const cached = readCache(address);
     if (cached) { setCode(cached); return; }
     let live = true;
-    fetch("/api/referrals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) })
+    fetch("/api/referrals", { method: "POST", headers: { "content-type": "application/json", ...(sessionToken(address) ? { authorization: `Bearer ${sessionToken(address)}` } : {}) }, body: JSON.stringify({}) })
       .then((r) => r.ok ? r.json() as Promise<{ code?: string }> : null)
       .then((j) => {
         const c = j?.code && REF_CODE.test(j.code) ? j.code : null;
