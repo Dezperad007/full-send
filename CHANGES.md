@@ -6,7 +6,7 @@ This preview combines PR #5 (audit fixes) and PR #4 (push notifications).
 
 **Asked:** fix alerts that never appear, add the approved notification types, keep lock-screen text free of amounts and addresses, and refresh the notification badge/icons.
 
-- Service worker never silently drops a push. A visible Full Send tab gets an in-app banner; the sample/test alert always shows. Category icons and a planet-and-ring status badge are precached.
+- Service worker never silently drops a push. A visible Full Send tab gets an in-app banner; the sample/test alert always shows. Category icons and a planet-and-ring status badge are precached. Category icons and hero images use a Saturn-style ring: the back arc sits behind the planet and the front arc passes in front.
 - Settings → Alerts reads the test result, adds **Send a test alert**, and explains blocked browser permission in plain English. **Get alerts** is on Auto DCA, Scheduled Sends, and Auto-send.
 - Web push logs status codes only, prunes 403/404/410, and records last success/error per subscription. Mini-app sends use absolute `https://full-send.tech/...` URLs, count per-token successes, and delete invalid tokens. The mini-app FID is saved automatically from the SDK context.
 - Received-funds text no longer includes amounts. New types: Fast DCA, CoW TWAP (polls CoW on the existing crons), Auto-send, 24h waiting reminder, optional send/swap/bridge/Earn confirmations (default off). Fill digests are rate-limited to once per hour per plan. Quiet hours apply.

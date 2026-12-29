@@ -138,7 +138,7 @@ describe("v3.65 wiring", () => {
     const sw = readFileSync("public/sw.js", "utf8");
     expect(sw).toMatch(/visibilityState === "visible"/);
     expect(sw).toMatch(/postMessage/);
-    expect(sw).toContain("fullsend-v2-9");
+    expect(sw).toContain("fullsend-v2-10");
     expect(sw).not.toMatch(/if \(list\.some\(\(c\) => c\.focused \|\| c\.visibilityState === "visible"\)\) return;/);
     expect(sw).not.toMatch(/sendTransaction|signMessage/);
   });
