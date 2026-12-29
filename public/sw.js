@@ -1,5 +1,5 @@
 /* Full Send service worker — offline shell only. Never caches API, RPC or wallet traffic. */
-const VERSION = "fullsend-v2-9";
+const VERSION = "fullsend-v2-10";
 /* v3.63: build assets live in their own capped cache (oldest dropped first) so years of deploys can't pile up on a phone. */
 const RUNTIME = VERSION + "-rt";
 const MAX_RUNTIME = 150;
