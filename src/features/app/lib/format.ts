@@ -3,7 +3,7 @@ import { formatUnits, parseUnits } from "viem";
 
 export function fmtUsd(n: number, opts: { compact?: boolean } = {}): string {
   if (!Number.isFinite(n)) return "$0.00";
-  if (opts.compact && Math.abs(n) >= 10_000) {
+  if (opts.compact && Math.abs(n) >= 1_000) {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "USD",

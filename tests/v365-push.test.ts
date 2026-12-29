@@ -23,8 +23,10 @@ const act = (p: Partial<ActivityItem> = {}): ActivityItem => ({
 });
 
 describe("v3.65 track evaluation", () => {
-  it("closes a confirmed EVM send with no notification", () => {
-    expect(evaluateTrack(base(), 1_000_100, "success", null)).toEqual({ action: "close" });
+  it("classifies a confirmed EVM send so an optional confirmation alert can fire", () => {
+    const ev = evaluateTrack(base(), 1_000_100, "success", null);
+    expect(ev.action).toBe("notify");
+    if (ev.action === "notify") expect(ev.outcome).toBe("confirmed");
   });
   it("notifies once when an EVM send reverts, with a per-tx tag and no amounts/addresses", () => {
     const ev = evaluateTrack(base(), 1_000_100, "reverted", null);
@@ -104,7 +106,7 @@ describe("v3.65 big incoming", () => {
 });
 
 describe("v3.65 processTracks + prefs", () => {
-  it("honours category prefs, one notify per tx, and closes confirmed sends", async () => {
+  it("honours category prefs, one notify per tx, and closes confirmed sends unless confirmation alerts are on", async () => {
     const store = memoryTrackStore();
     const now = Date.now();
     await store.upsert(newTrack("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", { hash: "0x" + "11".repeat(32), kind: "send", chainId: 8453, submittedAt: now - 20 * 60_000 }, now));
@@ -118,10 +120,11 @@ describe("v3.65 processTracks + prefs", () => {
       prefsOf: async (o) => ({
         bridgeLanded: !o.startsWith("0xcc"), // c has landing off
         failedStuck: true,
+        txConfirmed: false,
       }),
       notify: async (o, m) => { notes.push(`${o.slice(0, 4)}:${m.kind}`); },
     });
-    expect(r.closed).toBe(1); // b confirmed
+    expect(r.closed).toBe(1); // b confirmed, confirmation alerts off
     expect(r.stuck).toBe(1);  // a pending 20m
     expect(r.landed).toBe(1); // c landed but pref off so not notified
     expect(r.notified).toBe(1);
@@ -131,10 +134,12 @@ describe("v3.65 processTracks + prefs", () => {
 });
 
 describe("v3.65 wiring", () => {
-  it("service worker skips the banner when a tab is visible, and never signs", () => {
+  it("service worker never silently drops a push, and never signs", () => {
     const sw = readFileSync("public/sw.js", "utf8");
     expect(sw).toMatch(/visibilityState === "visible"/);
-    expect(sw).toContain("fullsend-v2-8");
+    expect(sw).toMatch(/postMessage/);
+    expect(sw).toContain("fullsend-v2-10");
+    expect(sw).not.toMatch(/if \(list\.some\(\(c\) => c\.focused \|\| c\.visibilityState === "visible"\)\) return;/);
     expect(sw).not.toMatch(/sendTransaction|signMessage/);
   });
   it("copy stays themed and generic", () => {

@@ -179,7 +179,7 @@ describe("Privy Fast DCA runner", () => {
       toAmount: 10n,
       toAmountMin: 9n,
     });
-    const report = await runDueDca(store, now, { privy, quote, allowance: async () => 0n });
+    const report = await runDueDca(store, now, { privy, quote, allowance: async () => 0n, waitReceipt: async () => ({ status: "success" }) });
     expect(report[0]?.outcome).toBe("executed");
     expect(sent.length).toBe(2); // approve + swap
     expect(hasBuilderSuffix(sent[0]!.data)).toBe(true);

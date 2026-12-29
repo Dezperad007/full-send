@@ -10,7 +10,7 @@ export const EVM_STUCK_MS = 10 * 60 * 1000;
 export const BRIDGE_DEFAULT_ETA_MS = 15 * 60 * 1000;
 export const TRACK_EXPIRE_MS = 36 * 60 * 60 * 1000;
 
-export type TrackKind = "send" | "swap" | "bridge";
+export type TrackKind = "send" | "swap" | "bridge" | "earn_deposit" | "earn_withdraw";
 export type TrackStatus = "pending" | "done" | "landed" | "failed" | "refunded" | "expired";
 
 export type TxTrack = {
@@ -36,7 +36,7 @@ export type TrackEval =
   | { action: "none" }
   | { action: "close" }
   | { action: "expire" }
-  | { action: "notify"; outcome: "landed" | "failed" | "refunded" | "stuck"; message: PushMessage; status: TrackStatus; markStuck: boolean };
+  | { action: "notify"; outcome: "landed" | "failed" | "refunded" | "stuck" | "confirmed"; message: PushMessage; status: TrackStatus; markStuck: boolean };
 
 export function isBridgeTrack(t: Pick<TxTrack, "kind" | "toChainId">) {
   return t.kind === "bridge" || (t.toChainId != null && t.toChainId !== 0);
@@ -56,7 +56,7 @@ export function evaluateTrack(t: TxTrack, now: number, evm: EvmTxState | null, l
   if (t.status !== "pending") return { action: "none" };
   if (now - t.submittedAt >= TRACK_EXPIRE_MS) return { action: "expire" };
 
-  const msg = (outcome: TrackEval extends { action: "notify" } ? never : "landed" | "failed" | "refunded" | "stuck", message: PushMessage, status: TrackStatus, markStuck = false): TrackEval =>
+  const msg = (outcome: "landed" | "failed" | "refunded" | "stuck" | "confirmed", message: PushMessage, status: TrackStatus, markStuck = false): TrackEval =>
     ({ action: "notify", outcome, message: withTxTag(message, t.hash), status, markStuck });
 
   const kind = t.kind;
@@ -74,8 +74,15 @@ export function evaluateTrack(t: TxTrack, now: number, evm: EvmTxState | null, l
     return { action: "none" };
   }
 
+  if (kind === "earn_deposit" || kind === "earn_withdraw") {
+    if (evm === "reverted") return msg("failed", PUSH_COPY.failed("send", "failed"), "failed");
+    if (evm === "success") return msg("confirmed", PUSH_COPY.earn(kind === "earn_withdraw" ? "withdraw" : "deposit"), "done");
+    if (!t.stuckAt && now - t.submittedAt >= stuckAfterMs(t)) return msg("stuck", PUSH_COPY.stuck("send"), "pending", true);
+    return { action: "none" };
+  }
+
   if (evm === "reverted") return msg("failed", PUSH_COPY.failed(kind === "swap" ? "swap" : "send", "failed"), "failed");
-  if (evm === "success") return { action: "close" };
+  if (evm === "success") return msg("confirmed", PUSH_COPY.confirmed(kind === "swap" ? "swap" : "send"), "done");
   if (!t.stuckAt && now - t.submittedAt >= stuckAfterMs(t)) return msg("stuck", PUSH_COPY.stuck(kind === "swap" ? "swap" : "send"), "pending", true);
   return { action: "none" };
 }

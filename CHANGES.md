@@ -1,3 +1,38 @@
+# v3.69 — Audit fixes and push notifications (combined preview)
+
+This preview combines PR #5 (audit fixes) and PR #4 (push notifications).
+
+### Push notifications (PR #4)
+
+**Asked:** fix alerts that never appear, add the approved notification types, keep lock-screen text free of amounts and addresses, and refresh the notification badge/icons.
+
+- Service worker never silently drops a push. A visible Full Send tab gets an in-app banner; the sample/test alert always shows. Category icons and a planet-and-ring status badge are precached. Category icons and hero images use a Saturn-style ring: the back arc sits behind the planet and the front arc passes in front.
+- Settings → Alerts reads the test result, adds **Send a test alert**, and explains blocked browser permission in plain English. **Get alerts** is on Auto DCA, Scheduled Sends, and Auto-send.
+- Web push logs status codes only, prunes 403/404/410, and records last success/error per subscription. Mini-app sends use absolute `https://full-send.tech/...` URLs, count per-token successes, and delete invalid tokens. The mini-app FID is saved automatically from the SDK context.
+- Received-funds text no longer includes amounts. New types: Fast DCA, CoW TWAP (polls CoW on the existing crons), Auto-send, 24h waiting reminder, optional send/swap/bridge/Earn confirmations (default off). Fill digests are rate-limited to once per hour per plan. Quiet hours apply.
+- **Migration (additive, safe for live v3.68):** `drizzle/0022_si_notify.sql` adds nullable/defaulted columns and `si_alert_marks` with FORCE RLS. Apply it before or with this deploy. Old code ignores the new columns.
+- Tests: `tests/v369-notify.test.ts`.
+- **Rollback:** v3.68. The extra columns and table are harmless.
+
+### Audit fixes (PR #5)
+
+**Asked:** fix every code-side finding from the v3.68 read-only audit. Preview first; do not merge until the user reviews.
+
+- **Delegated plan authorization:** creating an Auto-send schedule or Fast DCA plan now needs a fresh EIP-712 wallet signature over the exact terms (recipients, token or pair, chain, amount per run, total cap, max runs, expiry) plus a single-use server nonce. The server verifies the signature for EOAs and smart wallets (ERC-1271 / ERC-6492) and no longer trusts a client `delegated: true` flag. SIWE nonces are single-use. Sessions last 7 days, include a per-wallet version, and **Sign out on all devices** bumps that version. Sign-in copy is plain English and says automatic sends still need a separate approval.
+- **Fast DCA approve race:** the runner waits for the ERC-20 approve receipt (30s timeout) before sending the swap, and does not swap if approval fails or times out.
+- **Auto-send edits:** delegated schedules keep `maxRuns` and `nextRunAt`. Only the label / group name and a sooner end date can change.
+- **CoW index:** `/api/dca/cow` queries `programmaticOrders` on `programmatic-orders.cow.fi` (the live schema). Upstream errors are logged server-side without leaking internals.
+- **Schedules PATCH:** `resume` only from `paused`; `revoke` also clears `delegated`.
+- **Referrals:** `POST /api/referrals` requires a wallet session and mints the code for that owner.
+- **CSP:** `https://vercel.live` is preview/dev only.
+- **Rate limits:** `guard()` already uses Upstash when `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are set, with the in-memory fallback kept. Env vars documented.
+- **Dependencies:** pnpm override `es-toolkit >= 1.53.1`. App zod is already 4.6.7. Transitive zod 3.x inside Privy / Farcaster / Reown cannot be forced to zod 4 without breaking sign-in.
+- **UI:** sound popover stays on screen at 320–390px; radar legend keeps full chain names and compact dollar amounts; Auto DCA defaults to USDC when held, uses token-sensible amounts, hides the spend coin from Buy chips, and warns on insufficient balance; command badge jargon removed; AI-off copy no longer says Grok; TRADE subtitle shortened; key mobile tap targets are at least 40px.
+- **Smoke script:** `verify-live.sh` resolves `puppeteer-core` from `NODE_PATH` or `/tmp/pp/node_modules`.
+- **DB:** additive migration `drizzle/0022_si_auth.sql` (`si_auth_nonces`, `si_session_state`, FORCE RLS). Safe for live v3.68, which does not read these tables.
+- Tests: `tests/v369-audit-fixes.test.ts`.
+- **Rollback:** v3.68.
+
 # v3.68 — Unified Auto-DCA (preview)
 
 **Asked:** one Auto-DCA UI with CoW Protocol TWAP as the default engine and Privy Fast DCA for 1-minute / small-cap / long-tail plans.

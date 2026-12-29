@@ -16,6 +16,10 @@ export const alertPrefsSchema = z.object({
   bridgeLanded: z.boolean().optional(),
   failedStuck: z.boolean().optional(),
   bigIncoming: z.union([z.string().regex(/^\d+(\.\d+)?$/).max(12), z.literal(""), z.null()]).optional(),
+  dca: z.boolean().optional(),
+  autoSend: z.boolean().optional(),
+  txConfirmed: z.boolean().optional(),
+  earnConfirmed: z.boolean().optional(),
 });
 
 export interface AlertStore {
@@ -35,26 +39,40 @@ export function memoryAlertStore(): AlertStore {
   };
 }
 
+const row = (r: typeof alertPrefs.$inferSelect): AlertPrefs => ({
+  owner: r.owner, received: r.received, due: r.due, tz: r.tz, quietStart: r.quietStart, quietEnd: r.quietEnd,
+  minAmount: r.minAmount, cursorMs: r.cursorMs, fid: r.fid,
+  bridgeLanded: r.bridgeLanded !== false, failedStuck: r.failedStuck !== false, bigIncoming: r.bigIncoming ?? null,
+  dca: r.dca !== false, autoSend: r.autoSend !== false, txConfirmed: !!r.txConfirmed, earnConfirmed: !!r.earnConfirmed,
+  updatedAt: r.updatedAt.getTime(),
+});
+
 let _s: AlertStore | null = null;
 export async function getAlertStore(): Promise<AlertStore | null> {
   if (_s) return _s;
   // eslint-disable-next-line @neynar/no-process-env
   if (!process.env.DATABASE_URL) return null;
   const { db } = await import("@/neynar-db-sdk/db");
-  const row = (r: typeof alertPrefs.$inferSelect): AlertPrefs => ({
-    owner: r.owner, received: r.received, due: r.due, tz: r.tz, quietStart: r.quietStart, quietEnd: r.quietEnd,
-    minAmount: r.minAmount, cursorMs: r.cursorMs, fid: r.fid,
-    bridgeLanded: r.bridgeLanded !== false, failedStuck: r.failedStuck !== false, bigIncoming: r.bigIncoming ?? null,
-    updatedAt: r.updatedAt.getTime(),
-  });
   _s = {
     async get(owner) {
       const r = (await db.select().from(alertPrefs).where(eq(alertPrefs.owner, owner.toLowerCase())).limit(1))[0];
       return r ? row(r) : null;
     },
     async upsert(p) {
-      const v = { owner: p.owner.toLowerCase(), received: p.received, due: p.due, tz: p.tz, quietStart: p.quietStart, quietEnd: p.quietEnd, minAmount: p.minAmount, cursorMs: p.cursorMs, fid: p.fid, bridgeLanded: p.bridgeLanded !== false, failedStuck: p.failedStuck !== false, bigIncoming: p.bigIncoming || null, updatedAt: new Date(p.updatedAt) };
-      await db.insert(alertPrefs).values(v).onConflictDoUpdate({ target: alertPrefs.owner, set: { received: v.received, due: v.due, tz: v.tz, quietStart: v.quietStart, quietEnd: v.quietEnd, minAmount: v.minAmount, cursorMs: v.cursorMs, fid: v.fid, bridgeLanded: v.bridgeLanded, failedStuck: v.failedStuck, bigIncoming: v.bigIncoming, updatedAt: v.updatedAt } });
+      const v = {
+        owner: p.owner.toLowerCase(), received: p.received, due: p.due, tz: p.tz, quietStart: p.quietStart, quietEnd: p.quietEnd,
+        minAmount: p.minAmount, cursorMs: p.cursorMs, fid: p.fid, bridgeLanded: p.bridgeLanded !== false, failedStuck: p.failedStuck !== false,
+        bigIncoming: p.bigIncoming || null, dca: p.dca !== false, autoSend: p.autoSend !== false, txConfirmed: !!p.txConfirmed,
+        earnConfirmed: !!p.earnConfirmed, updatedAt: new Date(p.updatedAt),
+      };
+      await db.insert(alertPrefs).values(v).onConflictDoUpdate({
+        target: alertPrefs.owner,
+        set: {
+          received: v.received, due: v.due, tz: v.tz, quietStart: v.quietStart, quietEnd: v.quietEnd, minAmount: v.minAmount,
+          cursorMs: v.cursorMs, fid: v.fid, bridgeLanded: v.bridgeLanded, failedStuck: v.failedStuck, bigIncoming: v.bigIncoming,
+          dca: v.dca, autoSend: v.autoSend, txConfirmed: v.txConfirmed, earnConfirmed: v.earnConfirmed, updatedAt: v.updatedAt,
+        },
+      });
     },
     async listReceived(limit) {
       return (await db.select().from(alertPrefs).where(eq(alertPrefs.received, true)).limit(limit)).map(row);

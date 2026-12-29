@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360">
+  <defs>
+    <radialGradient id="bg" cx="30%" cy="40%" r="80%">
+      <stop offset="0%" stop-color="#3a2a12"/>
+      <stop offset="100%" stop-color="#03060f"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="34%" cy="28%" r="74%">
+      <stop offset="0%" stop-color="#c4924a"/>
+      <stop offset="42%" stop-color="#8a5a1c"/>
+      <stop offset="100%" stop-color="#3a240c"/>
+    </radialGradient>
+  </defs>
+  <rect width="720" height="360" fill="url(#bg)"/>
+  <circle cx="80" cy="60" r="2" fill="#ffe7b8" opacity=".7"/>
+  <circle cx="640" cy="48" r="1.6" fill="#ffe7b8" opacity=".6"/>
+  <circle cx="600" cy="300" r="2" fill="#ffe7b8" opacity=".5"/>
+  <path d="M 78.34 245.19 A 142 44 -22 0 1 341.66 138.81" fill="none" stroke="#f0b429" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="210" cy="180" r="80" fill="url(#planet)"/>
+  <ellipse cx="184" cy="150" rx="26" ry="16" fill="#ffe7b8" opacity=".22"/>
+  <path d="M210 136 v56" stroke="#fff6e4" stroke-width="12" stroke-linecap="round"/><circle cx="210" cy="214" r="8" fill="#fff6e4"/>
+  <path d="M 78.34 245.19 A 142 44 -22 0 0 341.66 138.81" fill="none" stroke="#f0b429" stroke-width="12" stroke-linecap="round"/>
+  <text x="370" y="168" fill="#fff4dc" font-family="DejaVu Sans, sans-serif" font-size="36" font-weight="700">Cap reached</text>
+  <text x="370" y="214" fill="#e0c48a" font-family="DejaVu Sans, sans-serif" font-size="22">Open Full Send to review</text>
+</svg>

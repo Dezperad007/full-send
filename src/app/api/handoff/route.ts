@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   if (blocked) return blocked;
   const store = await getHandoffStore();
   const sp = new URL(req.url).searchParams;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
   // v3.35: the yes/no "is something waiting?" lookup now needs the wallet's own session (it used to be public).
   if (sp.has("pending")) return NextResponse.json({ pending: !!(await store.get(owner)) }, { headers: noStore });
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const blocked = await guard(req, "handoff-put", 6);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
   const raw = await req.text();
   if (raw.length > HANDOFF_MAX_BYTES) return NextResponse.json({ error: "Too much data to move at once" }, { status: 413 });
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const blocked = await guard(req, "handoff", 30);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
   await (await getHandoffStore()).del(owner);
   return NextResponse.json({ ok: true }, { headers: noStore });

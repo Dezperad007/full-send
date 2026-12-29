@@ -52,6 +52,15 @@ export const scheduleCreateSchema = z.object({
   maxRuns: z.coerce.number().int().min(1).max(366).nullable().optional(),
   totalCap: z.string().regex(/^[1-9]\d{0,40}$/).nullable().optional(),
   delegated: z.boolean().optional(),
+  /** Fresh EIP-712 approval of the exact Auto-send terms. Required when mode is delegated. */
+  planAuth: z.object({
+    nonce: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+    signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000),
+    recipients: z.array(addr).min(1).max(50).optional(),
+    amounts: z.array(z.string().regex(/^[1-9]\d{0,40}$/)).min(1).max(50).optional(),
+    totalCap: z.string().regex(/^[1-9]\d{0,40}$/).optional(),
+    maxRuns: z.coerce.number().int().min(1).max(366).optional(),
+  }).optional(),
   permission: z
     .object({
       signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000),

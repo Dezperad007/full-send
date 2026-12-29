@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const blocked = await guard(req, "alerts-get", 30);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const store = await getAlertStore();
   if (!store) return NextResponse.json({ error: "Alerts unavailable" }, { status: 503 });
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   const blocked = await guard(req, "alerts-put", 20);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const store = await getAlertStore();
   if (!store) return NextResponse.json({ error: "Alerts unavailable" }, { status: 503 });
@@ -34,6 +34,8 @@ export async function PUT(req: Request) {
     ...cur, ...d, owner, updatedAt: Date.now(), cursorMs: cur.cursorMs,
     bridgeLanded: d.bridgeLanded ?? cur.bridgeLanded, failedStuck: d.failedStuck ?? cur.failedStuck,
     bigIncoming: d.bigIncoming === undefined ? cur.bigIncoming : (d.bigIncoming || null),
+    dca: d.dca ?? cur.dca, autoSend: d.autoSend ?? cur.autoSend,
+    txConfirmed: d.txConfirmed ?? cur.txConfirmed, earnConfirmed: d.earnConfirmed ?? cur.earnConfirmed,
   };
   await store.upsert(next);
   return NextResponse.json({ prefs: next });

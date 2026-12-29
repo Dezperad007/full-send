@@ -4,7 +4,8 @@ import { privateConfig } from "@/config/private-config";
 import { serverClient } from "@/lib/server/chain-client";
 import { guard } from "@/lib/server/guard";
 import { trackSignIn } from "@/lib/server/referral-attribution";
-import { checkNonce, issueSession, SESSION_TTL, sessionMessage } from "@/lib/server/session";
+import { getAuthStore, nonceId } from "@/lib/server/auth-store";
+import { checkNonce, mintSession, SESSION_TTL, sessionMessage } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +34,13 @@ export async function POST(req: Request) {
   // verifyMessage handles EOAs, deployed smart wallets (1271) and counterfactual ones (6492).
   const ok = await client.verifyMessage({ address: address as `0x${string}`, message, signature: signature as `0x${string}` }).catch(() => false);
   if (!ok) return NextResponse.json({ error: "Signature didn't match this wallet" }, { status: 401 });
+  const consumed = await (await getAuthStore()).consumeSiwe(nonceId(nonce), Date.now());
+  if (!consumed) return NextResponse.json({ error: "Sign-in expired — try again" }, { status: 401 });
   await trackSignIn(address, p.data.ref);
   // Bearer token (not a cookie): mini apps run in third-party iframes where
   // cookies are partitioned/blocked, and a header token is CSRF-immune.
   return NextResponse.json(
-    { ok: true, address: address.toLowerCase(), token: issueSession(secret, address), expiresIn: SESSION_TTL },
+    { ok: true, address: address.toLowerCase(), token: await mintSession(secret, address), expiresIn: SESSION_TTL },
     { headers: { "cache-control": "no-store" } },
   );
 }

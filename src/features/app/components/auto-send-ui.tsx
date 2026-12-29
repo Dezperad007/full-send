@@ -4,14 +4,16 @@ import { fmtAmount, fromBaseUnits, shortAddr } from "@/features/app/lib/format";
 import { describeCadence } from "@/features/app/lib/schedule";
 import type { LocalSchedule } from "@/features/app/lib/schedule-local";
 import { Btn, Notice } from "@/features/app/components/ui";
+import { GetAlertsPrompt } from "@/features/app/components/push-toggle";
 
-export function AutoSendApproval({ legs, busy, error, onApprove, onBack }: { legs: LocalSchedule[]; busy: boolean; error: string | null; onApprove: () => void; onBack: () => void }) {
+export function AutoSendApproval({ legs, busy, error, onApprove, onBack, account }: { legs: LocalSchedule[]; busy: boolean; error: string | null; onApprove: () => void; onBack: () => void; account?: string }) {
   const first = legs[0];
   const ends = first ? new Date(first.expiresAt).toLocaleDateString() : "";
   return (
     <section aria-label="Approve Auto-send" className="min-w-0 space-y-2 rounded-xl border border-[var(--si-accent)]/60 bg-[rgba(127,220,255,.06)] p-3 text-xs">
       <p className="text-sm font-bold">Approve Auto-send</p>
-      <p className="leading-relaxed text-[var(--si-dim)]">Full Send will send these payments for you on schedule, and only within these limits. Full Send never sees your private key. Spending is capped and never unlimited. It stops on its own at the cap or end date. You can pause, cancel, or revoke in one tap.</p>
+      <GetAlertsPrompt account={account} />
+      <p className="leading-relaxed text-[var(--si-dim)]">Full Send will send these payments for you on schedule, and only within these limits. Next, your wallet will ask you to approve this exact plan: who gets paid, which coin, how much each time, the total cap, how many sends, and the end date. Full Send never sees your private key. Spending is capped and never unlimited. It stops on its own at the cap or end date. You can pause, cancel, or revoke in one tap.</p>
       <ul className="divide-y divide-[var(--si-line)] rounded-lg border border-[var(--si-line)]">
         {legs.map((l) => (
           <li key={l.id} className="min-w-0 px-2 py-1.5">

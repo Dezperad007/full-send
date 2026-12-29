@@ -64,14 +64,14 @@ export function Header({ onConnect, onAccount, wide }: { onConnect: () => void; 
           ) : demo ? (
             <button
               onClick={() => setDemo(false)}
-              className="si-display whitespace-nowrap rounded-full border border-[var(--si-amber)]/50 px-2 py-1 text-[10px] min-[400px]:px-2.5 font-bold text-[var(--si-amber)]"
+              className="si-display min-h-10 whitespace-nowrap rounded-full border border-[var(--si-amber)]/50 px-2.5 py-2 text-[10px] min-[400px]:px-3 font-bold text-[var(--si-amber)]"
             >
               Demo · exit
             </button>
           ) : (
             <button
               onClick={onConnect}
-              className="si-btn-chrome si-display rounded-full px-3.5 py-1.5 text-[10px] font-bold"
+              className="si-btn-chrome si-display min-h-10 rounded-full px-3.5 py-2 text-[10px] font-bold"
             >
               Connect
             </button>
@@ -139,7 +139,7 @@ function MuteButton() {
         {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
       </button>
       {open && (
-        <div data-sfx="off" className="si-panel absolute right-0 top-11 z-50 w-56 space-y-3 p-3">
+        <div data-sfx="off" className="si-panel si-sound-pop absolute right-0 top-11 z-50 space-y-3 p-3">
           <label className="flex items-center justify-between gap-2">
             <span className="si-tele">Sounds</span>
             <button type="button" role="switch" aria-checked={s.on} data-sfx={s.on ? "toggleOff" : "toggleOn"} onClick={() => set({ on: !s.on })} className={cn("si-tele rounded-full border px-2.5 py-1", s.on ? "border-[var(--si-accent)] text-[var(--si-accent)]" : "border-[var(--si-line)]")}>{s.on ? "On" : "Off"}</button>

@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { privateConfig } from "@/config/private-config";
 import { cronAuthorized } from "@/lib/server/session";
 import { getAlertStore } from "@/lib/server/alerts";
-import { getPushStore, webPushSender } from "@/lib/server/push";
-import { PUSH_COPY, toPayload } from "@/features/app/lib/push-messages";
+import { PUSH_COPY } from "@/features/app/lib/push-messages";
 import { parseBigThreshold, partitionIncoming, type MajorPrices } from "@/features/app/lib/tx-track";
-import { notifyFid } from "@/lib/server/fc-notify";
 import { formatReceivedBody, inQuietHours, localHourInTz } from "@/features/app/lib/alerts";
 import { parseRoutescan, scanBaseTransfers, type ActivityItem } from "@/features/app/lib/activity";
+import { notifyOwner } from "@/lib/server/notify";
 
 async function majorPrices(): Promise<MajorPrices> {
   try {
@@ -35,7 +34,6 @@ async function tick() {
   const store = await getAlertStore();
   if (!store) return NextResponse.json({ ok: true, skipped: "no database" });
   const prefs = await store.listReceived(40);
-  const [ps, sender] = await Promise.all([getPushStore(), webPushSender()]);
   const now = Date.now();
   const prices = await majorPrices();
   let notified = 0, quiet = 0, scanned = 0, big = 0;
@@ -46,24 +44,12 @@ async function tick() {
     const items = [...parts.regular, ...parts.big];
     if (!items.length) continue;
     const newest = Math.max(...items.map((i) => i.ts ?? 0), p.cursorMs);
-    const send = async (payload: string) => {
-      if (ps && sender) {
-        const subs = await ps.forOwners([p.owner]);
-        for (const s of subs) {
-          const r = await sender(s, payload);
-          if (r.gone) await ps.remove(s.endpoint, s.owner);
-        }
-      }
-    };
     if (parts.big.length) {
-      await send(toPayload(PUSH_COPY.big(parts.big.length)));
-      if (p.fid) await notifyFid(p.fid, "Big payment", PUSH_COPY.big(parts.big.length).body, "/?tab=history");
+      await notifyOwner(p.owner, PUSH_COPY.big(parts.big.length), "received", { now, prefs: p, skipQuiet: true });
       big++;
     }
     if (parts.regular.length) {
-      const body = formatReceivedBody(parts.regular.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)));
-      await send(toPayload(PUSH_COPY.received(body)));
-      if (p.fid) await notifyFid(p.fid, "Funds received", body, "/?tab=history");
+      await notifyOwner(p.owner, { ...PUSH_COPY.received(parts.regular.length), body: formatReceivedBody(parts.regular) }, "received", { now, prefs: p, skipQuiet: true });
     }
     await store.bumpCursor(p.owner, newest);
     notified++;

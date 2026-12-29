@@ -100,7 +100,7 @@ export function TradePage({ w }: { w: WalletAssets }) {
   return (
     <div className="si-settle space-y-3">
       <div className="flex items-center gap-2">
-        <button className="si-focus flex items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
+        <button className="si-focus flex min-h-10 items-center gap-1 text-[11px] uppercase tracking-wider text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setScreen({ name: "home" })}>
           <ArrowLeft className="size-3.5" aria-hidden /> Wallet
         </button>
         <button className="si-focus text-[11px] uppercase tracking-wider text-[var(--si-accent)]" onClick={() => setScreen({ name: "dca" })}>Auto DCA</button>

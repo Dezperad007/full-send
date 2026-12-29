@@ -10,7 +10,7 @@ async function auth(req: Request) {
   const blocked = await guard(req, "push", 10);
   if (blocked) return { error: blocked } as const;
   if (!pushConfigured()) return { error: NextResponse.json({ error: "Push isn't configured on this deployment" }, { status: 503 }) } as const;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return { error: NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 }) } as const;
   const store = await getPushStore();
   if (!store) return { error: NextResponse.json({ error: "Push needs a database" }, { status: 503 }) } as const;

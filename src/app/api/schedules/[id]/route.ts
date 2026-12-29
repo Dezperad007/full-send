@@ -7,6 +7,8 @@ import { editPatch } from "@/lib/server/schedule-edit";
 import { guard } from "@/lib/server/guard";
 import { getStore } from "@/lib/server/schedule-store";
 import { sessionAddress } from "@/lib/server/session";
+import { notifyOwner } from "@/lib/server/notify";
+import { PUSH_COPY } from "@/features/app/lib/push-messages";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ const patch = z.discriminatedUnion("action", [
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const blocked = await guard(req, "schedules-update", 30);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet" }, { status: 401 });
   const store = await getStore();
   if (!store) return NextResponse.json({ error: "Schedules not configured" }, { status: 503 });
@@ -50,9 +52,12 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       await store.update(id, r.patch!);
       break;
     }
-    case "resume": if (row.status === "revoked") return NextResponse.json({ error: "Revoked schedules can't resume" }, { status: 409 });
+    case "resume": if (row.status !== "paused") return NextResponse.json({ error: "Only paused schedules can resume" }, { status: 409 });
       await store.update(id, { status: "active", nextRunAt: nextRun(row.cadence as Cadence, now), dueSince: null }); break;
-    case "revoke": await store.update(id, { status: "revoked", dueSince: null, permission: null }); break;
+    case "revoke":
+      await store.update(id, { status: "revoked", dueSince: null, permission: null, delegated: false });
+      if (row.mode === "delegated") void notifyOwner(owner, PUSH_COPY.autoSendStopped(), "autoSend");
+      break;
     case "done": {
       const runs = row.runs + 1;
       const finished = row.maxRuns != null && runs >= row.maxRuns;

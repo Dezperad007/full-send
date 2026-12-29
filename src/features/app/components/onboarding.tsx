@@ -3,6 +3,7 @@
 import { hostLabel } from "@/features/app/lib/environment";
 import Link from "next/link";
 import { LegalLinks } from "@/features/legal/legal-page";
+import { revokeSessions } from "@/features/app/lib/schedule-api";
 import { usePrivyMethods } from "@/features/app/privy/use-privy-methods";
 import { Network, ShieldCheck, Sparkles, X, Zap } from "lucide-react";
 
@@ -159,7 +160,7 @@ export function Onboarding({ onFallbackConnect }: { onFallbackConnect: () => voi
           <ul className="mt-5 space-y-2 text-left text-xs text-[var(--si-text)]">
             <li className="flex gap-2.5"><Zap className="mt-0.5 size-4 shrink-0 text-[var(--si-accent)]" strokeWidth={1.75} aria-hidden /><span>Send to many people, many tokens — one review.</span></li>
             <li className="flex gap-2.5"><Network className="mt-0.5 size-4 shrink-0 text-[var(--si-accent)]" strokeWidth={1.75} aria-hidden /><span>See and move assets across {ALL_CHAINS.length} chains.</span></li>
-            <li className="flex gap-2.5"><Sparkles className="mt-0.5 size-4 shrink-0 text-[var(--si-accent)]" strokeWidth={1.75} aria-hidden /><span>Type what you want; Grok drafts it, you approve it.</span></li>
+            <li className="flex gap-2.5"><Sparkles className="mt-0.5 size-4 shrink-0 text-[var(--si-accent)]" strokeWidth={1.75} aria-hidden /><span>Type what you want, review the draft, then approve it.</span></li>
             <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--si-accent)]" strokeWidth={1.75} aria-hidden /><span>Nothing is ever signed without your confirm.</span></li>
           </ul>
           <div className="mt-6 flex flex-col gap-2">
@@ -316,6 +317,18 @@ export function AccountSheet({ open, onClose, onSwitch }: { open: boolean; onClo
             }}
           >
             {privy?.authenticated ? "Sign out" : "Disconnect"}
+          </Btn>
+          <Btn
+            variant="outline"
+            className="w-full"
+            onClick={async () => {
+              await revokeSessions(address);
+              disconnect();
+              if (privy?.authenticated) await privy.logout();
+              onClose();
+            }}
+          >
+            Sign out on all devices
           </Btn>
           <LegalLinks className="pt-2 text-center" />
         </section>

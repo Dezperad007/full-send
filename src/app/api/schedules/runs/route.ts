@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const blocked = await guard(req, "autopay-runs", 60);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet" }, { status: 401 });
   const store = await getRunStore();
   if (!store) return NextResponse.json({ runs: [] }, { headers: { "cache-control": "no-store" } });

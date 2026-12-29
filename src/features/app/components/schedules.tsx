@@ -15,9 +15,10 @@ import { CHAINS } from "@/features/app/lib/chains";
 import { fromBaseUnits, fmtAmount, shortAddr, toBaseUnits } from "@/features/app/lib/format";
 import { crewToLines } from "@/features/app/lib/crews";
 import { buildSpendPermission, describeCadence, nextRun, SPEND_PERMISSION_MANAGER, spendPermissionAbi, spendPermissionDomain, spendPermissionTypes, upcomingRuns, WEEKDAYS, zonedParts, zonedToUtc, type Cadence, type Freq } from "@/features/app/lib/schedule";
-import { PushToggle } from "@/features/app/components/push-toggle";
+import { GetAlertsPrompt, PushToggle } from "@/features/app/components/push-toggle";
 import { editSchedule, remoteBody, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
+import { signAutoSendPlan } from "@/features/app/lib/plan-auth-client";
 import { overdueSchedules } from "@/features/app/lib/wallet-sync";
 import { ownedBy } from "@/features/app/components/due-banner";
 import type { Address, TokenAsset, TransferLine } from "@/features/app/lib/types";
@@ -213,7 +214,24 @@ export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: 
         if (!sessionToken(account)) await signIn(account, schedules[0].chainId, (m) => signMessageAsync({ message: m }));
         if (!props.privy?.embeddedAddress) throw new Error("Auto-send needs a Full Send wallet created when you sign in");
         if (!props.privy.delegated) await props.privy.grant();
-        for (const s of schedules) s.remoteId = (await post(s, {})).id;
+        const groups = new Map<string, typeof schedules>();
+        for (const s of schedules) {
+          const k = `${s.chainId}:${(s.token ?? NATIVE_SP).toLowerCase()}`;
+          groups.set(k, [...(groups.get(k) ?? []), s]);
+        }
+        for (const legs of groups.values()) {
+          const first = legs[0];
+          const recipients = legs.map((s) => s.recipient.address);
+          const amounts = legs.map((s) => s.amount);
+          const totalCap = legs.reduce((sum, s) => sum + BigInt(s.totalCap ?? "0"), 0n).toString();
+          const maxRuns = first.maxRuns ?? 1;
+          const planAuth = await signAutoSendPlan({
+            address: account, chainId: first.chainId, recipients, token: first.token ?? NATIVE_SP,
+            amounts, totalCap, maxRuns, expiresAt: Math.floor(first.expiresAt / 1000),
+            signTypedData: (args) => signTypedDataAsync(args as never),
+          });
+          for (const s of legs) s.remoteId = (await post(s, { planAuth: { ...planAuth, recipients, amounts, totalCap, maxRuns } })).id;
+        }
       } else if (account && !props.isDemo && sessionToken(account)) {
         // Already signed in (push on): sync reminders so the server can push when they're due. Best effort.
         for (const s of schedules) s.remoteId = await post(s, {}).then((r) => r.id, () => undefined);
@@ -228,6 +246,7 @@ export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: 
   return (
     <Panel title={<span className="flex items-center gap-1.5"><Repeat className="size-3.5" aria-hidden /> Schedule this send</span>}>
       <div className="si-sched space-y-4 p-4 text-xs">
+        <GetAlertsPrompt account={props.account} />
         <div className="flex items-center gap-2">
           <p className="si-tele flex-1">{legs} RECIPIENT{legs === 1 ? "" : "S"} · {new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size} TOKEN{new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size === 1 ? "" : "S"} · {new Set(props.lines.map((l) => l.asset.chain)).size} CHAIN{new Set(props.lines.map((l) => l.asset.chain)).size === 1 ? "" : "S"}</p>
           {crews.length > 0 && props.onAddLines && (
@@ -299,7 +318,7 @@ export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: 
         {reviewing && effMode === "permission" && preview.schedules.length > 0 ? (
           <AutoPayApproval s={approvalSummary(preview.schedules, tz)} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
         ) : reviewing && effMode === "delegated" && preview.schedules.length > 0 ? (
-          <AutoSendApproval legs={preview.schedules} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
+          <AutoSendApproval legs={preview.schedules} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} account={props.account} />
         ) : (
           <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : mode === "delegated" && !autoSendReady ? "Auto-send isn't available yet — save as a reminder instead." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => (effMode === "permission" || effMode === "delegated" ? setReviewing(true) : save.mutate())}>
             <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? "Review Auto-pay" : effMode === "delegated" ? "Review Auto-send" : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
@@ -318,6 +337,7 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
   const [until, setUntil] = useState(() => new Date(g.legs[0].expiresAt).toISOString().slice(0, 10));
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(g.legs.map((l) => [l.id, fromBaseUnits(BigInt(l.amount), l.decimals)])));
   const isAuto = g.mode === "permission";
+  const isDelegated = g.mode === "delegated";
   const save = useMutation({
     mutationFn: async () => {
       const now = Date.now();
@@ -325,6 +345,12 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
       const cadence: Cadence = { ...cad, count: g.cadence.count ?? null };
       const next: LocalSchedule[] = [];
       for (const l of g.legs) {
+        if (isDelegated) {
+          const expiresAt = Math.min(l.expiresAt, exp);
+          if (expiresAt <= now) throw new Error("End date must be in the future");
+          next.push({ ...l, groupLabel: label.trim() || l.groupLabel, expiresAt, updatedAt: now });
+          continue;
+        }
         const raw = toBaseUnits(amounts[l.id] ?? "", l.decimals);
         if (!raw || raw <= 0n) throw new Error(`Enter an amount for ${l.recipient.label}`);
         const r = editSchedule(l, { cadence, amount: raw.toString(), expiresAt: cad.freq === "once" ? Math.max(exp, (cad.startAt ?? now) + 86400_000) : exp, groupLabel: label }, now);
@@ -332,7 +358,10 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
         next.push(r);
       }
       for (const n of next) if (n.remoteId && account) {
-        await api(account, `/api/schedules/${n.remoteId}`, { method: "PATCH", body: JSON.stringify({ action: "edit", cadence: n.cadence, amount: n.amount, groupLabel: n.groupLabel ?? null, expiresAt: Math.floor(n.expiresAt / 1000) }) });
+        const body = isDelegated
+          ? { action: "edit", groupLabel: n.groupLabel ?? null, expiresAt: Math.floor(n.expiresAt / 1000) }
+          : { action: "edit", cadence: n.cadence, amount: n.amount, groupLabel: n.groupLabel ?? null, expiresAt: Math.floor(n.expiresAt / 1000) };
+        await api(account, `/api/schedules/${n.remoteId}`, { method: "PATCH", body: JSON.stringify(body) });
       }
       setAll((xs) => xs.map((x) => next.find((n) => n.id === x.id) ?? x));
     },
@@ -342,7 +371,8 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
     <div className="si-sched space-y-2 border-t border-[var(--si-line)] p-3 text-xs">
       {g.legs.length > 1 && <label className="block"><span className="si-label">Name</span><input className="si-input mt-1 h-9 w-full px-2" maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
       {isAuto ? <Notice tone="info">Auto-pay: you can lower amounts, change the day or time, or end sooner. A higher amount or a different frequency needs a new approval — cancel and create it again. Spending stays capped. Full Send never sees your private key.</Notice> : null}
-      <CadenceEditor cad={cad} setCad={(f) => setCadRaw(f)} />
+      {isDelegated ? <Notice tone="info">Auto-send: you can rename this plan or end it sooner. Amount, timing, and caps stay locked to what you approved. To change those, cancel and create a new plan.</Notice> : <CadenceEditor cad={cad} setCad={(f) => setCadRaw(f)} />}
+      {!isDelegated && (
       <ul className="space-y-1">
         {g.legs.map((l) => (
           <li key={l.id} className="flex items-center gap-2">
@@ -352,6 +382,7 @@ function GroupEditor({ g, account, onDone }: { g: ScheduleGroup; account?: Addre
           </li>
         ))}
       </ul>
+      )}
       {cad.freq !== "once" && <label className="block"><span className="si-label">Last day</span><input type="date" className="si-input mt-1 h-9 w-full px-2" value={until} min={new Date().toISOString().slice(0, 10)} max={new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10)} onChange={(e) => setUntil(e.target.value)} /></label>}
       {save.error && <Notice tone="error">{(save.error as Error).message}</Notice>}
       <div className="flex gap-2"><Btn size="sm" variant="ghost" onClick={onDone}>Cancel</Btn><Btn size="sm" className="flex-1" loading={save.isPending} onClick={() => save.mutate()}>Save changes</Btn></div>
@@ -457,7 +488,7 @@ export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenA
     },
   });
 
-  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><Empty art="plans" title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
+  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><div className="px-3 pt-2"><GetAlertsPrompt account={account} /></div><Empty art="plans" title="Nothing scheduled" body={<>Type a plan in the command bar, like <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
 
   const err = toggle.error || cancel.error;
   return (
@@ -483,6 +514,7 @@ export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenA
           </div>
         </div>
       )}
+      <GetAlertsPrompt account={account} />
       <PushToggle account={account} synced={mine.some((s) => !!s.remoteId)} dueCount={due.length} />
       {msg && <div className="px-2"><Notice tone="warn">{msg}</Notice></div>}
       {err && <div className="px-2"><Notice tone="error">{(err as Error).message}</Notice></div>}

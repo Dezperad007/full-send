@@ -18,6 +18,7 @@ export interface PushStore {
   remove(endpoint: string, owner: string): Promise<void>;
   forOwners(owners: string[]): Promise<PushSub[]>;
   ownerOf(endpoint: string): Promise<string | null>;
+  markResult?(endpoint: string, r: { ok: boolean; status?: number }): Promise<void>;
 }
 
 export function memoryPushStore(): PushStore {
@@ -46,12 +47,18 @@ export async function getPushStore(): Promise<PushStore | null> {
     },
     async forOwners(os) { return os.length ? db.select().from(pushSubs).where(inArray(pushSubs.owner, os)) : []; },
     async ownerOf(e) { return (await db.select({ o: pushSubs.owner }).from(pushSubs).where(eq(pushSubs.endpoint, e)).limit(1))[0]?.o ?? null; },
+    async markResult(endpoint, r) {
+      const now = Date.now();
+      if (r.ok) await db.update(pushSubs).set({ lastOkAt: now, lastErrorStatus: null, lastErrorAt: null }).where(eq(pushSubs.endpoint, endpoint));
+      else await db.update(pushSubs).set({ lastErrorStatus: r.status ?? 0, lastErrorAt: now }).where(eq(pushSubs.endpoint, endpoint));
+    },
   };
   return _store;
 }
 export function _setPushStore(s: PushStore | null) { _store = s; }
 
-export type Sender = (sub: PushSub, payload: string) => Promise<{ gone: boolean }>;
+export type SendResult = { gone: boolean; ok: boolean; status?: number };
+export type Sender = (sub: PushSub, payload: string) => Promise<SendResult>;
 
 export async function webPushSender(): Promise<Sender | null> {
   if (!pushConfigured()) return null;
@@ -60,11 +67,14 @@ export async function webPushSender(): Promise<Sender | null> {
   return async (s, payload) => {
     try {
       await wp.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600 });
-      return { gone: false };
+      return { gone: false, ok: true, status: 201 };
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
+      // Log status only — never the endpoint, keys, or payload.
+      console.warn("push send failed", { status: code ?? 0 });
       // 403 = subscription bound to a rotated VAPID key; it can never succeed again.
-      return { gone: code === 403 || code === 404 || code === 410 };
+      const gone = code === 403 || code === 404 || code === 410;
+      return { gone, ok: false, status: code };
     }
   };
 }
@@ -72,32 +82,37 @@ export async function webPushSender(): Promise<Sender | null> {
 import { PUSH_COPY, toPayload, type PushMessage } from "@/features/app/lib/push-messages";
 import { issueSnoozeToken } from "@/lib/server/push-snooze";
 
+const succeeded = (r: { gone: boolean; ok?: boolean }) => r.ok ?? !r.gone;
+
 /** One themed message per owner, to every device they've opted in. Gone subscriptions (404/410/403) are pruned.
  *  Payloads carry NO amounts or addresses — only a nudge to open the app and review. Snooze-capable messages get a per-device signed token. */
-export async function notifyMessages(store: PushStore, send: Sender, byOwner: Map<string, PushMessage>): Promise<{ sent: number; pruned: number }> {
-  let sent = 0, pruned = 0;
+export async function notifyMessages(store: PushStore, send: Sender, byOwner: Map<string, PushMessage>): Promise<{ sent: number; pruned: number; failed: number }> {
+  let sent = 0, pruned = 0, failed = 0;
   for (const s of await store.forOwners([...byOwner.keys()])) {
     const m = byOwner.get(s.owner);
     if (!m) continue;
     const wantsSnooze = m.actions.some((a) => a.action === "snooze") && privateConfig.sessionSecret.length >= 32;
     const r = await send(s, toPayload(m, wantsSnooze ? { snooze: issueSnoozeToken(privateConfig.sessionSecret, s.endpoint) } : undefined));
-    if (r.gone) { await store.remove(s.endpoint, s.owner); pruned++; } else sent++;
+    await store.markResult?.(s.endpoint, { ok: succeeded(r), status: r.status });
+    if (r.gone) { await store.remove(s.endpoint, s.owner); pruned++; }
+    else if (succeeded(r)) sent++;
+    else failed++;
   }
-  return { sent, pruned };
+  return { sent, pruned, failed };
 }
 
 /** One notification per owner with due reminders. */
-export async function notifyDue(store: PushStore, send: Sender, dueByOwner: Map<string, number>): Promise<{ sent: number; pruned: number }> {
+export async function notifyDue(store: PushStore, send: Sender, dueByOwner: Map<string, number>): Promise<{ sent: number; pruned: number; failed: number }> {
   return notifyMessages(store, send, new Map([...dueByOwner].map(([o, n]) => [o, PUSH_COPY.due(n)])));
 }
 
 /** Heads-up ~1h before a reminder-mode schedule is due. */
-export async function notifyAhead(store: PushStore, send: Sender, byOwner: Map<string, number>): Promise<{ sent: number; pruned: number }> {
+export async function notifyAhead(store: PushStore, send: Sender, byOwner: Map<string, number>): Promise<{ sent: number; pruned: number; failed: number }> {
   return notifyMessages(store, send, new Map([...byOwner].map(([o, n]) => [o, PUSH_COPY.ahead(n)])));
 }
 
 /** Per-owner custom notification (Auto-pay results). */
-export async function notifyOwners(store: PushStore, send: Sender, byOwner: Map<string, { title: string; body: string; url?: string }>): Promise<{ sent: number; pruned: number }> {
+export async function notifyOwners(store: PushStore, send: Sender, byOwner: Map<string, { title: string; body: string; url?: string }>): Promise<{ sent: number; pruned: number; failed: number }> {
   return notifyMessages(store, send, new Map([...byOwner].map(([o, m]) => [o, { ...PUSH_COPY.result(m.title, m.body), url: m.url ?? "/?tab=scheduled" }])));
 }
 
@@ -106,6 +121,7 @@ export async function notifyEndpoint(store: PushStore, send: Sender, owner: stri
   const s = (await store.forOwners([owner])).find((x) => x.endpoint === endpoint);
   if (!s) return false;
   const r = await send(s, toPayload(m));
+  await store.markResult?.(s.endpoint, { ok: succeeded(r), status: r.status });
   if (r.gone) { await store.remove(s.endpoint, s.owner); return false; }
-  return true;
+  return succeeded(r);
 }
