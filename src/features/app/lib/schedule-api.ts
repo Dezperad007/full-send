@@ -2,11 +2,12 @@
 
 import type { Address } from "@/features/app/lib/types";
 import { clearRef, readRef } from "@/features/app/lib/referral-ref";
+import { sessionMessage } from "@/features/app/lib/session-message";
 
 /** Thin client for /api/auth + /api/schedules. The session is a short-lived bearer token kept in sessionStorage. */
 const key = (a: string) => `sendit:sess:${a.toLowerCase()}`;
 
-/** v3.35: kept in localStorage (14-day token) so sync works on every visit without a new signature. Expiry is checked here too. */
+/** Kept in localStorage (7-day token) so sync works on every visit without a new signature. Expiry is checked here too. */
 export function sessionToken(address: string): string | null {
   try {
     const t = localStorage.getItem(key(address)) ?? sessionStorage.getItem(key(address));
@@ -42,13 +43,7 @@ export async function signIn(address: Address, chainId: number, signMessage: (m:
   const n = await fetch("/api/auth/nonce", { cache: "no-store" });
   if (!n.ok) throw new Error(((await n.json().catch(() => ({}))) as { error?: string }).error ?? "Sign-in unavailable");
   const { nonce } = (await n.json()) as { nonce: string };
-  const message = [
-    `${location.host} wants you to sign in to Full Send with your wallet.`,
-    `Address: ${address}`,
-    `Purpose: sign in to sync your history, scheduled sends and contacts across your devices. This is NOT a transaction and costs no gas.`,
-    `Chain ID: ${chainId}`,
-    `Nonce: ${nonce}`,
-  ].join("\n");
+  const message = sessionMessage({ domain: location.host, address, chainId, nonce });
   const signature = await signMessage(message);
   const ref = readRef();
   const r = await fetch("/api/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, chainId, nonce, signature, ...(ref ? { ref } : {}) }) });
@@ -57,6 +52,15 @@ export async function signIn(address: Address, chainId: number, signMessage: (m:
   if (ref) clearRef();
   save(address, j.token);
   return j.token;
+}
+
+/** Invalidate every session for this wallet on the server, then drop the local token. */
+export async function revokeSessions(address: string): Promise<void> {
+  const t = sessionToken(address);
+  if (t) {
+    await fetch("/api/auth/revoke", { method: "POST", headers: { authorization: `Bearer ${t}` } }).catch(() => undefined);
+  }
+  clearSession(address);
 }
 
 export async function api<T>(address: string, path: string, init?: RequestInit): Promise<T> {

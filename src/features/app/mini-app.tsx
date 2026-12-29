@@ -19,6 +19,7 @@ import { contactsToDraft } from "@/features/app/lib/contacts-smart";
 import { hostLabel } from "@/features/app/lib/environment";
 import { ALL_CHAINS } from "@/features/app/lib/chains";
 import { usePayLink, useCastTip } from "@/features/app/components/request-links";
+import { useAppStatus } from "@/features/app/hooks/use-app-status";
 import { DueBanner, useAttentionCount } from "@/features/app/components/due-banner";
 import { SyncManager } from "@/features/app/components/sync-manager";
 
@@ -167,18 +168,19 @@ function Home({ w, wide }: { w: WalletAssets; wide: boolean }) {
 
 function FirstRunGuide({ w }: { w: WalletAssets }) {
   const [seen, setSeen] = useAtom(guideSeenAtom);
+  const ai = useAppStatus().data?.ai;
   if (seen || w.isWatch) return null;
   const steps = [
     ["See everything", "All your coins across many chains, in one place."],
     ["Pick coins or trade", "Tap coins in “Your coins” and press Send or Swap — or open Trade to browse crypto, stocks, DeFi, memes and more."],
-    ["Or just say it", "Type something like “send $5 of USDC to @alice” in the Grok bar."],
+    ["Or just say it", ai ? "Type something like “send $5 of USDC to @alice” in the Grok bar." : "Type something like “send $5 of USDC to @alice” in the command bar."],
     ["You stay in control", "Every send, swap, plan or request shows a review screen first. Nothing moves until you approve it in your wallet."],
   ];
   return (
     <section className="si-panel si-settle p-4" aria-label="How Full Send works">
       <div className="mb-3 flex items-center justify-between">
         <p className="si-label text-[var(--si-accent)]">How it works</p>
-        <button className="si-tele text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setSeen(true)}>Got it</button>
+        <button className="si-tele min-h-10 px-2 text-[var(--si-muted)] hover:text-[var(--si-text)]" onClick={() => setSeen(true)}>Got it</button>
       </div>
       <ol className="space-y-2.5">
         {steps.map(([t, b], i) => (
@@ -199,7 +201,7 @@ function TradeEntry() {
       <PlanetEye className="si-planet-icon size-8 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="si-display si-metal block text-xs font-bold tracking-[0.2em]">TRADE</span>
-        <span className="block truncate text-[11px] text-[var(--si-muted)]">Crypto, stocks, stablecoins, DeFi, memes, AI — on any chain</span>
+        <span className="block text-[11px] text-[var(--si-muted)]">Crypto, stocks, and more</span>
       </span>
       <span className="text-[var(--si-accent)]" aria-hidden>→</span>
     </button>
@@ -289,7 +291,7 @@ function Landing({ onConnect, signIn }: { onConnect: () => void; signIn: boolean
       <ul className="mt-8 grid w-full gap-2 text-left text-xs text-[var(--si-text)] sm:grid-cols-3">
         <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-accent)]">{ALL_CHAINS.length} chains</b><br />One portfolio, every EVM L1 & L2.</li>
         <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-accent)]">1 review</b><br />As few signatures as your wallet allows: 1 per chain on smart wallets (EIP-5792 / ERC-4337).</li>
-        <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-violet)]">Grok commands</b><br />Say it, review it, sign it.</li>
+        <li className="si-panel si-lift p-4 leading-relaxed"><b className="si-display text-[11px] text-[var(--si-violet)]">Type a command</b><br />Say it, review it, sign it.</li>
       </ul>
       <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row">
         <Btn size="lg" className="w-full sm:flex-1" onClick={onConnect}>{env.isMiniApp ? "Connecting wallet…" : signIn ? "Sign in / create wallet" : "Connect wallet"}</Btn>

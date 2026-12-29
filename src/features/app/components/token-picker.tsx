@@ -23,7 +23,7 @@ export function pickWarning(t: Pick<PickedToken, "flags" | "priceUSD" | "liquidi
 }
 
 /** Swap target picker: popular coins with logos, plus search across EVERY token by name, symbol or contract address. */
-export function TokenPicker({ chain, value, onPick, selected, onClear }: { chain: ChainKey; value: { symbol: string; address?: string | null }; onPick: (t: PickedToken) => void; selected?: PickedToken | null; onClear?: () => void }) {
+export function TokenPicker({ chain, value, onPick, selected, onClear, excludeAddress, excludeSymbol }: { chain: ChainKey; value: { symbol: string; address?: string | null }; onPick: (t: PickedToken) => void; selected?: PickedToken | null; onClear?: () => void; excludeAddress?: string | null; excludeSymbol?: string | null }) {
   const [q, setQ] = useState("");
   const [everywhere, setEverywhere] = useState(false);
   const popular = useQuery({ queryKey: ["targets", chain], queryFn: () => listTargets(CHAINS[chain].id), staleTime: 3600_000 });
@@ -89,9 +89,13 @@ export function TokenPicker({ chain, value, onPick, selected, onClear }: { chain
       ) : (
         <div className="no-scrollbar flex flex-wrap gap-1.5" role="radiogroup" aria-label="Popular tokens">
           {popular.isLoading && <Spinner />}
-          {(popular.data ?? []).slice(0, 24).map((t) => (
+          {(popular.data ?? []).filter((t) => {
+            if (excludeAddress && t.address.toLowerCase() === excludeAddress.toLowerCase()) return false;
+            if (excludeSymbol && t.symbol.toUpperCase() === excludeSymbol.toUpperCase()) return false;
+            return true;
+          }).slice(0, 24).map((t) => (
             <button key={t.address} role="radio" aria-checked={on(t.symbol, t.address)} onClick={() => onPick({ chain, address: t.address, symbol: t.symbol, decimals: t.decimals, logoURI: t.logoURI ?? null, priceUSD: t.priceUSD })}
-              className={`flex items-center gap-1.5 border py-1 pl-1 pr-2 text-[11px] font-bold ${on(t.symbol, t.address) ? "si-holo border-[var(--si-line-strong)] text-[var(--si-text)] shadow-[0_0_14px_-4px_rgba(127,220,255,.6)]" : "border-[var(--si-line)] text-[var(--si-muted)]"}`}>
+              className={`flex min-h-10 items-center gap-1.5 border px-2 py-2 text-[11px] font-bold ${on(t.symbol, t.address) ? "si-holo border-[var(--si-line-strong)] text-[var(--si-text)] shadow-[0_0_14px_-4px_rgba(127,220,255,.6)]" : "border-[var(--si-line)] text-[var(--si-muted)]"}`}>
               <TokenLogo src={t.logoURI} symbol={t.symbol} chain={chain} address={t.address} size={18} badge={false} />
               {t.symbol}
             </button>

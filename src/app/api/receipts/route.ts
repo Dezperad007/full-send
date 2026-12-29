@@ -14,7 +14,7 @@ const bodySchema = z.object({ id: z.string().min(1).max(80), names: z.boolean().
 export async function POST(req: Request) {
   const blocked = await guard(req, "receipts", 20);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   if (privateConfig.linkSecret.length < 32) return NextResponse.json({ error: "Receipts unavailable" }, { status: 503 });
   let raw: unknown;

@@ -324,6 +324,25 @@ export const dcaPlans = pgTable(
   (t) => [index("si_dca_plans_owner").on(t.owner), index("si_dca_plans_next").on(t.nextRunAt), index("si_dca_plans_status").on(t.status)],
 );
 
+/** v3.69 single-use SIWE and plan-approval nonces. Server-only. */
+export const authNonces = pgTable("si_auth_nonces", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  owner: text("owner"),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  consumedAt: bigint("consumed_at", { mode: "number" }),
+  payloadHash: text("payload_hash"),
+  usedKeys: text("used_keys"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("si_auth_nonces_exp").on(t.expiresAt)]);
+
+/** v3.69 per-wallet session version. Bumping it revokes every outstanding bearer token. */
+export const sessionState = pgTable("si_session_state", {
+  owner: text("owner").primaryKey(),
+  version: integer("version").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 /** One Fast DCA (or recorded CoW) execution attempt. Server-only. */
 export const dcaRuns = pgTable(
   "si_dca_runs",

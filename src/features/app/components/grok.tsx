@@ -26,9 +26,10 @@ function digest(w: WalletAssets) {
 }
 
 export function GrokBadge({ ai }: { ai: boolean | undefined }) {
+  if (!ai) return null;
   return (
-    <span className={cn("rounded-full border px-2 py-px font-mono text-[10px] font-semibold uppercase tracking-[.14em]", ai ? "si-holo border-[var(--si-violet)]/50 text-[var(--si-violet)]" : "border-[var(--si-line)] text-[var(--si-dim)]")}>
-      {ai ? "Grok" : "Local parser"}
+    <span className={cn("rounded-full border px-2 py-px font-mono text-[10px] font-semibold uppercase tracking-[.14em]", "si-holo border-[var(--si-violet)]/50 text-[var(--si-violet)]")}>
+      Grok
     </span>
   );
 }

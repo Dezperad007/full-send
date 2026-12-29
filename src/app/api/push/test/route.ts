@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const blocked = await guard(req, "push-test", 3);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
   const [ps, send] = await Promise.all([getPushStore(), webPushSender()]);
   if (!pushConfigured() || !ps || !send) return NextResponse.json({ error: "Push isn't configured on this deployment" }, { status: 503 });

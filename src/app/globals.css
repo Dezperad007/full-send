@@ -105,6 +105,22 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
     linear-gradient(var(--b), var(--b)) bottom right / 1px var(--s) no-repeat;
   opacity: .9;
 }
+/* Sound settings must stay position:absolute — .si-panel sets position:relative, which otherwise wins. */
+.si-sound-pop {
+  position: absolute !important;
+  right: 0;
+  left: auto;
+  width: min(14rem, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  background: #0a1428 !important;
+}
+@media (max-width: 420px) {
+  .si-sound-pop {
+    position: fixed !important;
+    top: 3.75rem;
+    right: 12px;
+  }
+}
 .si-panel::after { /* luminous top edge */
   content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(127, 220, 255, 0.8), transparent);
@@ -359,7 +375,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
     display: grid;
     grid-template-columns: 1.875rem minmax(0, 1fr) 1.875rem;
     align-items: center;
-    margin-inline: calc(-0.25rem - 1.875rem);
+    margin-inline: -0.25rem;
+  }
+  @media (min-width: 640px) {
+    .si-hscroll { margin-inline: calc(-0.25rem - 1.875rem); }
   }
   .si-hscroll-scroller { grid-column: 2; grid-row: 1; }
   .si-hscroll-btn[data-side="l"] { grid-column: 1; grid-row: 1; justify-self: center; }
@@ -478,6 +497,7 @@ body.si-has-actionbar #main { padding-bottom: calc(9rem + env(safe-area-inset-bo
   transition: box-shadow .35s var(--si-ease-spring, ease), transform .35s var(--si-ease-spring, ease);
 }
 .si-panel:focus-within { box-shadow: inset 0 1px 0 rgba(220, 240, 255, .09), inset 0 0 0 1px rgba(127, 200, 255, .14), 0 14px 44px -22px rgba(0,0,0,.95), 0 0 38px -16px rgba(56, 140, 255, .5); }
+.si-sound-pop.si-panel { background: #0a1428 !important; }
 .si-panel > header { min-height: 2.75rem; }
 .si-panel > header h2 { letter-spacing: .2em; color: color-mix(in srgb, var(--si-text) 72%, var(--si-muted)); }
 

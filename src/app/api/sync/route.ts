@@ -12,7 +12,7 @@ const NO_STORE = { "cache-control": "no-store" } as const;
 
 /** Everything here is keyed by the wallet in the signed session. The owner is NEVER read from the request body or query. */
 async function auth(req: Request) {
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return { ok: false, error: NextResponse.json({ error: "Sign in with your wallet to sync" }, { status: 401, headers: NO_STORE }) } as const;
   const store = await getWalletDataStore();
   if (!store) return { ok: false, error: NextResponse.json({ error: "Sync isn't configured on this deployment" }, { status: 503, headers: NO_STORE }) } as const;

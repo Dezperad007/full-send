@@ -38,4 +38,8 @@ done
 python3 "${LEAK_HASH:-$(dirname "$0")/leak-hash.py}" "$JS" "$S" || echo "LEAK FOUND (hash)"
 
 # Required before any alias switch: Privy modal must open for email/Google/wallet
+# puppeteer-core may live in NODE_PATH or the audit helper install at /tmp/pp.
+if [ -z "${NODE_PATH:-}" ] && [ -d /tmp/pp/node_modules ]; then
+  export NODE_PATH="/tmp/pp/node_modules${NODE_PATH:+:$NODE_PATH}"
+fi
 node "$(dirname "$0")/smoke-signin.mjs" "${SMOKE_URL:-$U}" || { echo "SIGN-IN SMOKE FAILED"; exit 1; }

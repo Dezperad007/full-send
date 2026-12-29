@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const blocked = await guard(req, "tx-track", 20);
   if (blocked) return blocked;
-  const owner = sessionAddress(req, privateConfig.sessionSecret);
+  const owner = await sessionAddress(req, privateConfig.sessionSecret);
   if (!owner) return NextResponse.json({ error: "Sign in with your wallet first" }, { status: 401 });
   const store = await getTrackStore();
   if (!store) return NextResponse.json({ error: "Tracking isn't configured on this deployment" }, { status: 503 });

@@ -23,6 +23,11 @@ export const dcaCreateSchema = z.object({
   capAmount: rawAmount,
   label: z.string().max(60).default(""),
   delegated: z.boolean().optional(),
+  /** Fresh EIP-712 approval of the exact Fast DCA terms. Required when engine is privy. */
+  planAuth: z.object({
+    nonce: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+    signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000),
+  }).optional(),
   cow: z.object({
     salt: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
     shed: addr,
