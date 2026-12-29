@@ -25,6 +25,7 @@ export function DeepLinks() {
     if (go === "send") setScreen({ name: "send" });
     else if (go === "swap") setScreen({ name: "swap" });
     else if (go === "trade") setScreen({ name: "trade" });
+    else if (go === "dca" || tab === "dca") setScreen({ name: "dca" });
     if (tab || go) { u.searchParams.delete("tab"); u.searchParams.delete("go"); window.history.replaceState(null, "", u.toString()); }
   }, [setTab, setScreen]);
   return null;

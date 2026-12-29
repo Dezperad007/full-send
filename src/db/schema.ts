@@ -86,6 +86,9 @@ export const pushSubs = pgTable("si_push_subs", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastOkAt: bigint("last_ok_at", { mode: "number" }),
+  lastErrorStatus: integer("last_error_status"),
+  lastErrorAt: bigint("last_error_at", { mode: "number" }),
 }, (t) => [index("si_push_subs_owner").on(t.owner)]);
 
 /** Referral codes → referrer address; click counter only. */
@@ -176,8 +179,20 @@ export const alertPrefs = pgTable("si_alert_prefs", {
   failedStuck: boolean("failed_stuck").notNull().default(true),
   /** v3.65: optional USD floor for a distinct "big payment" notice; null = off. */
   bigIncoming: text("big_incoming"),
+  dca: boolean("dca").notNull().default(true),
+  autoSend: boolean("auto_send").notNull().default(true),
+  txConfirmed: boolean("tx_confirmed").notNull().default(false),
+  earnConfirmed: boolean("earn_confirmed").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** Rate-limit / one-shot marks for notification digests and 24h waiting nudges. Server-only. */
+export const alertMarks = pgTable("si_alert_marks", {
+  owner: text("owner").notNull(),
+  kind: text("kind").notNull(),
+  key: text("key").notNull(),
+  at: bigint("at", { mode: "number" }).notNull(),
+}, (t) => [primaryKey({ name: "si_alert_marks_pk", columns: [t.owner, t.kind, t.key] })]);
 
 /** v3.42 Auto-pay execution history. Server-only (fullsend_app), FORCE RLS. */
 export const autopayRuns = pgTable("si_autopay_runs", {
@@ -237,7 +252,7 @@ export const pushSnoozes = pgTable("si_push_snoozes", {
 export const txTracks = pgTable("si_tx_tracks", {
   owner: text("owner").notNull(),
   hash: text("hash").notNull(),
-  kind: text("kind").notNull(),
+  kind: text("kind").notNull(), // send | swap | bridge | earn_deposit | earn_withdraw
   chainId: integer("chain_id").notNull(),
   toChainId: integer("to_chain_id"),
   symbol: text("symbol"),
@@ -301,6 +316,8 @@ export const dcaPlans = pgTable(
     cowShed: text("cow_shed"),
     cowOrderHash: text("cow_order_hash"),
     cowSetupTx: text("cow_setup_tx"),
+    cowSeenParts: integer("cow_seen_parts").notNull().default(0),
+    lastDigestAt: bigint("last_digest_at", { mode: "number" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

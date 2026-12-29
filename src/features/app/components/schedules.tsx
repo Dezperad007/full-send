@@ -15,7 +15,7 @@ import { CHAINS } from "@/features/app/lib/chains";
 import { fromBaseUnits, fmtAmount, shortAddr, toBaseUnits } from "@/features/app/lib/format";
 import { crewToLines } from "@/features/app/lib/crews";
 import { buildSpendPermission, describeCadence, nextRun, SPEND_PERMISSION_MANAGER, spendPermissionAbi, spendPermissionDomain, spendPermissionTypes, upcomingRuns, WEEKDAYS, zonedParts, zonedToUtc, type Cadence, type Freq } from "@/features/app/lib/schedule";
-import { PushToggle } from "@/features/app/components/push-toggle";
+import { GetAlertsPrompt, PushToggle } from "@/features/app/components/push-toggle";
 import { editSchedule, remoteBody, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
 import { overdueSchedules } from "@/features/app/lib/wallet-sync";
@@ -228,6 +228,7 @@ export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: 
   return (
     <Panel title={<span className="flex items-center gap-1.5"><Repeat className="size-3.5" aria-hidden /> Schedule this send</span>}>
       <div className="si-sched space-y-4 p-4 text-xs">
+        <GetAlertsPrompt account={props.account} />
         <div className="flex items-center gap-2">
           <p className="si-tele flex-1">{legs} RECIPIENT{legs === 1 ? "" : "S"} · {new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size} TOKEN{new Set(props.lines.map((l) => `${l.asset.chainId}:${l.asset.symbol}`)).size === 1 ? "" : "S"} · {new Set(props.lines.map((l) => l.asset.chain)).size} CHAIN{new Set(props.lines.map((l) => l.asset.chain)).size === 1 ? "" : "S"}</p>
           {crews.length > 0 && props.onAddLines && (
@@ -299,7 +300,7 @@ export function ScheduleComposerInner(props: { lines: TransferLine[]; initial?: 
         {reviewing && effMode === "permission" && preview.schedules.length > 0 ? (
           <AutoPayApproval s={approvalSummary(preview.schedules, tz)} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
         ) : reviewing && effMode === "delegated" && preview.schedules.length > 0 ? (
-          <AutoSendApproval legs={preview.schedules} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} />
+          <AutoSendApproval legs={preview.schedules} busy={save.isPending} error={save.error ? (save.error as Error).message : null} onBack={() => setReviewing(false)} onApprove={() => save.mutate()} account={props.account} />
         ) : (
           <Btn id={props.saveId} variant="outline" className="w-full" reason={props.isDemo ? "Scheduling is off in demo." : mode === "delegated" && !autoSendReady ? "Auto-send isn't available yet — save as a reminder instead." : preview.errors[0] ?? (!preview.schedules.length ? "Add a recipient and amount first." : null)} loading={save.isPending} onClick={() => (effMode === "permission" || effMode === "delegated" ? setReviewing(true) : save.mutate())}>
             <CalendarClock className="size-4" aria-hidden /> {props.isDemo ? "Scheduling is off in demo" : effMode === "permission" ? "Review Auto-pay" : effMode === "delegated" ? "Review Auto-send" : `Save schedule${legs > 1 ? ` · ${legs} recipients` : ""}`}
@@ -457,7 +458,7 @@ export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenA
     },
   });
 
-  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><Empty art="plans" title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
+  if (!mine.length) return <Panel title="Scheduled"><SyncHint /><div className="px-3 pt-2"><GetAlertsPrompt account={account} /></div><Empty art="plans" title="Nothing scheduled" body={<>Try asking Grok: <i>“send 10 USDC to alice.eth every other Friday at 9am”</i>, or tick <b>Repeat</b> on any send — one or many recipients.</>} /></Panel>;
 
   const err = toggle.error || cancel.error;
   return (
@@ -483,6 +484,7 @@ export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenA
           </div>
         </div>
       )}
+      <GetAlertsPrompt account={account} />
       <PushToggle account={account} synced={mine.some((s) => !!s.remoteId)} dueCount={due.length} />
       {msg && <div className="px-2"><Notice tone="warn">{msg}</Notice></div>}
       {err && <div className="px-2"><Notice tone="error">{(err as Error).message}</Notice></div>}

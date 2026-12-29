@@ -7,6 +7,8 @@ import { editPatch } from "@/lib/server/schedule-edit";
 import { guard } from "@/lib/server/guard";
 import { getStore } from "@/lib/server/schedule-store";
 import { sessionAddress } from "@/lib/server/session";
+import { notifyOwner } from "@/lib/server/notify";
+import { PUSH_COPY } from "@/features/app/lib/push-messages";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +54,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     }
     case "resume": if (row.status === "revoked") return NextResponse.json({ error: "Revoked schedules can't resume" }, { status: 409 });
       await store.update(id, { status: "active", nextRunAt: nextRun(row.cadence as Cadence, now), dueSince: null }); break;
-    case "revoke": await store.update(id, { status: "revoked", dueSince: null, permission: null }); break;
+    case "revoke":
+      await store.update(id, { status: "revoked", dueSince: null, permission: null });
+      if (row.mode === "delegated") void notifyOwner(owner, PUSH_COPY.autoSendStopped(), "autoSend");
+      break;
     case "done": {
       const runs = row.runs + 1;
       const finished = row.maxRuns != null && runs >= row.maxRuns;

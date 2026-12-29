@@ -23,13 +23,22 @@ export type AlertPrefs = {
   failedStuck: boolean;
   /** Optional USD floor for a distinct "big payment" notice; null = off. */
   bigIncoming: string | null;
+  /** Fast DCA + CoW TWAP events. Default on. */
+  dca: boolean;
+  /** Privy Auto-send events. Default on. */
+  autoSend: boolean;
+  /** Send / swap / bridge confirmed. Default off. */
+  txConfirmed: boolean;
+  /** Earn deposit / withdraw confirmed. Default off. */
+  earnConfirmed: boolean;
   updatedAt: number;
 };
 
 export const DEFAULT_ALERTS = (owner: string, now = Date.now()): AlertPrefs => ({
   owner: owner.toLowerCase(), received: false, due: true, tz: "America/New_York",
   quietStart: null, quietEnd: null, minAmount: "1", cursorMs: now, fid: null,
-  bridgeLanded: true, failedStuck: true, bigIncoming: null, updatedAt: now,
+  bridgeLanded: true, failedStuck: true, bigIncoming: null,
+  dca: true, autoSend: true, txConfirmed: false, earnConfirmed: false, updatedAt: now,
 });
 
 const STABLE = new Set(["USDC", "USDT", "DAI", "EURC", "USDS", "USDBC", "PYUSD", "USDE", "WETH", "ETH"]);
@@ -62,12 +71,24 @@ export function receivableItems(items: ActivityItem[], cursorMs: number, minAmou
   });
 }
 
+/** Generic received-funds copy. Never includes amounts, token quantities, or addresses. */
 export function formatReceivedBody(items: ActivityItem[]): string {
-  const n = items.length;
-  const first = items[0];
-  let units = 0;
-  try { units = Number(BigInt(first.amount)) / 10 ** first.decimals; } catch { /* */ }
-  const amt = units >= 1000 ? units.toLocaleString("en-US", { maximumFractionDigits: 0 }) : String(Number(units.toPrecision(6)));
-  if (n === 1) return `You received ${amt} ${first.symbol}. Open Full Send to review.`;
-  return `You received ${n} payments (latest ${amt} ${first.symbol}). Open Full Send to review.`;
+  return items.length <= 1
+    ? "Funds arrived in your wallet. Open Full Send to review."
+    : "Several payments arrived in your wallet. Open Full Send to review.";
+}
+
+export type AlertCategory = "received" | "due" | "bridgeLanded" | "failedStuck" | "dca" | "autoSend" | "txConfirmed" | "earnConfirmed";
+
+export function prefAllows(p: AlertPrefs | null | undefined, cat: AlertCategory): boolean {
+  const d = p ?? DEFAULT_ALERTS("0x0");
+  if (cat === "received") return !!d.received;
+  if (cat === "due") return d.due !== false;
+  if (cat === "bridgeLanded") return d.bridgeLanded !== false;
+  if (cat === "failedStuck") return d.failedStuck !== false;
+  if (cat === "dca") return d.dca !== false;
+  if (cat === "autoSend") return d.autoSend !== false;
+  if (cat === "txConfirmed") return !!d.txConfirmed;
+  if (cat === "earnConfirmed") return !!d.earnConfirmed;
+  return false;
 }

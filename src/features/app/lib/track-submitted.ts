@@ -4,7 +4,7 @@ import type { ExecLine } from "@/features/app/lib/types";
 
 export type TrackSubmit = {
   hash: string;
-  kind: "send" | "swap" | "bridge";
+  kind: "send" | "swap" | "bridge" | "earn_deposit" | "earn_withdraw";
   chainId: number;
   toChainId?: number | null;
   symbol?: string | null;

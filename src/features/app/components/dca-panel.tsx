@@ -20,6 +20,7 @@ import { screenAtom, privyAuthAtom, privyBootAtom } from "@/features/app/state/a
 import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { TokenPicker, type PickedToken } from "@/features/app/components/token-picker";
 import { Btn, Notice, Panel, Spinner } from "@/features/app/components/ui";
+import { GetAlertsPrompt } from "@/features/app/components/push-toggle";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 
 const FREQ_LABEL: Record<DcaFreq, string> = { "1m": "1 min", "5m": "5 min", "15m": "15 min", "1h": "Hourly", daily: "Daily", weekly: "Weekly" };
@@ -193,6 +194,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
       {status.data && !status.data.fast && (
         <Notice tone="warn"><span className="break-words">{status.data.message}</span></Notice>
       )}
+      <GetAlertsPrompt account={account} />
 
       <Panel title="New DCA plan">
         <div className="space-y-3 p-4">
