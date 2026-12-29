@@ -375,7 +375,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
     display: grid;
     grid-template-columns: 1.875rem minmax(0, 1fr) 1.875rem;
     align-items: center;
-    margin-inline: calc(-0.25rem - 1.875rem);
+    margin-inline: -0.25rem;
+  }
+  @media (min-width: 640px) {
+    .si-hscroll { margin-inline: calc(-0.25rem - 1.875rem); }
   }
   .si-hscroll-scroller { grid-column: 2; grid-row: 1; }
   .si-hscroll-btn[data-side="l"] { grid-column: 1; grid-row: 1; justify-self: center; }
