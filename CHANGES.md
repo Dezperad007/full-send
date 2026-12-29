@@ -1,3 +1,18 @@
+# v3.68 — Unified Auto-DCA (preview)
+
+**Asked:** one Auto-DCA UI with CoW Protocol TWAP as the default engine and Privy Fast DCA for 1-minute / small-cap / long-tail plans.
+
+- **CoW TWAP (default):** any connected EVM wallet on CoW TWAP chains. Encoded with viem (ComposableCoW + ComposableCowPoller + CoW Shed `executeOwnHooks`). Native ETH is wrapped to WETH first. Exact Poller approval, active/past tracking, on-chain cancel.
+- **Privy Fast DCA:** embedded-wallet users can opt in to a revocable delegated signer (`useHeadlessDelegatedActions` / `delegateWallet`) with per-plan caps, max buys, expiry, and one-tap Revoke. Server cron `/api/cron/dca` claims each due row atomically, advances `nextRunAt`, quotes LI.FI, enforces slippage/cap/expiry, and stamps Base Builder Code `bc_bllid3hk` via `attributeData`.
+- **Routing:** CoW when the chain, interval (≥5m), slice minimum, and token pair allow it. Otherwise Fast DCA, with the engine named on the review screen.
+- **Mobile polish:** frequency buttons wrap in a 3-column grid down to 320px, the Auto DCA header and status banner no longer clip, the Home card subtitle is “Recurring buys on a schedule”, Fast DCA status copy is plain language with no repeated CoW line, and eligibility reasons render as separate bullets.
+- **Plain-English safety copy:** Auto DCA and Auto-pay screens say Full Send never sees your private key, spending is capped and never unlimited, coins and recipients stay locked to what you set, and you can pause, cancel, or revoke in one tap. Auto-pay itself stays off unless already enabled on the deployment.
+- **Ops:** Drizzle + `drizzle/0020_si_dca.sql` (FORCE RLS). 1-minute ticks come from Supabase `pg_cron`, not `vercel.json` (Hobby stays daily-only). Missing `PRIVY_AUTHORIZATION_KEY` degrades Fast DCA with a clear status; CoW keeps working.
+- **Schedule form on small phones:** cadence buttons wrap into a 3-column grid so Custom stays visible at 320px, and the save button label fits on one line.
+- **Privy Auto-send:** Full Send wallet users can opt into capped automatic scheduled sends. Each schedule requires a per-run amount, a hard total cap (≤ amount × max sends), a finite max send count, and an end date within a year. Recipients, token, and chain stay locked. The runner claims each due row and advances `nextRunAt` before sending an exact native or ERC-20 transfer (never an unlimited approval), and stamps Base Builder Code on Base token transfers. `/api/cron/dca` runs these on the same 1-minute Supabase job. Coinbase Auto-pay stays off. Missing `PRIVY_AUTHORIZATION_KEY` leaves reminders working.
+- Tests: `tests/dca.test.ts`, `tests/auto-send.test.ts`. Migration `drizzle/0021_si_auto_send.sql`.
+- **Rollback:** v3.67.2.
+
 # v3.67.2 — Trading reliability fixes (preview)
 
 **Asked:** fix Farcaster multi-send fallback, sequential multi-token swap quote refresh, pre-sign simulation false positive, and multi-recipient balance warning.

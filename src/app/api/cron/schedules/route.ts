@@ -12,6 +12,8 @@ import { notifyFid } from "@/lib/server/fc-notify";
 import { cronAuthorized } from "@/lib/server/session";
 import { tickTracks } from "@/lib/server/tx-track";
 import { verifyQstash } from "@/lib/server/qstash";
+import { runDueAutoSend } from "@/lib/server/auto-send-runner";
+import { privyFastConfigured } from "@/lib/server/privy-wallet";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,6 +27,7 @@ async function tick() {
   const due = await store.due(now, 50);
   const runs = await getRunStore();
   const report = await runDue(store, now, liveExecutor(), 50, runs ? (e) => runs.add({ id: crypto.randomUUID(), owner: e.owner, scheduleId: e.scheduleId, label: e.label.slice(0, 80), chainId: e.chainId, symbol: e.symbol, decimals: e.decimals, amount: e.amount, recipient: e.recipient, status: e.status, tx: e.tx ?? null, spendTx: e.spendTx ?? null, error: e.error?.slice(0, 300) ?? null, at: e.at }) : undefined);
+  const autoSend = privyFastConfigured() ? await runDueAutoSend(store, now) : [];
   // Push a nudge for reminders that just became due (never executes anything).
   const owners = new Map<string, number>();
   for (const r of report) if (r.outcome === "reminded") { const o = due.find((d) => d.id === r.id)?.owner; if (o) owners.set(o, (owners.get(o) ?? 0) + 1); }
@@ -72,7 +75,7 @@ async function tick() {
     }
   }
   const tracks = await tickTracks(now);
-  return NextResponse.json({ ok: true, ran: report.length, push, ahead, snoozed, fc, autopay: { notified: autopayNotified }, tracks, executed: report.filter((r) => r.outcome === "executed").length, failed: report.filter((r) => r.outcome === "failed").length, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
+  return NextResponse.json({ ok: true, ran: report.length, push, ahead, snoozed, fc, autopay: { notified: autopayNotified }, autoSend: { ran: autoSend.length, executed: autoSend.filter((r) => r.outcome === "executed" || r.outcome === "done").length }, tracks, executed: report.filter((r) => r.outcome === "executed").length, failed: report.filter((r) => r.outcome === "failed").length, report: report.map((r) => ({ id: r.id, outcome: r.outcome })) });
 }
 
 /**

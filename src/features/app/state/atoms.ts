@@ -32,7 +32,8 @@ export type Screen =
   | { name: "home" }
   | { name: "send"; prefill?: TransferLine[]; note?: string; schedule?: Cadence | null; fromSchedule?: string; /** Quick send from Contacts: who, without amounts. */ recipients?: ResolvedRecipient[] }
   | { name: "swap"; prefill?: SwapPrefill; note?: string }
-  | { name: "trade" };
+  | { name: "trade" }
+  | { name: "dca" };
 
 export type SwapPrefill = {
   amounts: Record<string, string>;

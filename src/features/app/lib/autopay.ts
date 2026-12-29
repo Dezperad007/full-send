@@ -47,7 +47,7 @@ export function approvalSummary(list: LocalSchedule[], tz?: string): ApprovalSum
     cadence: describeCadence(first.cadence),
     endsOn: new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: tz }).format(end),
     signatures: list.length,
-    revokeNote: "Revoke any time in this app (Scheduled → Revoke Auto-pay) or from your wallet. Pausing stops payments immediately.",
+    revokeNote: "Full Send never sees your private key. Spending is capped and never unlimited. Only the people and token you set can be paid. You can Revoke Auto-pay in one tap from Plans.",
   };
 }
 

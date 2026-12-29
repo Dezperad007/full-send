@@ -253,7 +253,7 @@ describe("v3.42 approval UI renders every disclosed term", async () => {
   it("approval card lists token, cap, recipients, end date, revoke; badge says Auto-pay", () => {
     const s = approvalSummary([{ id: "1", mode: "permission", chain: "base", chainId: 8453, token: USDC, symbol: "USDC", decimals: 6, amount: "10000000", recipient: { input: "bob", address: BOB, label: "bob", source: "address" }, cadence, createdAt: NOW, expiresAt: NOW + 30 * 86400_000, nextRunAt: NOW, runs: 0, status: "active" } as LocalSchedule], "UTC");
     const html = renderToStaticMarkup(createElement(AutoPayApproval, { s, busy: false, error: null, onApprove: () => {}, onBack: () => {} }));
-    for (const t of ["Approve Auto-pay", "USDC on Base", "10 USDC per week", "bob", "Approve &amp; sign", "Revoke", "enforced onchain"]) expect(html).toContain(t);
+    for (const t of ["Approve Auto-pay", "USDC on Base", "10 USDC per week", "bob", "Approve &amp; sign", "Revoke", "never sees your private key", "never unlimited"]) expect(html).toContain(t);
     expect(renderToStaticMarkup(createElement(AutoPayBadge))).toContain("Auto-pay");
   });
 });

@@ -11,6 +11,7 @@ export interface ScheduleStore {
   insert(row: NewSchedule): Promise<void>;
   update(id: string, patch: Partial<ScheduleRow>): Promise<void>;
   due(now: number, limit: number): Promise<ScheduleRow[]>;
+  dueDelegated(now: number, limit: number): Promise<ScheduleRow[]>;
   /** Active schedules whose next run falls in (from, to] — used for the "due in about an hour" heads-up. */
   upcoming(from: number, to: number, limit: number): Promise<ScheduleRow[]>;
   /** Atomic compare-and-set on nextRunAt: true only for the one caller that wins this run (overlapping schedulers). */
@@ -26,11 +27,12 @@ export function memoryStore(): ScheduleStore {
     async list(owner) { return [...rows.values()].filter((r) => r.owner === owner); },
     async get(id) { return rows.get(id) ?? null; },
     async insert(row) {
-      rows.set(row.id, { label: "", recipientLabel: "", groupId: null, groupLabel: null, updatedAt: new Date(), permission: null, status: "active", runs: 0, maxRuns: null, dueSince: null, lastTx: null, lastError: null, createdAt: new Date(), ...row } as ScheduleRow);
+      rows.set(row.id, { label: "", recipientLabel: "", groupId: null, groupLabel: null, updatedAt: new Date(), permission: null, status: "active", runs: 0, maxRuns: null, totalCap: null, spent: "0", delegated: false, dueSince: null, lastTx: null, lastError: null, createdAt: new Date(), ...row } as ScheduleRow);
     },
     async update(id, patch) { const r = rows.get(id); if (r) rows.set(id, { ...r, ...patch }); },
     async claim(id, expected, patch) { const r = rows.get(id); if (!r || r.status !== "active" || r.nextRunAt !== expected) return false; rows.set(id, { ...r, ...patch }); return true; },
     async due(now, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
+    async dueDelegated(now, limit) { return [...rows.values()].filter((r) => r.mode === "delegated" && r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
     async upcoming(from, to, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt > from && r.nextRunAt <= to).slice(0, limit); },
   };
 }
@@ -52,6 +54,7 @@ export async function getStore(): Promise<ScheduleStore | null> {
       return r.length === 1;
     },
     async due(now, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), lte(schedules.nextRunAt, now))).limit(limit); },
+    async dueDelegated(now, limit) { return db.select().from(schedules).where(and(eq(schedules.mode, "delegated"), eq(schedules.status, "active"), lte(schedules.nextRunAt, now))).limit(limit); },
     async upcoming(from, to, limit) { return db.select().from(schedules).where(and(eq(schedules.status, "active"), gt(schedules.nextRunAt, from), lte(schedules.nextRunAt, to))).limit(limit); },
   };
   return _store;

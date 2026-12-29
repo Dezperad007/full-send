@@ -31,7 +31,7 @@ export type Cadence = z.infer<typeof cadenceSchema>;
 const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 
 export const scheduleCreateSchema = z.object({
-  mode: z.enum(["reminder", "permission"]),
+  mode: z.enum(["reminder", "permission", "delegated"]),
   label: z.string().max(60).default(""),
   /** Multi-recipient schedule: every leg shares a groupId + cadence; due legs are surfaced as ONE batch. */
   groupId: z.string().regex(/^[A-Za-z0-9_-]{4,40}$/).nullable().optional(),
@@ -48,6 +48,10 @@ export const scheduleCreateSchema = z.object({
   /** Unix seconds. Hard cap 1 year. */
   expiresAt: z.coerce.number().int().positive(),
   /** Smart-wallet mode: the signed spend permission (validated server side). */
+  /** Privy Auto-send: finite max runs and a hard total cap. Required when mode is delegated. */
+  maxRuns: z.coerce.number().int().min(1).max(366).nullable().optional(),
+  totalCap: z.string().regex(/^[1-9]\d{0,40}$/).nullable().optional(),
+  delegated: z.boolean().optional(),
   permission: z
     .object({
       signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000),

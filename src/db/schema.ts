@@ -47,7 +47,7 @@ export const schedules = pgTable(
   {
     id: text("id").primaryKey(),
     owner: text("owner").notNull(),
-    mode: text("mode").notNull(), // reminder | permission
+    mode: text("mode").notNull(), // reminder | permission | delegated
     label: text("label").notNull().default(""),
     chainId: integer("chain_id").notNull(),
     token: text("token").notNull(),
@@ -64,6 +64,10 @@ export const schedules = pgTable(
     status: text("status").notNull().default("active"), // active | paused | revoked | done
     runs: integer("runs").notNull().default(0),
     maxRuns: integer("max_runs"),
+    /** Privy Auto-send: hard total cap in base units. Null for reminder / Coinbase Auto-pay. */
+    totalCap: text("total_cap"),
+    spent: text("spent").notNull().default("0"),
+    delegated: boolean("delegated").notNull().default(false),
     expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
     nextRunAt: bigint("next_run_at", { mode: "number" }).notNull(),
     dueSince: bigint("due_since", { mode: "number" }),
@@ -260,3 +264,62 @@ export const usageSeen = pgTable("si_usage_seen", {
   day: date("day").notNull().default("1970-01-01"),
   hash: text("hash").notNull(),
 }, (t) => [primaryKey({ name: "si_usage_seen_pk", columns: [t.kind, t.day, t.hash] })]);
+
+/**
+ * Unified Auto-DCA plans. CoW TWAP rows are a tracker (execution stays on CoW).
+ * Privy Fast rows are executed by /api/cron/dca. Never holds keys.
+ */
+export const dcaPlans = pgTable(
+  "si_dca_plans",
+  {
+    id: text("id").primaryKey(),
+    owner: text("owner").notNull(),
+    engine: text("engine").notNull(), // cow | privy
+    label: text("label").notNull().default(""),
+    chainId: integer("chain_id").notNull(),
+    sellToken: text("sell_token").notNull(),
+    sellSymbol: text("sell_symbol").notNull(),
+    sellDecimals: integer("sell_decimals").notNull(),
+    buyToken: text("buy_token").notNull(),
+    buySymbol: text("buy_symbol").notNull(),
+    buyDecimals: integer("buy_decimals").notNull(),
+    amount: text("amount").notNull(),
+    freq: text("freq").notNull(),
+    maxRuns: integer("max_runs").notNull(),
+    runs: integer("runs").notNull().default(0),
+    spent: text("spent").notNull().default("0"),
+    capAmount: text("cap_amount").notNull(),
+    slippageBps: integer("slippage_bps").notNull().default(50),
+    minBuyAmount: text("min_buy_amount").notNull().default("0"),
+    status: text("status").notNull().default("active"), // active | paused | cancelled | done | revoked
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+    nextRunAt: bigint("next_run_at", { mode: "number" }).notNull(),
+    lastTx: text("last_tx"),
+    lastError: text("last_error"),
+    delegated: boolean("delegated").notNull().default(false),
+    cowSalt: text("cow_salt"),
+    cowShed: text("cow_shed"),
+    cowOrderHash: text("cow_order_hash"),
+    cowSetupTx: text("cow_setup_tx"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("si_dca_plans_owner").on(t.owner), index("si_dca_plans_next").on(t.nextRunAt), index("si_dca_plans_status").on(t.status)],
+);
+
+/** One Fast DCA (or recorded CoW) execution attempt. Server-only. */
+export const dcaRuns = pgTable(
+  "si_dca_runs",
+  {
+    id: text("id").primaryKey(),
+    planId: text("plan_id").notNull(),
+    owner: text("owner").notNull(),
+    status: text("status").notNull(), // claimed | executed | failed | skipped
+    sellAmount: text("sell_amount").notNull(),
+    buyAmount: text("buy_amount"),
+    tx: text("tx"),
+    error: text("error"),
+    at: bigint("at", { mode: "number" }).notNull(),
+  },
+  (t) => [index("si_dca_runs_plan").on(t.planId), index("si_dca_runs_owner").on(t.owner)],
+);
