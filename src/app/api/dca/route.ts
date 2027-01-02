@@ -7,7 +7,7 @@ import { firstDcaRunAt, MAX_DCA_PLANS_PER_OWNER, MAX_DCA_SECONDS } from "@/featu
 import { guard } from "@/lib/server/guard";
 import { getDcaStore, publicDcaPlan } from "@/lib/server/dca-store";
 import { sessionAddress } from "@/lib/server/session";
-import { livePrivyWallet, privyFastConfigured } from "@/lib/server/privy-wallet";
+import { livePrivyWallet, privyFastConfigured, resolveFastDcaSpend } from "@/lib/server/privy-wallet";
 import { verifyFastDcaPlan } from "@/lib/server/plan-auth";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +49,8 @@ export async function POST(req: Request) {
   }
   if (s.engine === "privy") {
     if (!s.planAuth) return NextResponse.json({ error: "Approve this Fast DCA plan in your wallet first" }, { status: 400 });
-    const walletId = await livePrivyWallet().lookupWalletId(a.owner);
-    if (!walletId) return NextResponse.json({ error: "Fast DCA needs a Full Send wallet created when you sign in" }, { status: 400 });
+    const spend = await resolveFastDcaSpend(livePrivyWallet(), a.owner);
+    if (!spend) return NextResponse.json({ error: "Fast DCA needs a Full Send wallet. Sign in again so Full Send can create it." }, { status: 400 });
     const signed = await verifyFastDcaPlan({
       owner: a.owner, chainId: s.chainId, sellToken: s.sellToken, buyToken: s.buyToken,
       amount: s.amount, capAmount: s.capAmount, maxRuns: s.maxRuns, expiresAt: s.expiresAt, proof: s.planAuth,

@@ -5,12 +5,47 @@ import { clientEnv } from "@/config/client-env";
 
 export type PrivySendResult = { hash: `0x${string}` };
 
+export type PrivySpendWallet = { walletId: string; address: string };
+
 export type PrivyWalletClient = {
   configured: boolean;
   missing: string[];
   lookupWalletId(address: string): Promise<string | null>;
+  /** Embedded Full Send wallet that Fast DCA spends from. Session owner may be an external wallet. */
+  resolveSpendWallet?(sessionOwner: string): Promise<PrivySpendWallet | null>;
   sendTransaction(p: { walletId: string; chainId: number; to: `0x${string}`; data: `0x${string}`; value: bigint }): Promise<PrivySendResult>;
 };
+
+const ADDR = /^0x[0-9a-fA-F]{40}$/;
+
+function isPrivyEmbedded(a: { type?: unknown; wallet_client?: unknown; wallet_client_type?: unknown; walletClientType?: unknown; chain_type?: unknown; chainType?: unknown }): boolean {
+  if (a.type !== "wallet") return false;
+  const client = String(a.wallet_client_type ?? a.walletClientType ?? a.wallet_client ?? "");
+  if (client !== "privy" && client !== "privy-v2") return false;
+  const chain = a.chain_type ?? a.chainType;
+  return chain === undefined || chain === "ethereum";
+}
+
+/** Embedded Ethereum wallet on a Privy user object. Pure — unit tested. */
+export function embeddedEthereumAddressFromPrivyUser(user: unknown): string | null {
+  const u = user as { linked_accounts?: unknown; frozen_at?: unknown } | null;
+  if (!u || typeof u !== "object" || !Array.isArray(u.linked_accounts) || (typeof u.frozen_at === "number" && u.frozen_at > 0)) return null;
+  for (const raw of u.linked_accounts) {
+    const a = raw as { type?: unknown; address?: unknown; wallet_client?: unknown; wallet_client_type?: unknown; walletClientType?: unknown; chain_type?: unknown; chainType?: unknown };
+    if (!a || typeof a.address !== "string" || !ADDR.test(a.address) || !isPrivyEmbedded(a)) continue;
+    return a.address.toLowerCase();
+  }
+  return null;
+}
+
+export async function resolveFastDcaSpend(
+  privy: PrivyWalletClient,
+  sessionOwner: string,
+): Promise<PrivySpendWallet | null> {
+  if (privy.resolveSpendWallet) return privy.resolveSpendWallet(sessionOwner);
+  const walletId = await privy.lookupWalletId(sessionOwner);
+  return walletId ? { walletId, address: sessionOwner.toLowerCase() } : null;
+}
 
 /** RFC 8785 JSON canonicalization for the Privy authorization payload (plain objects/arrays only). */
 export function canonicalize(value: unknown): string {
@@ -51,23 +86,42 @@ function basicAuth(): string {
 let injected: PrivyWalletClient | null = null;
 export function _setPrivyWalletClient(c: PrivyWalletClient | null) { injected = c; }
 
+async function lookupWalletIdLive(address: string, missing: string[]): Promise<string | null> {
+  if (missing.length) return null;
+  const r = await fetch("https://api.privy.io/v1/wallets/address", {
+    method: "POST",
+    headers: { authorization: basicAuth(), "privy-app-id": clientEnv.privyAppId, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ address }),
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  if (!r?.ok) return null;
+  const j = (await r.json().catch(() => null)) as { id?: string } | null;
+  return typeof j?.id === "string" && j.id ? j.id : null;
+}
+
 export function livePrivyWallet(): PrivyWalletClient {
   if (injected) return injected;
   const missing = privyFastMissing();
   return {
     configured: missing.length === 0,
     missing,
-    async lookupWalletId(address) {
+    lookupWalletId: (address) => lookupWalletIdLive(address, missing),
+    async resolveSpendWallet(sessionOwner) {
       if (missing.length) return null;
-      const r = await fetch("https://api.privy.io/v1/wallets/address", {
+      const owner = sessionOwner.toLowerCase();
+      const direct = await lookupWalletIdLive(owner, missing);
+      if (direct) return { walletId: direct, address: owner };
+      const r = await fetch("https://api.privy.io/v1/users/wallet/address", {
         method: "POST",
         headers: { authorization: basicAuth(), "privy-app-id": clientEnv.privyAppId, "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ address }),
+        body: JSON.stringify({ address: owner }),
         signal: AbortSignal.timeout(8_000),
       }).catch(() => null);
       if (!r?.ok) return null;
-      const j = (await r.json().catch(() => null)) as { id?: string } | null;
-      return typeof j?.id === "string" && j.id ? j.id : null;
+      const embedded = embeddedEthereumAddressFromPrivyUser(await r.json().catch(() => null));
+      if (!embedded) return null;
+      const walletId = await lookupWalletIdLive(embedded, missing);
+      return walletId ? { walletId, address: embedded } : null;
     },
     async sendTransaction({ walletId, chainId, to, data, value }) {
       if (missing.length) throw new Error("Privy Fast DCA is not configured");

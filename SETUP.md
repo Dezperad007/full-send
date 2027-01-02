@@ -82,7 +82,7 @@ Farcaster-only features (cast/share, fid context) hide themselves outside a mini
 2. **Login methods**: enable Email, Google, Apple, External wallets (optionally Farcaster).
    - Google/Apple work with Privy's default OAuth credentials; for production add your own (Google Cloud OAuth client / Apple Services ID) under *Login methods → Socials*.
 3. **Domains / allowed origins** (*Configuration → App settings → Domains*): add `http://localhost:3000`, your production domain, and preview domains. Mobile redirect/OAuth will fail on unlisted origins.
-4. **Embedded wallets**: enable Ethereum; the app requests `createOnLogin: "users-without-wallets"` (users who log in with an external wallet don't get one).
+4. **Embedded wallets**: enable Ethereum; the app requests `createOnLogin: "all-users"` so people who sign in with Coinbase Wallet or another external wallet also get a Full Send wallet for Fast DCA. In the Privy dashboard, set **Automatically create embedded wallets on login** to **All users** (the dashboard can override the app config). Existing sessions create the wallet on the next visit via `createWallet`.
 5. **Smart wallets**: *Wallet infrastructure → Smart wallets* → enable, pick a type (Kernel/ZeroDev, Coinbase Smart Wallet, Safe, Light Account, Biconomy, Thirdweb), and **add every chain you want** (at least Base) with bundler + optional paymaster URLs. Chains not configured fail clearly at signing ("Smart wallet not enabled on chain …").
 6. **Gas sponsorship**: set a paymaster per chain there, then list those chain ids in `NEXT_PUBLIC_PRIVY_SPONSORED_CHAIN_IDS` so the review screen shows "gasless".
 7. WalletConnect: set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (passed to Privy as `walletConnectCloudProjectId`).

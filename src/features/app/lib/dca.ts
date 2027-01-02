@@ -107,6 +107,18 @@ export function firstDcaRunAt(freq: DcaFreq, now: number): number {
   return freq === "1m" ? now : now + intervalMs(freq);
 }
 
+/**
+ * Plan expiry from cadence × max buys, plus one interval of slack (at least 1 hour).
+ * Daily/weekly plans keep a 1-day cushion. Always capped at the existing 1-year rule.
+ */
+export function dcaExpiresAt(freq: DcaFreq, maxRuns: number, now: number): number {
+  const runs = Math.max(1, Math.floor(maxRuns) || 1);
+  const span = runs * intervalMs(freq);
+  const slack = Math.max(intervalMs(freq), 60 * 60_000);
+  const cushion = intervalMs(freq) >= 86_400_000 ? 86_400_000 : slack;
+  return Math.min(now + span + cushion, now + MAX_DCA_SECONDS * 1000);
+}
+
 export function cowMinSliceUsd(chainId: number): number | null {
   return COW_MIN_SLICE_USD[chainId] ?? null;
 }
@@ -161,7 +173,7 @@ export function routeDca(i: DcaRouteInput): DcaRoute {
   }
   if (i.cowQuoted === false) cowBlockers.push("CoW has no route for this pair right now.");
 
-  if (!i.privyEmbedded) privyBlockers.push("Fast DCA needs a Full Send wallet created when you sign in.");
+  if (!i.privyEmbedded) privyBlockers.push("Fast DCA needs your Full Send wallet.");
   if (!i.privyFastReady) privyBlockers.push("Fast DCA is not enabled on this deployment yet.");
   if (i.sliceUsd > 0 && i.sliceUsd + 1e-9 < MIN_PRIVY_SLICE_USD) privyBlockers.push(`Each Fast DCA buy must be at least $${MIN_PRIVY_SLICE_USD}.`);
 
@@ -175,6 +187,10 @@ export function routeDca(i: DcaRouteInput): DcaRoute {
   } else if (eligiblePrivy) {
     engine = "privy";
     reasons.push("This plan uses Fast DCA for quicker or smaller buys. Full Send can place only the buys you approve.");
+    reasons.push(...cowBlockers);
+  } else if (i.freq === "1m") {
+    reasons.push("1-minute buys run from your Full Send wallet. Add USDC to it to start.");
+    reasons.push(...privyBlockers);
     reasons.push(...cowBlockers);
   } else {
     reasons.push(...cowBlockers, ...privyBlockers);

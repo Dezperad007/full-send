@@ -6,7 +6,7 @@ import { isNativeToken } from "@/features/app/lib/dca";
 import { serverClient } from "@/lib/server/chain-client";
 import type { DcaPlanRow, DcaStore } from "@/lib/server/dca-store";
 import { quoteDcaSwap, type DcaQuote } from "@/lib/server/dca-quote";
-import { livePrivyWallet, type PrivyWalletClient } from "@/lib/server/privy-wallet";
+import { livePrivyWallet, resolveFastDcaSpend, type PrivyWalletClient } from "@/lib/server/privy-wallet";
 
 export type DcaRunReport = { id: string; owner?: string; outcome: "executed" | "failed" | "skipped" | "done"; tx?: string; error?: string };
 
@@ -87,13 +87,19 @@ export async function runDueDca(
     }
 
     let q: DcaQuote;
+    const spend = await resolveFastDcaSpend(privy, row.owner);
+    if (!spend) {
+      await fail("Embedded wallet is not available for server signing");
+      continue;
+    }
+
     try {
       q = await quote({
         chainId: row.chainId,
         sellToken: row.sellToken,
         buyToken: row.buyToken,
         amount: row.amount,
-        owner: row.owner,
+        owner: spend.address,
         slippageBps: row.slippageBps,
       });
     } catch (e) {
@@ -121,11 +127,10 @@ export async function runDueDca(
     }
 
     try {
-      const walletId = await privy.lookupWalletId(row.owner);
-      if (!walletId) throw new Error("Embedded wallet is not available for server signing");
+      const walletId = spend.walletId;
 
       if (!isNativeToken(row.sellToken) && q.approvalAddress) {
-        const have = await allowance(row.chainId, row.sellToken, row.owner, q.approvalAddress);
+        const have = await allowance(row.chainId, row.sellToken, spend.address, q.approvalAddress);
         if (have < slice) {
           const approveData = attributeData(row.chainId, encodeFunctionData({
             abi: erc20Abi,

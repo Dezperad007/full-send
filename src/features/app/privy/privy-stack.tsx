@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useSetAtom } from "jotai";
-import { PrivyProvider, useFundWallet, usePrivy, useWallets } from "@privy-io/react-auth";
+import { PrivyProvider, useActiveWallet, useCreateWallet, useFundWallet, usePrivy, useWallets } from "@privy-io/react-auth";
 import { usePrivyMethods } from "@/features/app/privy/use-privy-methods";
 import { SmartWalletsProvider, useSmartWallets } from "@privy-io/react-auth/smart-wallets";
 import { WagmiProvider, createConfig } from "@privy-io/wagmi";
@@ -28,10 +28,16 @@ function privyWagmiConfig(): AppWagmiConfig {
   return createConfig({ chains: VIEM_CHAINS, transports, ssr: true }) as unknown as AppWagmiConfig;
 }
 
+function isPrivyEmbeddedType(t: string | undefined): boolean {
+  return t === "privy" || t === "privy-v2";
+}
+
 /** Publishes Privy auth + the user's smart wallet into app state (jotai). */
 function PrivyBridge() {
   const { ready, authenticated, login, logout, user, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
+  const { wallet: activeWallet, setActiveWallet } = useActiveWallet();
+  const { createWallet } = useCreateWallet();
   const { client, getClientForChain } = useSmartWallets();
   const setAuth = useSetAtom(privyAuthAtom);
   const setSmart = useSetAtom(smartWalletAtom);
@@ -100,6 +106,27 @@ function PrivyBridge() {
       : null));
   }, [fiat, fundWallet, setFund]);
 
+  // Existing sessions signed in with an external wallet never hit createOnLogin.
+  // Create the Full Send wallet on demand. createWallet is a no-op UI by default.
+  const creating = useRef(false);
+  useEffect(() => {
+    if (!ready || !authenticated) { creating.current = false; return; }
+    const hasEmbedded = wallets.some((w) => isPrivyEmbeddedType(w.walletClientType))
+      || user?.linkedAccounts.some((a) => a.type === "wallet" && isPrivyEmbeddedType((a as { walletClientType?: string }).walletClientType));
+    if (hasEmbedded || creating.current) return;
+    creating.current = true;
+    void createWallet().catch(() => { creating.current = false; });
+  }, [ready, authenticated, wallets, user?.linkedAccounts, createWallet]);
+
+  // Keep the external wallet active so Home still shows the coins the user signed in with.
+  useEffect(() => {
+    if (!authenticated) return;
+    const loginIsExternal = Boolean(user?.wallet && !isPrivyEmbeddedType(user.wallet.walletClientType));
+    if (!loginIsExternal) return;
+    const external = wallets.find((w) => w.type === "ethereum" && !isPrivyEmbeddedType(w.walletClientType));
+    if (external && activeWallet?.type === "ethereum" && isPrivyEmbeddedType(activeWallet.walletClientType)) setActiveWallet(external);
+  }, [authenticated, user?.wallet, wallets, activeWallet, setActiveWallet]);
+
   useEffect(() => () => {
     setAuth(null);
     setSmart(null);
@@ -134,7 +161,7 @@ export function PrivyStack({ children, queryProvider }: { children: ReactNode; q
           walletChainType: clientEnv.solanaEnabled ? "ethereum-and-solana" : "ethereum-only",
         },
         embeddedWallets: {
-          ethereum: { createOnLogin: "users-without-wallets" },
+          ethereum: { createOnLogin: "all-users" },
           ...(clientEnv.solanaEnabled ? { solana: { createOnLogin: "users-without-wallets" as const } } : {}),
           // Keep Privy's confirm modal: the user always sees and approves what they sign.
           showWalletUIs: true,
