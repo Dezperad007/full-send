@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { pushSubs } from "@/db/schema";
 import { clientEnv } from "@/config/client-env";
@@ -14,7 +14,8 @@ export type PushSub = { endpoint: string; owner: string; p256dh: string; auth: s
 export const pushConfigured = () => !!(clientEnv.vapidPublicKey && privateConfig.vapidPrivateKey);
 
 export interface PushStore {
-  save(s: PushSub): Promise<void>;
+  /** Insert or refresh a subscription. False when the endpoint belongs to another owner and the auth secret does not match. */
+  save(s: PushSub): Promise<boolean>;
   remove(endpoint: string, owner: string): Promise<void>;
   forOwners(owners: string[]): Promise<PushSub[]>;
   ownerOf(endpoint: string): Promise<string | null>;
@@ -24,7 +25,12 @@ export interface PushStore {
 export function memoryPushStore(): PushStore {
   const m = new Map<string, PushSub>();
   return {
-    async save(s) { m.set(s.endpoint, s); },
+    async save(s) {
+      const prev = m.get(s.endpoint);
+      if (prev && prev.owner !== s.owner && prev.auth !== s.auth) return false;
+      m.set(s.endpoint, s);
+      return true;
+    },
     async remove(e, o) { if (m.get(e)?.owner === o) m.delete(e); },
     async forOwners(os) { return [...m.values()].filter((s) => os.includes(s.owner)); },
     async ownerOf(e) { return m.get(e)?.owner ?? null; },
@@ -39,7 +45,26 @@ export async function getPushStore(): Promise<PushStore | null> {
   const { db } = await import("@/neynar-db-sdk/db");
   _store = {
     async save(s) {
-      await db.insert(pushSubs).values(s).onConflictDoUpdate({ target: pushSubs.endpoint, set: { owner: s.owner, p256dh: s.p256dh, auth: s.auth } });
+      const existing = (await db.select().from(pushSubs).where(eq(pushSubs.endpoint, s.endpoint)).limit(1))[0];
+      if (!existing) {
+        await db.insert(pushSubs).values(s).onConflictDoNothing();
+        const again = (await db.select().from(pushSubs).where(eq(pushSubs.endpoint, s.endpoint)).limit(1))[0];
+        if (!again) return false;
+        if (again.owner === s.owner || again.auth === s.auth) {
+          await db.update(pushSubs).set({ owner: s.owner, p256dh: s.p256dh, auth: s.auth }).where(and(eq(pushSubs.endpoint, s.endpoint), eq(pushSubs.owner, again.owner)));
+          return true;
+        }
+        return false;
+      }
+      if (existing.owner !== s.owner && existing.auth !== s.auth) return false;
+      const updated = await db.update(pushSubs)
+        .set({ owner: s.owner, p256dh: s.p256dh, auth: s.auth })
+        .where(and(
+          eq(pushSubs.endpoint, s.endpoint),
+          sql`(${pushSubs.owner} = ${s.owner} OR ${pushSubs.auth} = ${s.auth})`,
+        ))
+        .returning({ endpoint: pushSubs.endpoint });
+      return updated.length === 1;
     },
     async remove(e, o) {
       const row = (await db.select().from(pushSubs).where(eq(pushSubs.endpoint, e)).limit(1))[0];

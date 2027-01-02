@@ -32,7 +32,7 @@ export async function runDueAutoSend(
     }
 
     const fail = async (reason: string, terminal = false) => {
-      await store.update(row.id, { lastError: reason.slice(0, 300), status: terminal ? "done" : "active" });
+      await store.finish(row.id, { lastError: reason.slice(0, 300), status: terminal ? "done" : "active" });
       report.push({ id: row.id, outcome: terminal ? "done" : "failed", error: reason, owner: row.owner });
     };
 
@@ -62,13 +62,18 @@ export async function runDueAutoSend(
     }
 
     try {
+      const live = await store.get(row.id);
+      if (!live || live.status !== "active" || !live.delegated) {
+        report.push({ id: row.id, outcome: "skipped", error: "Schedule is no longer active", owner: row.owner });
+        continue;
+      }
       const walletId = await privy.lookupWalletId(row.owner);
       if (!walletId) throw new Error("This Full Send wallet is not available for automatic sends");
       const sent = await sendExact(privy, walletId, row);
       const runs = row.runs + 1;
       const spent = (BigInt(row.spent || "0") + BigInt(row.amount)).toString();
       const done = (row.maxRuns != null && runs >= row.maxRuns) || BigInt(spent) >= BigInt(row.totalCap || "0") || Math.floor(next / 1000) >= row.expiresAt;
-      await store.update(row.id, { runs, spent, lastTx: sent, lastError: null, status: done ? "done" : "active" });
+      await store.finish(row.id, { runs, spent, lastTx: sent, lastError: null, status: done ? "done" : "active" });
       report.push({ id: row.id, outcome: done ? "done" : "executed", tx: sent, owner: row.owner });
     } catch (e) {
       await fail(e instanceof Error ? e.message : "Send failed");

@@ -120,6 +120,8 @@ export async function verifyFastDcaPlan(p: {
   capAmount: string;
   maxRuns: number;
   expiresAt: number;
+  slippageBps: number;
+  freq: string;
   proof: PlanAuthProof;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!/^0x[0-9a-fA-F]{64}$/.test(p.proof.nonce)) return { ok: false, error: "Plan approval expired — try again" };
@@ -132,6 +134,8 @@ export async function verifyFastDcaPlan(p: {
     totalCap: p.capAmount,
     maxRuns: p.maxRuns,
     expiresAt: p.expiresAt,
+    slippageBps: p.slippageBps,
+    freq: p.freq,
     nonce: p.proof.nonce,
   });
   const verify = injectedVerify ?? await liveVerify(p.chainId);
@@ -148,7 +152,8 @@ export async function verifyFastDcaPlan(p: {
 
   const key = fastDcaPayloadKey({
     owner: p.owner, sellToken: p.sellToken, buyToken: p.buyToken, chainId: p.chainId,
-    amountPerRun: p.amount, totalCap: p.capAmount, maxRuns: p.maxRuns, expiresAt: p.expiresAt, nonce: p.proof.nonce,
+    amountPerRun: p.amount, totalCap: p.capAmount, maxRuns: p.maxRuns, expiresAt: p.expiresAt,
+    slippageBps: p.slippageBps, freq: p.freq, nonce: p.proof.nonce,
   });
   const consumed = await (await getAuthStore()).consumePlan({
     id: nonceId(p.proof.nonce),

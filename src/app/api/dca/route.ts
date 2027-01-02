@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { privateConfig, features } from "@/config/private-config";
 import { chainById } from "@/features/app/lib/chains";
 import { dcaCreateSchema } from "@/features/app/lib/dca-schema";
-import { firstDcaRunAt, MAX_DCA_PLANS_PER_OWNER, MAX_DCA_SECONDS } from "@/features/app/lib/dca";
+import { firstDcaRunAt, MAX_DCA_PLANS_PER_OWNER, MAX_DCA_SECONDS, minOutFromSlippage } from "@/features/app/lib/dca";
+import { quoteDcaSwap } from "@/lib/server/dca-quote";
 import { guard } from "@/lib/server/guard";
 import { getDcaStore, publicDcaPlan } from "@/lib/server/dca-store";
 import { sessionAddress } from "@/lib/server/session";
@@ -53,7 +54,8 @@ export async function POST(req: Request) {
     if (!spend) return NextResponse.json({ error: "Fast DCA needs a Full Send wallet. Sign in again so Full Send can create it." }, { status: 400 });
     const signed = await verifyFastDcaPlan({
       owner: a.owner, chainId: s.chainId, sellToken: s.sellToken, buyToken: s.buyToken,
-      amount: s.amount, capAmount: s.capAmount, maxRuns: s.maxRuns, expiresAt: s.expiresAt, proof: s.planAuth,
+      amount: s.amount, capAmount: s.capAmount, maxRuns: s.maxRuns, expiresAt: s.expiresAt,
+      slippageBps: s.slippageBps, freq: s.freq, proof: s.planAuth,
     });
     if (!signed.ok) return NextResponse.json({ error: signed.error }, { status: 401 });
   }
@@ -72,6 +74,23 @@ export async function POST(req: Request) {
   if (cap < slice * BigInt(s.maxRuns) && s.engine === "privy") {
     // Cap may equal total planned spend; allow cap >= one slice.
     if (cap < slice) return NextResponse.json({ error: "Spend cap must cover at least one buy" }, { status: 400 });
+  }
+
+  let minBuyAmount = s.minBuyAmount;
+  if (s.engine === "privy") {
+    const spend = await resolveFastDcaSpend(livePrivyWallet(), a.owner);
+    if (!spend) return NextResponse.json({ error: "Fast DCA needs a Full Send wallet. Sign in again so Full Send can create it." }, { status: 400 });
+    try {
+      const q = await quoteDcaSwap({
+        chainId: s.chainId, sellToken: s.sellToken, buyToken: s.buyToken,
+        amount: s.amount, owner: spend.address, slippageBps: s.slippageBps,
+      });
+      const floor = minOutFromSlippage(q.toAmount, s.slippageBps);
+      if (floor <= 0n) return NextResponse.json({ error: "Couldn't set a minimum output for this plan" }, { status: 400 });
+      minBuyAmount = floor.toString();
+    } catch {
+      return NextResponse.json({ error: "Couldn't quote this Fast DCA plan — try again" }, { status: 400 });
+    }
   }
 
   const id = randomUUID();
@@ -94,7 +113,7 @@ export async function POST(req: Request) {
     spent: "0",
     capAmount: s.capAmount,
     slippageBps: s.slippageBps,
-    minBuyAmount: s.minBuyAmount,
+    minBuyAmount,
     status: "active",
     expiresAt: s.expiresAt,
     nextRunAt: s.engine === "privy" ? firstDcaRunAt(s.freq, now) : now,

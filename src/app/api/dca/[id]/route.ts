@@ -32,7 +32,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (row.status !== "paused") return NextResponse.json({ error: "Only paused plans can be resumed" }, { status: 400 });
     await store.update(id, { status: "active", nextRunAt: Date.now() });
   } else if (action === "cancel") {
-    await store.update(id, { status: "cancelled" });
+    await store.update(id, { status: "cancelled", delegated: false });
     void notifyOwner(owner, row.engine === "cow" ? PUSH_COPY.cowCancelled() : PUSH_COPY.dcaPaused(), "dca");
   } else if (action === "revoke") {
     await store.update(id, { status: "revoked", delegated: false });

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNotNull, lte } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { schedules } from "@/db/schema";
 
 export type ScheduleRow = typeof schedules.$inferSelect;
@@ -10,6 +10,11 @@ export interface ScheduleStore {
   get(id: string): Promise<ScheduleRow | null>;
   insert(row: NewSchedule): Promise<void>;
   update(id: string, patch: Partial<ScheduleRow>): Promise<void>;
+  /**
+   * Record a finished Auto-send run. Counters always update; status changes only
+   * while the row is still `active`, so pause/revoke made mid-run is kept.
+   */
+  finish(id: string, patch: { runs?: number; spent?: string; lastTx?: string | null; lastError?: string | null; status?: string }): Promise<void>;
   due(now: number, limit: number): Promise<ScheduleRow[]>;
   dueDelegated(now: number, limit: number): Promise<ScheduleRow[]>;
   /** Active schedules whose next run falls in (from, to] — used for the "due in about an hour" heads-up. */
@@ -32,6 +37,12 @@ export function memoryStore(): ScheduleStore {
       rows.set(row.id, { label: "", recipientLabel: "", groupId: null, groupLabel: null, updatedAt: new Date(), permission: null, status: "active", runs: 0, maxRuns: null, totalCap: null, spent: "0", delegated: false, dueSince: null, lastTx: null, lastError: null, createdAt: new Date(), ...row } as ScheduleRow);
     },
     async update(id, patch) { const r = rows.get(id); if (r) rows.set(id, { ...r, ...patch }); },
+    async finish(id, patch) {
+      const r = rows.get(id);
+      if (!r) return;
+      const status = patch.status != null && r.status === "active" ? patch.status : r.status;
+      rows.set(id, { ...r, ...patch, status });
+    },
     async claim(id, expected, patch) { const r = rows.get(id); if (!r || r.status !== "active" || r.nextRunAt !== expected) return false; rows.set(id, { ...r, ...patch }); return true; },
     async due(now, limit) { return [...rows.values()].filter((r) => r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
     async dueDelegated(now, limit) { return [...rows.values()].filter((r) => r.mode === "delegated" && r.status === "active" && r.nextRunAt <= now).slice(0, limit); },
@@ -52,6 +63,13 @@ export async function getStore(): Promise<ScheduleStore | null> {
     async get(id) { return (await db.select().from(schedules).where(eq(schedules.id, id)).limit(1))[0] ?? null; },
     async insert(row) { await db.insert(schedules).values(row); },
     async update(id, patch) { await db.update(schedules).set(patch).where(eq(schedules.id, id)); },
+    async finish(id, patch) {
+      const { status, ...rest } = patch;
+      await db.update(schedules).set({
+        ...rest,
+        ...(status != null ? { status: sql`CASE WHEN ${schedules.status} = 'active' THEN ${status} ELSE ${schedules.status} END` } : {}),
+      }).where(eq(schedules.id, id));
+    },
     async claim(id, expected, patch) {
       const r = await db.update(schedules).set(patch).where(and(eq(schedules.id, id), eq(schedules.status, "active"), eq(schedules.nextRunAt, expected))).returning({ id: schedules.id });
       return r.length === 1;

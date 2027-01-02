@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import { dcaPlans, dcaRuns } from "@/db/schema";
 import { MAX_DCA_PLANS_PER_OWNER } from "@/features/app/lib/dca";
 
@@ -13,6 +13,11 @@ export interface DcaStore {
   get(id: string): Promise<DcaPlanRow | null>;
   insert(row: NewDcaPlan): Promise<void>;
   update(id: string, patch: Partial<DcaPlanRow>): Promise<void>;
+  /**
+   * Record a finished run. Counters always update; status changes only while the
+   * row is still `active`, so a pause/cancel/revoke made mid-run is kept.
+   */
+  finish(id: string, patch: { runs?: number; spent?: string; lastTx?: string | null; lastError?: string | null; status?: string }): Promise<void>;
   due(now: number, limit: number): Promise<DcaPlanRow[]>;
   listActiveCow(limit: number): Promise<DcaPlanRow[]>;
   /** Atomic compare-and-set on nextRunAt: true only for the caller that wins this slice. */
@@ -48,6 +53,12 @@ export function memoryDcaStore(): DcaStore {
     async get(id) { return rows.get(id) ?? null; },
     async insert(row) { rows.set(row.id, { ...defaults, ...row } as DcaPlanRow); },
     async update(id, patch) { const r = rows.get(id); if (r) rows.set(id, { ...r, ...patch, updatedAt: new Date() }); },
+    async finish(id, patch) {
+      const r = rows.get(id);
+      if (!r) return;
+      const status = patch.status != null && r.status === "active" ? patch.status : r.status;
+      rows.set(id, { ...r, ...patch, status, updatedAt: new Date() });
+    },
     async claim(id, expected, patch) {
       const r = rows.get(id);
       if (!r || r.status !== "active" || r.nextRunAt !== expected) return false;
@@ -77,6 +88,14 @@ export async function getDcaStore(): Promise<DcaStore | null> {
     async get(id) { return (await db.select().from(dcaPlans).where(eq(dcaPlans.id, id)).limit(1))[0] ?? null; },
     async insert(row) { await db.insert(dcaPlans).values(row); },
     async update(id, patch) { await db.update(dcaPlans).set({ ...patch, updatedAt: new Date() }).where(eq(dcaPlans.id, id)); },
+    async finish(id, patch) {
+      const { status, ...rest } = patch;
+      await db.update(dcaPlans).set({
+        ...rest,
+        ...(status != null ? { status: sql`CASE WHEN ${dcaPlans.status} = 'active' THEN ${status} ELSE ${dcaPlans.status} END` } : {}),
+        updatedAt: new Date(),
+      }).where(eq(dcaPlans.id, id));
+    },
     async claim(id, expected, patch) {
       const r = await db.update(dcaPlans).set({ ...patch, updatedAt: new Date() }).where(and(eq(dcaPlans.id, id), eq(dcaPlans.status, "active"), eq(dcaPlans.nextRunAt, expected))).returning({ id: dcaPlans.id });
       return r.length === 1;

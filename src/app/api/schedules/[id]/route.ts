@@ -44,7 +44,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     case "pause": if (row.status !== "active") return NextResponse.json({ error: "Only active schedules can pause" }, { status: 409 });
       await store.update(id, { status: "paused", dueSince: null }); break;
     // A due reminder already has its next run queued → skipping just clears it; otherwise skip the upcoming run.
-    case "skip": await store.update(id, row.dueSince ? { dueSince: null } : { nextRunAt: nextRun(row.cadence as Cadence, Math.max(now, row.nextRunAt)) }); break;
+    case "skip":
+      if (row.mode !== "reminder") return NextResponse.json({ error: "Only reminder schedules can skip a run" }, { status: 409 });
+      await store.update(id, row.dueSince ? { dueSince: null } : { nextRunAt: nextRun(row.cadence as Cadence, Math.max(now, row.nextRunAt)) });
+      break;
     case "edit": {
       if (row.status === "revoked" || row.status === "done") return NextResponse.json({ error: "This schedule has ended" }, { status: 409 });
       const r = editPatch(row, p.data, now);
@@ -59,6 +62,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       if (row.mode === "delegated") void notifyOwner(owner, PUSH_COPY.autoSendStopped(), "autoSend");
       break;
     case "done": {
+      if (row.mode !== "reminder") return NextResponse.json({ error: "Only reminder schedules can be marked done" }, { status: 409 });
       const runs = row.runs + 1;
       const finished = row.maxRuns != null && runs >= row.maxRuns;
       await store.update(id, { runs, dueSince: null, lastTx: p.data.tx ?? null, status: finished ? "done" : row.status, nextRunAt: nextRun(row.cadence as Cadence, now) });

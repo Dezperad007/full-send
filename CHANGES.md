@@ -1,3 +1,23 @@
+# v3.71 — Pause race, audit fixes, and small UI (preview)
+
+**Asked:** fix the v3.70 pause/cancel race, the approved security items, and the small UI issues. Preview first; do not merge until the owner approves go-live.
+
+- **Pause / cancel / revoke during a run:** Fast DCA and Auto-send finish with a conditional status write, so a stop made mid-run stays stopped. Cancel on Fast DCA also clears `delegated`. The runner re-reads the row before the swap or send.
+- **Fast DCA approval:** the EIP-712 plan now includes slippage (bps) and frequency. The server quotes at create and stores a real minimum output. Each run still enforces the 5% slippage cap. A stored `minBuyAmount` of `0` falls back to the quote-and-slippage floor.
+- **Auto-send multi-leg reuse:** later legs append the used key in one guarded statement, so two concurrent requests cannot create the same leg twice.
+- **Push subscribe:** an endpoint updates only when the owner matches, or when the new session presents the same subscription auth secret (same device, new wallet). Otherwise the request is rejected.
+- **Expired nonces:** the daily alerts cron deletes expired `si_auth_nonces` rows. No new Vercel cron.
+- **CSP:** scripts use a per-request nonce and `strict-dynamic`. `'unsafe-inline'` is gone for scripts. Styles stay `'unsafe-inline'` because CSS is inlined. Privy stays eagerly loaded.
+- **Schedules:** `done` and `skip` apply only to reminder schedules.
+- **Rate limits:** the Upstash-capable `guard()` stays. Shared Redis still needs owner-provided `UPSTASH_*` env vars. Vercel WAF rate limiting is a priced Hobby feature after the included allotment and is not configured in `vercel.json`.
+- **Dependencies:** pnpm overrides `ws` 8.x ≥ 8.23.4 and 7.x ≥ 7.5.16.
+- **UI:** 40px tap targets on the listed mobile controls; demo Get alerts asks to connect or sign in; Send at 320px keeps the step bar on one line and shortens the destination select; Active plans show a plain last error and the next run time.
+- **Smoke:** `scripts/smoke-signin.mjs` loads `puppeteer-core` with `createRequire`, including `/tmp/pp/node_modules`.
+- **Safety unchanged:** caps, max buys, expiry, revoke, EIP-712 approval, notifications without amounts or addresses, Base Builder Code `bc_bllid3hk`, no sub-daily cron in `vercel.json`.
+- **Migration:** none. Live v3.70 can run this code as-is.
+- Tests: `tests/v371-audit-fixes.test.ts`.
+- **Rollback:** v3.70.
+
 # v3.70 — Fast DCA for external-wallet users (preview)
 
 **Asked:** let people who sign in with Coinbase Wallet or another external wallet run 1-minute DCA. Preview first; do not merge until the owner approves go-live.

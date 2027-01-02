@@ -16,6 +16,7 @@ import { fromBaseUnits, fmtAmount, shortAddr, toBaseUnits } from "@/features/app
 import { crewToLines } from "@/features/app/lib/crews";
 import { buildSpendPermission, describeCadence, nextRun, SPEND_PERMISSION_MANAGER, spendPermissionAbi, spendPermissionDomain, spendPermissionTypes, upcomingRuns, WEEKDAYS, zonedParts, zonedToUtc, type Cadence, type Freq } from "@/features/app/lib/schedule";
 import { GetAlertsPrompt, PushToggle } from "@/features/app/components/push-toggle";
+import { plainPlanError } from "@/features/app/lib/plan-error";
 import { editSchedule, remoteBody, groupSchedules, groupUpcoming, isDue, prefillFor, schedulesFromLines, skipRun, type LocalSchedule, type ScheduleEnds, type ScheduleGroup } from "@/features/app/lib/schedule-local";
 import { api, sessionToken, signIn } from "@/features/app/lib/schedule-api";
 import { signAutoSendPlan } from "@/features/app/lib/plan-auth-client";
@@ -93,7 +94,7 @@ function CadenceEditor({ cad, setCad }: { cad: Cadence; setCad: (f: (c: Cadence)
               every: o.value === "custom" ? (c.every ?? 10) : c.every, unit: o.value === "custom" ? (c.unit ?? "day") : c.unit,
               startAt: o.value === "once" || o.value === "biweekly" || o.value === "custom" ? (c.startAt ?? defaultStart(c)) : c.startAt,
             }))}
-            className={cn("si-display min-w-0 rounded-md px-1 py-2 text-[10px] font-bold", cad.freq === o.value ? "bg-[var(--si-accent)] text-[#06122a]" : "text-[var(--si-muted)]")}
+            className={cn("si-display min-h-10 min-w-0 rounded-md px-1 py-2 text-[10px] font-bold", cad.freq === o.value ? "bg-[var(--si-accent)] text-[#06122a]" : "text-[var(--si-muted)]")}
           >
             {o.label}
           </button>
@@ -540,6 +541,7 @@ export function SchedulesPanelInner({ assets, account, privy }: { assets: TokenA
                     {g.status === "active" && g.nextRunAt < Number.MAX_SAFE_INTEGER ? <> · next {fmtRun(g.nextRunAt, tz)}</> : g.status !== "active" ? <> · {g.status}</> : null}
                     {g.legs[0].runs > 0 && <> · ran {g.legs[0].runs}×</>}
                   </p>
+                  {g.legs.map((l) => l.remoteId && plainPlanError(serverById.get(l.remoteId)?.lastError) ? <p key={l.id} className="mt-0.5 text-[11px] text-[var(--si-amber)]">{plainPlanError(serverById.get(l.remoteId)?.lastError)}</p> : null)}
                 </button>
                 {live && (
                   <>

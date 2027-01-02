@@ -1,6 +1,20 @@
 // Live smoke: Get started -> email / Google / Connect existing wallet must open the Privy modal.
 // Usage: node scripts/smoke-signin.mjs [https://full-send.tech | https://full-send.vercel.app | preview URL]   (exit 1 on failure)
-import puppeteer from "puppeteer-core";
+import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+function loadPuppeteer() {
+  try { return require("puppeteer-core"); } catch { /* project install may omit it */ }
+  const fallback = "/tmp/pp/node_modules/puppeteer-core";
+  if (existsSync(fallback)) return require(fallback);
+  const local = join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "puppeteer-core");
+  if (existsSync(local)) return require(local);
+  throw new Error("puppeteer-core not found (install it or use /tmp/pp/node_modules)");
+}
+const puppeteer = loadPuppeteer();
 const URL_ = process.argv[2] || process.env.SMOKE_URL || "https://full-send.tech";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"], defaultViewport: { width: 430, height: 932, isMobile: true, hasTouch: true } });
