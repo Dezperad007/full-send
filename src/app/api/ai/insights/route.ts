@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/server/guard";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { AiUnavailableError, extractJson, grokText } from "@/lib/server/xai";
 
 export const dynamic = "force-dynamic";

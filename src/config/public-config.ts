@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { AppSettings } from "@/config/types";
 import appImages from "@/settings/app-images.json";
 import appSettingsJson from "@/settings/app-settings.json";

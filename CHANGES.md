@@ -11,7 +11,8 @@
 - **Schedules:** `done` and `skip` apply only to reminder schedules.
 - **Rate limits:** the Upstash-capable `guard()` stays. Shared Redis still needs owner-provided `UPSTASH_*` env vars. Vercel WAF rate limiting is a priced Hobby feature after the included allotment and is not configured in `vercel.json`.
 - **Dependencies:** pnpm overrides `ws` 8.x ≥ 8.23.4 and 7.x ≥ 7.5.16.
-- **UI:** 40px tap targets on the listed mobile controls; demo Get alerts asks to connect or sign in; Send at 320px keeps the step bar on one line and shortens the destination select; Active plans show a plain last error and the next run time.
+- **UI:** 40px tap targets on the listed mobile controls; demo Get alerts asks to connect or sign in; Send at 320px keeps the step bar on one line and shortens the destination select; Active plans show a plain last error and the next run time. The Send REVIEW button sits fully inside the bottom action bar at 390px and 320px.
+- **CSP / Zod:** `z.config({ jitless: true })` runs before any schema on the client and server, so Zod does not probe `eval`. `'unsafe-eval'` stays out of the production CSP. The sign-in smoke fails on CSP violations from the app origin, and ignores Privy `frame-ancestors` messages on preview hosts.
 - **Smoke:** `scripts/smoke-signin.mjs` loads `puppeteer-core` with `createRequire`, including `/tmp/pp/node_modules`.
 - **Safety unchanged:** caps, max buys, expiry, revoke, EIP-712 approval, notifications without amounts or addresses, Base Builder Code `bc_bllid3hk`, no sub-daily cron in `vercel.json`.
 - **Migration:** none. Live v3.70 can run this code as-is.

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { privateConfig } from "@/config/private-config";
 import { dcaPatchSchema } from "@/features/app/lib/dca-schema";
 import { guard } from "@/lib/server/guard";

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { txTracks } from "@/db/schema";
 import { lifiHeaders } from "@/lib/server/lifi";
 import { serverClient } from "@/lib/server/chain-client";

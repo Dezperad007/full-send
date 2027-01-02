@@ -262,8 +262,8 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
       {savedMsg && <PushNudge account={w.account ?? undefined} />}
       {build.error && <Notice tone="error">Couldn&apos;t prepare this send: {build.error.message}. {errFix(build.error) ?? "Check the amounts and try again."}</Notice>}
       {blockReason && <p className="px-1 text-center text-[11px] text-[var(--si-dim)]" aria-live="polite">{blockReason}</p>}
-      <div className="si-safe-bottom si-dock sticky bottom-0 z-20 flex gap-2 py-2">
-        <Btn variant="ghost" onClick={exit}>Cancel</Btn>
+      <div className="si-dock sticky bottom-0 z-20 flex items-center gap-2">
+        <Btn variant="ghost" className="h-14" onClick={exit}>Cancel</Btn>
         {({
           review: (
             <Btn size="lg" className="flex-1" reason={!composed.length ? "Add a recipient and an amount first." : blockReason} loading={build.isPending} onClick={() => build.mutate()}>

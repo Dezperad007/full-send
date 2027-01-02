@@ -274,6 +274,16 @@ describe("L8 reminder-only done and skip", () => {
   });
 });
 
+describe("Zod jitless CSP", () => {
+  it("turns on jitless mode before schemas run", async () => {
+    const { z } = await import("@/lib/zod");
+    expect(z.config().jitless).toBe(true);
+    const { contentSecurityPolicy } = await import("@/lib/csp");
+    expect(contentSecurityPolicy({ nonce: "abc" })).not.toMatch(/'unsafe-eval'/);
+    expect(contentSecurityPolicy({ nonce: "abc" })).toMatch(/wasm-unsafe-eval/);
+  });
+});
+
 describe("plan error copy", () => {
   it("strips amounts and addresses", () => {
     expect(plainPlanError("Quote failed for 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 amount 1250.5")).toBe("Quote failed for amount");

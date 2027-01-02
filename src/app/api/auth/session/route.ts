@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { privateConfig } from "@/config/private-config";
 import { serverClient } from "@/lib/server/chain-client";
 import { guard } from "@/lib/server/guard";

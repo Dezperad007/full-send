@@ -1,7 +1,7 @@
 import "server-only";
 import { createPublicKey, verify } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { parseAbi } from "viem";
 import { fcNotify } from "@/db/schema";
 import { serverClient } from "@/lib/server/chain-client";

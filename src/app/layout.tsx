@@ -1,3 +1,4 @@
+import "@/lib/zod";
 import "@/app/globals.css";
 import { ThemeClient } from "@/components/theme-client";
 import { Geist, Geist_Mono, Orbitron } from "next/font/google";

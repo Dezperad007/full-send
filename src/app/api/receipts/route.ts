@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { privateConfig } from "@/config/private-config";
 import { sessionAddress } from "@/lib/server/session";
 import { guard } from "@/lib/server/guard";

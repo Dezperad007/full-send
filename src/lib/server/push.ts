@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { pushSubs } from "@/db/schema";
 import { clientEnv } from "@/config/client-env";
 import { privateConfig } from "@/config/private-config";

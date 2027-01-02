@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { privateConfig } from "@/config/private-config";
 import {nextRun, type Cadence} from "@/features/app/lib/schedule";
 import { cadenceSchema } from "@/features/app/lib/schedule-schema";
