@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isAddress } from "viem";
 import { DCA_FREQS, MAX_DCA_RUNS } from "@/features/app/lib/dca";
 

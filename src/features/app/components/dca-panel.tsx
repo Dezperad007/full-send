@@ -25,6 +25,7 @@ import type { WalletAssets } from "@/features/app/hooks/use-wallet-assets";
 import { TokenPicker, type PickedToken } from "@/features/app/components/token-picker";
 import { Btn, Notice, Panel, Spinner } from "@/features/app/components/ui";
 import { GetAlertsPrompt } from "@/features/app/components/push-toggle";
+import { fmtPlanNext, plainPlanError } from "@/features/app/lib/plan-error";
 import type { AppWagmiConfig } from "@/features/app/lib/wagmi-config";
 
 const FREQ_LABEL: Record<DcaFreq, string> = { "1m": "1 min", "5m": "5 min", "15m": "15 min", "1h": "Hourly", daily: "Daily", weekly: "Weekly" };
@@ -202,7 +203,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
       const planAuth = await signFastDcaPlan({
         address: account, chainId: CHAINS[chain].id,
         sellToken: sell.contractAddress ?? NATIVE_TOKEN, buyToken: buy.address,
-        amount: raw.toString(), capAmount: cap, maxRuns, expiresAt,
+        amount: raw.toString(), capAmount: cap, maxRuns, expiresAt, slippageBps: slip, freq,
         signTypedData: (args) => signTypedDataAsync(args as never),
       });
       return createDca(account, {
@@ -451,9 +452,9 @@ function PlanRow({ p, onAct, busy }: { p: DcaPlanDto; onAct: (a: "pause" | "resu
         <b className="min-w-0 break-words">{p.label || `${p.sellSymbol} → ${p.buySymbol}`}</b>
         <span className="uppercase tracking-wider text-[10px] text-[var(--si-muted)]">{p.engine === "cow" ? "CoW TWAP" : "Fast DCA"} · {p.status}</span>
       </div>
-      <p className="mt-1 text-[var(--si-muted)]">{p.runs}/{p.maxRuns} buys · {pct}%</p>
+      <p className="mt-1 text-[var(--si-muted)]">{p.runs}/{p.maxRuns} buys · {pct}%{p.status === "active" && fmtPlanNext(p.nextRunAt) ? ` · next ${fmtPlanNext(p.nextRunAt)}` : ""}</p>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[var(--si-accent)]" style={{ width: `${pct}%` }} /></div>
-      {p.lastError && <p className="mt-1 text-[var(--si-amber)]">{p.lastError}</p>}
+      {plainPlanError(p.lastError) && <p className="mt-1 text-[var(--si-amber)]">{plainPlanError(p.lastError)}</p>}
       {(p.status === "active" || p.status === "paused") && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {p.engine === "privy" && p.status === "active" && <Btn size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => onAct("pause")}>Pause</Btn>}

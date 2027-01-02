@@ -1,5 +1,5 @@
 /** zod validation for /api/sync records — server and tests only (kept out of the client bundle). */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { cadenceSchema } from "@/features/app/lib/schedule-schema";
 import { SYNC_KINDS, type SyncKind } from "@/features/app/lib/wallet-sync";
 

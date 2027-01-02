@@ -134,7 +134,7 @@ function MuteButton() {
         onClick={() => setOpen((o) => !o)}
         aria-label="Sound settings"
         aria-expanded={open}
-        className="inline-flex size-9 items-center justify-center rounded-md border border-[var(--si-line)] bg-[rgba(10,20,42,.4)] text-[var(--si-text)] transition-colors hover:border-[var(--si-line-strong)] hover:text-white"
+        className="inline-flex size-10 items-center justify-center rounded-md border border-[var(--si-line)] bg-[rgba(10,20,42,.4)] text-[var(--si-text)] transition-colors hover:border-[var(--si-line-strong)] hover:text-white"
       >
         {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
       </button>
@@ -169,7 +169,7 @@ function PitchShareButton() {
         onClick={() => { sfx("tap"); setOpen(true); }}
         aria-label="Share Full Send"
         title="Share Full Send"
-        className="inline-flex size-9 items-center justify-center rounded-md border border-[var(--si-line)] bg-[rgba(10,20,42,.4)] text-[var(--si-accent)] transition-colors hover:border-[var(--si-line-strong)] hover:text-white"
+        className="inline-flex size-10 items-center justify-center rounded-md border border-[var(--si-line)] bg-[rgba(10,20,42,.4)] text-[var(--si-accent)] transition-colors hover:border-[var(--si-line-strong)] hover:text-white"
       >
         <Share2 className="size-4" aria-hidden />
       </button>

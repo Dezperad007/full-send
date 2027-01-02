@@ -33,6 +33,8 @@ export const fastDcaPlanTypes = {
     { name: "totalCap", type: "uint256" },
     { name: "maxRuns", type: "uint256" },
     { name: "expiresAt", type: "uint256" },
+    { name: "slippageBps", type: "uint256" },
+    { name: "freq", type: "string" },
     { name: "nonce", type: "bytes32" },
   ],
 } as const;
@@ -58,6 +60,8 @@ export type FastDcaPlanMessage = {
   totalCap: bigint;
   maxRuns: bigint;
   expiresAt: bigint;
+  slippageBps: bigint;
+  freq: string;
   nonce: `0x${string}`;
 };
 
@@ -94,6 +98,8 @@ export function fastDcaPlanMessage(p: {
   totalCap: string;
   maxRuns: number;
   expiresAt: number;
+  slippageBps: number;
+  freq: string;
   nonce: string;
 }): FastDcaPlanMessage {
   return {
@@ -105,6 +111,8 @@ export function fastDcaPlanMessage(p: {
     totalCap: BigInt(p.totalCap),
     maxRuns: BigInt(p.maxRuns),
     expiresAt: BigInt(p.expiresAt),
+    slippageBps: BigInt(p.slippageBps),
+    freq: p.freq,
     nonce: p.nonce as `0x${string}`,
   };
 }
@@ -144,6 +152,8 @@ export function fastDcaPayloadKey(p: {
   totalCap: string;
   maxRuns: number;
   expiresAt: number;
+  slippageBps: number;
+  freq: string;
   nonce: string;
 }): string {
   return [
@@ -156,6 +166,8 @@ export function fastDcaPayloadKey(p: {
     p.totalCap,
     String(p.maxRuns),
     String(p.expiresAt),
+    String(p.slippageBps),
+    p.freq,
     p.nonce.toLowerCase(),
   ].join("|");
 }

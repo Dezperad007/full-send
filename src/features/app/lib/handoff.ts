@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * v3.33 device-data handoff: legacy vercel.app host → canonical host (see config/domains.ts).

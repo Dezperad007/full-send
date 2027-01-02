@@ -1,4 +1,5 @@
 "use client";
+import "@/lib/zod";
 import dynamic from "next/dynamic";
 import { ConfirmHost } from "@/features/app/components/confirm-dialog";
 import { Provider as JotaiProvider, useAtom, useSetAtom } from "jotai";

@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { alertPrefs } from "@/db/schema";
 import type { AlertPrefs } from "@/features/app/lib/alerts";
 import { DEFAULT_ALERTS } from "@/features/app/lib/alerts";

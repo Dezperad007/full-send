@@ -1,5 +1,5 @@
 /** zod schemas for schedules — server/API only, kept out of the client bundle. */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { FREQS, isValidTimeZone } from "@/features/app/lib/schedule";
 
 export const cadenceSchema = z

@@ -81,13 +81,13 @@ export function CommandBar({ w }: { w: WalletAssets }) {
             autoComplete="off"
             className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-[var(--si-dim)]"
           />
-          <Btn type="submit" size="sm" className="m-1.5 h-auto" loading={m.isPending} disabled={!w.account || text.trim().length < 2}>
+          <Btn type="submit" size="sm" className="m-1.5 min-h-10 h-auto" loading={m.isPending} disabled={!w.account || text.trim().length < 2}>
             Plan
           </Btn>
         </div>
         <HScroll className="gap-2">
           {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" onClick={() => setText(ex)} className="si-lift shrink-0 rounded-full border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(10,20,42,.5)] px-3 py-1.5 text-[11px] text-[var(--si-muted)] hover:border-[var(--si-line-strong)] hover:text-[var(--si-text)]">
+            <button key={ex} type="button" onClick={() => setText(ex)} className="si-lift inline-flex min-h-10 shrink-0 items-center rounded-full border-[length:var(--si-hair)] border-solid border-[var(--si-line)] bg-[rgba(10,20,42,.5)] px-3 py-1.5 text-[11px] text-[var(--si-muted)] hover:border-[var(--si-line-strong)] hover:text-[var(--si-text)]">
               {ex}
             </button>
           ))}

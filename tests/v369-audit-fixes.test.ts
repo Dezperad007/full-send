@@ -136,28 +136,28 @@ describe("EIP-712 plan authorization", () => {
     await storePlanNonce(OWNER, nonce, Date.now() + 60_000);
     const message = fastDcaPlanMessage({
       owner: account.address, sellToken: USDC, buyToken: WETH, chainId: 8453,
-      amountPerRun: "5000000", totalCap: "15000000", maxRuns: 3, expiresAt, nonce,
+      amountPerRun: "5000000", totalCap: "15000000", maxRuns: 3, expiresAt, slippageBps: 50, freq: "1m", nonce,
     });
     const signature = await account.signTypedData({
       domain: planAuthDomain(8453), types: fastDcaPlanTypes, primaryType: "FastDcaPlan", message,
     });
     const ok = await verifyFastDcaPlan({
       owner: OWNER, chainId: 8453, sellToken: USDC, buyToken: WETH, amount: "5000000",
-      capAmount: "15000000", maxRuns: 3, expiresAt, proof: { nonce, signature },
+      capAmount: "15000000", maxRuns: 3, expiresAt, slippageBps: 50, freq: "1m", proof: { nonce, signature },
     });
     expect(ok).toEqual({ ok: true });
     const nonceB = (`0x${"66".repeat(32)}`) as `0x${string}`;
     await storePlanNonce(OWNER, nonceB, Date.now() + 60_000);
     const messageB = fastDcaPlanMessage({
       owner: account.address, sellToken: USDC, buyToken: WETH, chainId: 8453,
-      amountPerRun: "5000000", totalCap: "15000000", maxRuns: 3, expiresAt, nonce: nonceB,
+      amountPerRun: "5000000", totalCap: "15000000", maxRuns: 3, expiresAt, slippageBps: 50, freq: "1m", nonce: nonceB,
     });
     const signatureB = await account.signTypedData({
       domain: planAuthDomain(8453), types: fastDcaPlanTypes, primaryType: "FastDcaPlan", message: messageB,
     });
     expect(await verifyFastDcaPlan({
       owner: OWNER, chainId: 8453, sellToken: USDC, buyToken: WETH, amount: "5000000",
-      capAmount: "99999999", maxRuns: 3, expiresAt, proof: { nonce: nonceB, signature: signatureB },
+      capAmount: "99999999", maxRuns: 3, expiresAt, slippageBps: 50, freq: "1m", proof: { nonce: nonceB, signature: signatureB },
     })).toMatchObject({ ok: false });
   });
 });
@@ -278,9 +278,10 @@ describe("schedule resume/revoke and referrals auth", () => {
 
 describe("source constraints", () => {
   it("keeps production CSP free of vercel.live and documents Upstash", () => {
-    const cfg = readFileSync("next.config.ts", "utf8");
+    const cfg = readFileSync("src/lib/csp.ts", "utf8") + readFileSync("src/proxy.ts", "utf8");
     expect(cfg).toMatch(/VERCEL_ENV === "preview"/);
     expect(cfg).toMatch(/vercelLive/);
+    expect(readFileSync("next.config.ts", "utf8")).not.toMatch(/unsafe-inline/);
     expect(readFileSync(".env.example", "utf8")).toMatch(/UPSTASH_REDIS_REST_URL/);
     expect(readFileSync("src/lib/server/guard.ts", "utf8")).toMatch(/upstashUrl && upstashToken/);
     expect(readFileSync("scripts/verify-live.sh", "utf8")).toMatch(/\/tmp\/pp\/node_modules/);

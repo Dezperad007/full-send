@@ -22,7 +22,8 @@ export async function POST(req: Request) {
   if ("error" in a) return a.error;
   const p = subscriptionSchema.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ error: "Invalid subscription" }, { status: 400 });
-  await a.store.save({ endpoint: p.data.endpoint, owner: a.owner, p256dh: p.data.keys.p256dh, auth: p.data.keys.auth });
+  const saved = await a.store.save({ endpoint: p.data.endpoint, owner: a.owner, p256dh: p.data.keys.p256dh, auth: p.data.keys.auth });
+  if (!saved) return NextResponse.json({ error: "This device is already linked to another account" }, { status: 409 });
   return NextResponse.json({ ok: true });
 }
 

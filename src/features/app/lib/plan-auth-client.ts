@@ -59,6 +59,8 @@ export async function signFastDcaPlan(p: {
   capAmount: string;
   maxRuns: number;
   expiresAt: number;
+  slippageBps: number;
+  freq: string;
   signTypedData: (args: {
     domain: ReturnType<typeof planAuthDomain>;
     types: typeof fastDcaPlanTypes;
@@ -76,6 +78,8 @@ export async function signFastDcaPlan(p: {
     totalCap: p.capAmount,
     maxRuns: p.maxRuns,
     expiresAt: p.expiresAt,
+    slippageBps: p.slippageBps,
+    freq: p.freq,
     nonce,
   });
   const signature = await p.signTypedData({

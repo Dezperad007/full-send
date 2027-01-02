@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/server/guard";
 import { friendlyRouteError } from "@/lib/server/route-errors";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isAddress } from "viem";
 import { privateConfig } from "@/config/private-config";
 import { chainById } from "@/features/app/lib/chains";

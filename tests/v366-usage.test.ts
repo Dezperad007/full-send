@@ -135,7 +135,7 @@ describe("v3.66 sources and privacy copy", () => {
     expect(layout).not.toMatch(/defer.*[Pp]rivy|next\/dynamic/);
   });
   it("keeps /_vercel/insights same-origin under script-src 'self'", () => {
-    const cfg = readFileSync("next.config.ts", "utf8");
+    const cfg = readFileSync("src/lib/csp.ts", "utf8");
     expect(cfg).toMatch(/script-src 'self'/);
     expect(cfg).toMatch(/connect-src 'self' https:/);
   });

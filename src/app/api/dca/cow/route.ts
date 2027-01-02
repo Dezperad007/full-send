@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { isAddress } from "viem";
 import { guard } from "@/lib/server/guard";
 import { isCowChain } from "@/features/app/lib/dca";

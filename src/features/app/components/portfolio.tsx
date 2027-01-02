@@ -137,7 +137,7 @@ function ChainChip({ color, label, value, active, onClick }: { color?: string; l
       aria-selected={active}
       onClick={() => { haptic("select"); onClick(); }}
       className={cn(
-        "flex h-7 shrink-0 items-center gap-1.5 rounded-full border-[length:var(--si-hair)] border-solid px-3 text-[10px] font-semibold uppercase tracking-wider transition",
+        "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-[length:var(--si-hair)] border-solid px-3 text-[10px] font-semibold uppercase tracking-wider transition",
         active ? "si-holo border-[var(--si-line-strong)] text-[var(--si-text)] shadow-[0_0_14px_-4px_rgba(127,220,255,.6)]" : "border-[var(--si-line)] text-[var(--si-muted)] hover:text-[var(--si-text)]",
       )}
     >

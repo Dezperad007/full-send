@@ -1,7 +1,7 @@
 import "server-only";
 import { encodeFunctionData, erc20Abi } from "viem";
 import { attributeData } from "@/lib/base-attribution";
-import { guardDcaRun, intervalMs, isDcaFreq, nextDcaRunAt, type DcaFreq } from "@/features/app/lib/dca";
+import { guardDcaRun, intervalMs, isDcaFreq, minOutFromSlippage, nextDcaRunAt, type DcaFreq } from "@/features/app/lib/dca";
 import { isNativeToken } from "@/features/app/lib/dca";
 import { serverClient } from "@/lib/server/chain-client";
 import type { DcaPlanRow, DcaStore } from "@/lib/server/dca-store";
@@ -75,10 +75,14 @@ export async function runDueDca(
     const spent = BigInt(row.spent || "0");
     const cap = BigInt(row.capAmount || "0");
     const fail = async (reason: string, terminal = false) => {
-      const status = terminal ? (reason.includes("expired") || reason.includes("Max buys") || reason.includes("cap") ? "done" : row.status) : "active";
-      await store.update(row.id, { lastError: reason.slice(0, 300), status: terminal ? "done" : status });
+      await store.finish(row.id, { lastError: reason.slice(0, 300), status: terminal ? "done" : "active" });
       await store.addRun({ id: crypto.randomUUID(), planId: row.id, owner: row.owner, status: terminal ? "skipped" : "failed", sellAmount: row.amount, buyAmount: null, tx: null, error: reason.slice(0, 300), at: now });
       report.push({ id: row.id, owner: row.owner, outcome: terminal ? "done" : "failed", error: reason });
+    };
+
+    const stillRunnable = async () => {
+      const live = await store.get(row.id);
+      return !!live && live.status === "active" && live.delegated;
     };
 
     if (!row.delegated) {
@@ -107,6 +111,8 @@ export async function runDueDca(
       continue;
     }
 
+    const storedMin = BigInt(row.minBuyAmount || "0");
+    const runMin = minOutFromSlippage(q.toAmount, row.slippageBps);
     const guard = guardDcaRun({
       now,
       status: "active",
@@ -119,7 +125,7 @@ export async function runDueDca(
       slice,
       slippageBps: row.slippageBps,
       quotedOut: q.toAmountMin,
-      minOut: BigInt(row.minBuyAmount || "0"),
+      minOut: storedMin > 0n ? storedMin : runMin,
     });
     if (!guard.ok) {
       await fail(guard.reason, !!guard.terminal);
@@ -148,6 +154,11 @@ export async function runDueDca(
         }
       }
 
+      if (!(await stillRunnable())) {
+        report.push({ id: row.id, owner: row.owner, outcome: "skipped", error: "Plan is no longer active" });
+        continue;
+      }
+
       const sent = await privy.sendTransaction({
         walletId,
         chainId: row.chainId,
@@ -159,7 +170,7 @@ export async function runDueDca(
       const runs = row.runs + 1;
       const newSpent = (spent + slice).toString();
       const done = runs >= row.maxRuns || now + intervalMs(freq) >= row.expiresAt || (cap > 0n && spent + slice >= cap);
-      await store.update(row.id, {
+      await store.finish(row.id, {
         runs,
         spent: newSpent,
         lastTx: sent.hash,

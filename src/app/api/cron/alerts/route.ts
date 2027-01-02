@@ -7,6 +7,7 @@ import { parseBigThreshold, partitionIncoming, type MajorPrices } from "@/featur
 import { formatReceivedBody, inQuietHours, localHourInTz } from "@/features/app/lib/alerts";
 import { parseRoutescan, scanBaseTransfers, type ActivityItem } from "@/features/app/lib/activity";
 import { notifyOwner } from "@/lib/server/notify";
+import { getAuthStore } from "@/lib/server/auth-store";
 
 async function majorPrices(): Promise<MajorPrices> {
   try {
@@ -31,10 +32,12 @@ async function activity(owner: string): Promise<ActivityItem[]> {
 }
 
 async function tick() {
-  const store = await getAlertStore();
-  if (!store) return NextResponse.json({ ok: true, skipped: "no database" });
-  const prefs = await store.listReceived(40);
   const now = Date.now();
+  let expiredNonces = 0;
+  try { expiredNonces = await (await getAuthStore()).deleteExpired(now); } catch { /* keep the alerts tick healthy */ }
+  const store = await getAlertStore();
+  if (!store) return NextResponse.json({ ok: true, skipped: "no database", expiredNonces });
+  const prefs = await store.listReceived(40);
   const prices = await majorPrices();
   let notified = 0, quiet = 0, scanned = 0, big = 0;
   for (const p of prefs) {
@@ -54,7 +57,7 @@ async function tick() {
     await store.bumpCursor(p.owner, newest);
     notified++;
   }
-  return NextResponse.json({ ok: true, scanned, notified, quiet, big });
+  return NextResponse.json({ ok: true, scanned, notified, quiet, big, expiredNonces });
 }
 
 export async function GET(req: Request) {

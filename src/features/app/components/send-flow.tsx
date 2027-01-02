@@ -41,9 +41,9 @@ export function DestChainSelect({ value, onChange, allowSame = true, label = "Re
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as ChainKey | "same")}
-        className="mt-1 h-10 w-full si-input px-2 text-sm"
+        className="mt-1 h-10 w-full min-w-0 max-w-full si-input px-2 text-sm"
       >
-        {allowSame && <option value="same">Same network the coin is on (simplest, cheapest)</option>}
+        {allowSame && <option value="same">Same network as the coin</option>}
         {destOptions(from).map((c) => (
           <option key={c.key} value={c.key}>{c.name}{!allowSame || (from.length > 0 && from.every((f) => f === c.key)) ? "" : from.some((f) => f === c.key) ? " (some coins moved across — small extra fee)" : " (moved across — small extra fee)"}</option>
         ))}
@@ -215,7 +215,7 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
                 {recipients.map((r) => (
                   <li key={r.address} className="flex items-center gap-1 border border-[var(--si-accent)]/40 px-2 py-1 text-[11px]">
                     {r.label}
-                    <button aria-label={`Remove ${r.label}`} onClick={() => setRecipients((rs) => rs.filter((x) => x !== r))} className="text-[var(--si-dim)] hover:text-[var(--si-text)]"><X className="size-3" /></button>
+                    <button aria-label={`Remove ${r.label}`} onClick={() => setRecipients((rs) => rs.filter((x) => x !== r))} className="inline-flex min-h-10 min-w-10 items-center justify-center text-[var(--si-dim)] hover:text-[var(--si-text)]"><X className="size-3.5" /></button>
                   </li>
                 ))}
               </ul>
@@ -262,8 +262,8 @@ export function SendFlow({ w, prefill, recipients: startWith, note, schedule, fr
       {savedMsg && <PushNudge account={w.account ?? undefined} />}
       {build.error && <Notice tone="error">Couldn&apos;t prepare this send: {build.error.message}. {errFix(build.error) ?? "Check the amounts and try again."}</Notice>}
       {blockReason && <p className="px-1 text-center text-[11px] text-[var(--si-dim)]" aria-live="polite">{blockReason}</p>}
-      <div className="si-safe-bottom si-dock sticky bottom-0 z-20 flex gap-2 py-2">
-        <Btn variant="ghost" onClick={exit}>Cancel</Btn>
+      <div className="si-dock sticky bottom-0 z-20 flex items-center gap-2">
+        <Btn variant="ghost" className="h-14" onClick={exit}>Cancel</Btn>
         {({
           review: (
             <Btn size="lg" className="flex-1" reason={!composed.length ? "Add a recipient and an amount first." : blockReason} loading={build.isPending} onClick={() => build.mutate()}>
@@ -295,7 +295,7 @@ function CoinChips({ assets, exclude, onPick }: { assets: TokenAsset[]; exclude:
     <ul className="flex flex-wrap gap-1.5">
       {top.map((a) => (
         <li key={a.id}>
-          <button type="button" onClick={() => onPick(a)} className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--si-line)] px-2.5 text-xs hover:border-[var(--si-accent)]">
+          <button type="button" onClick={() => onPick(a)} className="flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--si-line)] px-2.5 text-xs hover:border-[var(--si-accent)]">
             <TokenLogo src={a.logoUrl} symbol={a.symbol} chain={a.chain} address={a.contractAddress} size={18} />
             <span className="font-bold">{a.symbol}</span><span className="text-[10px] text-[var(--si-dim)]">{CHAINS[a.chain].short} · {fmtUsd(a.valueUsd)}</span>
           </button>
@@ -337,7 +337,7 @@ export function AmountInput({ asset, value, onChange, dataSwapAmount, multiplier
         onClick={() => onChange(maxForRow())}
         aria-label={`Use max ${asset.symbol}${asset.isNative ? " (keeps a little for gas)" : ""}`}
         title={asset.isNative ? "Max minus a small gas reserve" : "Use full balance"}
-        className="si-focus rounded px-1.5 text-[10px] font-bold uppercase text-[var(--si-accent)]"
+        className="si-focus inline-flex min-h-10 min-w-10 items-center justify-center rounded px-1.5 text-[10px] font-bold uppercase text-[var(--si-accent)]"
       >
         Max
       </button>

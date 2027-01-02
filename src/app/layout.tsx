@@ -1,3 +1,4 @@
+import "@/lib/zod";
 import "@/app/globals.css";
 import { ThemeClient } from "@/components/theme-client";
 import { Geist, Geist_Mono, Orbitron } from "next/font/google";
@@ -6,6 +7,7 @@ import { publicConfig } from "@/config/public-config";
 import { ReactNode } from "react";
 import { ReferralCapture } from "@/features/app/components/invite";
 import { DeferredExtras } from "@/features/app/components/deferred-extras";
+import { connection } from "next/server";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false, display: "swap" });
@@ -37,7 +39,9 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Nonce CSP needs a request; static HTML cannot carry a fresh nonce.
+  await connection();
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>

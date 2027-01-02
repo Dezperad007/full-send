@@ -303,7 +303,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           aria-checked={value === o.value}
           onClick={() => { haptic("select"); onChange(o.value); }}
           className={cn(
-            "si-display relative z-[1] flex-1 whitespace-nowrap rounded-md py-2 font-bold transition-colors duration-300",
+            "si-display relative z-[1] flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-md py-2 font-bold transition-colors duration-300",
             dense ? "px-0.5 text-[10px] tracking-normal" : "px-3 text-[10px]",
             value === o.value ? "text-[#06122a]" : "text-[var(--si-muted)] hover:text-[var(--si-text)]",
           )}
@@ -355,12 +355,13 @@ export function Hint({ term, children }: { term: Term; children?: ReactNode }) {
 /** A short step-by-step strip at the top of each flow so first-timers know where they are. */
 export function Steps({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-[10px] uppercase tracking-wider" aria-label="Progress">
+    <ol className="flex flex-nowrap items-center gap-x-1 overflow-hidden px-1 text-[10px] uppercase tracking-wider max-[339px]:text-[9px] max-[339px]:tracking-wide" aria-label="Progress">
       {steps.map((s, i) => (
-        <li key={s} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-1.5 whitespace-nowrap", i === current ? "font-bold text-[var(--si-accent)]" : i < current ? "text-[var(--si-muted)]" : "text-[var(--si-dim)]")}>
-          <span className={cn("flex size-4 items-center justify-center rounded-full border text-[10px]", i <= current ? "border-[var(--si-accent)]" : "border-[var(--si-line)]")}>{i + 1}</span>
-          {s}
-          {i < steps.length - 1 && <span aria-hidden className="h-px w-3 bg-[var(--si-line)]" />}
+        <li key={s} aria-current={i === current ? "step" : undefined} className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap", i === current ? "font-bold text-[var(--si-accent)]" : i < current ? "text-[var(--si-muted)]" : "text-[var(--si-dim)]")}>
+          <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px]", i <= current ? "border-[var(--si-accent)]" : "border-[var(--si-line)]")}>{i + 1}</span>
+          <span className="max-[339px]:hidden">{s}</span>
+          <span className="hidden max-[339px]:inline">{s === "Who & how much" ? "Who" : s === "Confirm in wallet" ? "Confirm" : s}</span>
+          {i < steps.length - 1 && <span aria-hidden className="h-px w-2 shrink-0 bg-[var(--si-line)] min-[340px]:w-3" />}
         </li>
       ))}
     </ol>

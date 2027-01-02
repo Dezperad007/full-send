@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { chainFromWord, type ChainKey } from "@/features/app/lib/chains";
 import { extractCadence, extractOneTime, isValidTimeZone, parseScheduleStart } from "@/features/app/lib/schedule";
 import { cadenceSchema } from "@/features/app/lib/schedule-schema";

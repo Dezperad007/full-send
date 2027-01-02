@@ -1,5 +1,5 @@
 /** zod schema for request/split links — server/API only, kept out of the client bundle. */
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
 
