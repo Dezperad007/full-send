@@ -1,3 +1,16 @@
+# v3.70 — Fast DCA for external-wallet users (preview)
+
+**Asked:** let people who sign in with Coinbase Wallet or another external wallet run 1-minute DCA. Preview first; do not merge until the owner approves go-live.
+
+- **Full Send wallet for every signed-in user:** Privy `createOnLogin` is `all-users` for Ethereum. Users who already signed in with an external wallet get the wallet on demand via `createWallet`. The external wallet stays the active Home wallet so existing balances do not jump. Fast DCA still finds `walletClientType === "privy"`. The runner spends from that Full Send wallet even when the plan owner is the external address.
+- **Add USDC for Fast DCA:** one exact ERC-20 transfer from the connected wallet into the Full Send wallet on the plan chain (Base by default). The user signs in their own wallet. No approvals, no auto-signing. Amount prefills to plan total (amount per buy × buys) and stays editable. Both USDC balances are shown. **Move back to my wallet** returns USDC, the DCA buy token, or any coin in the Full Send wallet; the embedded wallet signs with Privy's confirm UI.
+- **Copy:** when 1-minute is picked and Fast DCA cannot start, the screen shows one short line (“1-minute buys use your Full Send wallet.”) with details and the CoW 5-minute note behind **Why?**. Add USDC and the Full Send balance appear only in that Fast DCA case, as a compact inline row. **Move back** is a small secondary link. Hourly CoW plans keep the previous layout.
+- **Expiry:** `expiresAt` follows cadence × max buys (plus slack) and stays inside the existing 1-year cap. Sub-daily plans no longer assume one day per run.
+- **Unchanged safety:** EIP-712 plan approval, caps, max buys, expiry, revocable delegation, notifications without amounts or addresses, Base Builder Code `bc_bllid3hk`, no sub-daily cron in `vercel.json`.
+- **Dashboard:** set Privy **Automatically create embedded wallets on login** to **All users**. The dashboard can override the in-app `createOnLogin` value.
+- Tests: `tests/v370-fast-dca-wallet.test.ts`.
+- **Rollback:** v3.69.
+
 # v3.69 — Audit fixes and push notifications (combined preview)
 
 This preview combines PR #5 (audit fixes) and PR #4 (push notifications).

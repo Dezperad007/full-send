@@ -88,7 +88,8 @@ describe("engine routing", () => {
   it("explains eligibility when neither engine can run", () => {
     const r = routeDca({ ...base, freq: "1m", privyEmbedded: false, privyFastReady: false });
     expect(r.engine).toBeNull();
-    expect(r.reasons.join(" ")).toMatch(/5-minute|embedded|enabled/i);
+    expect(r.reasons[0]).toMatch(/Full Send wallet/);
+    expect(r.reasons.join(" ")).toMatch(/5-minute|Full Send wallet|enabled/i);
     expect(r.reasons.every((x) => /[.!?]$/.test(x))).toBe(true);
   });
 });

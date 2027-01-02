@@ -5,13 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom, useAtomValue } from "jotai";
 import { ArrowLeft } from "lucide-react";
-import { useAccount, useConfig, useSendTransaction, useSignTypedData, useSwitchChain } from "wagmi";
+import { useAccount, useConfig, useReadContract, useSendTransaction, useSignTypedData, useSwitchChain } from "wagmi";
 import { readContract, waitForTransactionReceipt } from "wagmi/actions";
-import type { Address } from "viem";
+import { erc20Abi, formatUnits, type Address } from "viem";
 import { CHAINS, NATIVE_TOKEN, type ChainKey } from "@/features/app/lib/chains";
 import { SWAP_CHAINS } from "@/features/app/lib/chain-caps";
 import { fmtAmount, toBaseUnits } from "@/features/app/lib/format";
-import { DCA_FREQS, firstDcaRunAt, routeDca, type DcaFreq } from "@/features/app/lib/dca";
+import { DCA_FREQS, dcaExpiresAt, firstDcaRunAt, routeDca, type DcaFreq } from "@/features/app/lib/dca";
+import { fastDcaLead } from "@/features/app/lib/dca-fund";
+import { usdcOn } from "@/features/app/lib/usdc";
+import { DcaFundRow } from "@/features/app/components/dca-fund";
 import { buildCowCancelCalls, buildCowSetupCalls, COW_SHED_FACTORY, hashConditionalOrder, randomSalt, resolveCowTokens, twapParams, buildCowTwapData } from "@/features/app/lib/cow-twap";
 import { createDca, fetchDcaStatus, listDca, patchDca, type DcaPlanDto } from "@/features/app/lib/dca-api";
 import { sessionToken, signIn } from "@/features/app/lib/schedule-api";
@@ -29,7 +32,11 @@ const FREQ_LABEL: Record<DcaFreq, string> = { "1m": "1 min", "5m": "5 min", "15m
 type PrivyDca = {
   authenticated: boolean;
   embeddedAddress: string | null;
+  loginIsExternal?: boolean;
+  creatingWallet?: boolean;
   delegated: boolean;
+  ensureWallet?: () => Promise<string>;
+  sendFromEmbedded?: (tx: { chainId: number; to: `0x${string}`; data: `0x${string}`; value?: bigint }) => Promise<`0x${string}`>;
   grant: () => Promise<void>;
   revoke: () => Promise<void>;
 };
@@ -64,6 +71,8 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
   const [slip, setSlip] = useState(50);
   const [confirming, setConfirming] = useState(false);
   const [optIn, setOptIn] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [demoFunded, setDemoFunded] = useState(false);
 
   const status = useQuery({ queryKey: ["dca-status"], queryFn: fetchDcaStatus, staleTime: 30_000 });
   const plans = useQuery({
@@ -83,8 +92,34 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
     buyToken: buy?.address ?? NATIVE_TOKEN,
     sliceUsd,
     maxRuns,
-    privyEmbedded: !!privy?.embeddedAddress,
-    privyFastReady: !!status.data?.fast,
+    privyEmbedded: !!privy?.embeddedAddress || (w.isDemo && freq === "1m"),
+    privyFastReady: !!status.data?.fast || w.isDemo,
+  });
+
+  const demoFast = w.isDemo && freq === "1m";
+  const embedded = privy?.embeddedAddress ?? (demoFast ? "0x0000000000000000000000000000000000000dca" : null);
+  const usesFullSendWallet = demoFast || (!!embedded && !!account && embedded.toLowerCase() !== account.toLowerCase());
+  const fastCase = route.engine === "privy" || freq === "1m";
+  const usdc = usdcOn(CHAINS[chain].id);
+  const embeddedUsdc = useReadContract({
+    chainId: CHAINS[chain].id,
+    address: usdc?.address,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: embedded ? [embedded as Address] : undefined,
+    query: { enabled: !!embedded && !!usdc && usesFullSendWallet && !w.isDemo },
+  });
+  const embeddedUsdcBal = w.isDemo && demoFast ? (demoFunded ? Number(amount || 0) * maxRuns : 0) : usdc && embeddedUsdc.data != null ? Number(formatUnits(embeddedUsdc.data, usdc.decimals)) : null;
+  const needsUsdc = usesFullSendWallet && fastCase && (sell?.symbol.toUpperCase() === "USDC" || freq === "1m") && embeddedUsdcBal != null && embeddedUsdcBal + 1e-12 < Number(amount || 0);
+  const lead = fastDcaLead({
+    freq,
+    engine: route.engine,
+    privyEmbedded: !!privy?.embeddedAddress || demoFast,
+    privyFastReady: !!status.data?.fast || w.isDemo,
+    creatingWallet: !!privy?.creatingWallet,
+    needsUsdc,
+    cowBlockers: route.cowBlockers,
+    privyBlockers: route.privyBlockers,
   });
 
   const ensureSession = async () => {
@@ -106,7 +141,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
       await switchChainAsync({ chainId: CHAINS[chain].id }).catch(() => undefined);
       await ensureSession();
 
-      const expiresAt = Date.now() + Math.max(maxRuns, 1) * (freq === "weekly" ? 7 : 1) * 86400_000 + 86400_000;
+      const expiresAt = dcaExpiresAt(freq, maxRuns, Date.now());
       const cap = (raw * BigInt(maxRuns)).toString();
 
       if (route.engine === "cow") {
@@ -160,7 +195,8 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
         });
       }
 
-      if (!privy?.embeddedAddress) throw new Error("Fast DCA needs a Full Send wallet created when you sign in");
+      if (!privy?.embeddedAddress) throw new Error("Fast DCA needs your Full Send wallet");
+      if (needsUsdc) throw new Error("Add USDC to your Full Send wallet to start");
       if (!optIn) throw new Error("Confirm the Fast DCA safety limits first");
       if (!privy.delegated) await privy.grant();
       const planAuth = await signFastDcaPlan({
@@ -208,7 +244,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
         <h2 className="si-display si-metal ml-auto min-w-0 text-right text-[15px] font-bold tracking-[0.08em] min-[360px]:text-lg min-[360px]:tracking-[0.16em]">AUTO DCA</h2>
       </div>
 
-      {status.data && !status.data.fast && (
+      {status.data && !status.data.fast && !w.isDemo && (
         <Notice tone="warn"><span className="break-words">{status.data.message}</span></Notice>
       )}
       <GetAlertsPrompt account={account} />
@@ -235,10 +271,10 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
           <label className="block text-[11px] text-[var(--si-muted)]">Amount per buy
             <input className="mt-1 w-full rounded-md border border-[var(--si-line)] bg-transparent px-2 py-2 text-xs" value={amount} onChange={(e) => { setAmountTouched(true); setAmount(e.target.value); }} inputMode="decimal" />
           </label>
-          {sell && Number(amount) > sell.balanceNum && (
+          {sell && !usesFullSendWallet && Number(amount) > sell.balanceNum && (
             <p className="text-[11px] text-[var(--si-amber)]" role="status">Not enough {sell.symbol} for one buy. You have {fmtAmount(sell.balanceNum)} {sell.symbol}.</p>
           )}
-          {sell && Number(amount) > 0 && Number(amount) * maxRuns > sell.balanceNum && Number(amount) <= sell.balanceNum && (
+          {sell && !usesFullSendWallet && Number(amount) > 0 && Number(amount) * maxRuns > sell.balanceNum && Number(amount) <= sell.balanceNum && (
             <p className="text-[11px] text-[var(--si-muted)]" role="status">This plan can spend up to {fmtAmount(Number(amount) * maxRuns)} {sell.symbol}, which is more than the {fmtAmount(sell.balanceNum)} {sell.symbol} you hold now. Later buys will wait until the wallet has enough.</p>
           )}
           <div className="min-w-0">
@@ -259,21 +295,62 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
 
           <div className="min-w-0 rounded-md border border-[var(--si-line)] p-3 text-xs">
             <p className="si-label mb-1">How this plan runs</p>
-            {route.engine === "cow" && <p>Standard buys use CoW TWAP. You sign once in your wallet, then each buy happens on the schedule you set.</p>}
-            {route.engine === "privy" && <p>Fast DCA is for 1-minute buys, small amounts, and tokens CoW does not trade. Full Send can place only the buys you approve below.</p>}
-            {route.engine === "privy" && route.cowBlockers.length > 0 && (
-              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[var(--si-muted)]">
-                {route.cowBlockers.map((r) => <li key={r}>{r}</li>)}
-              </ul>
+            {lead.lead && (
+              <div className="space-y-1">
+                <p className="text-[var(--si-amber)]">
+                  {lead.lead}{" "}
+                  {lead.why && (
+                    <button type="button" className="si-focus inline-flex min-h-10 min-w-10 items-center justify-center px-1 text-[var(--si-cyan)]" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>Why?</button>
+                  )}
+                </p>
+                {whyOpen && lead.why && <p className="text-[11px] text-[var(--si-muted)]">{lead.why}</p>}
+                {lead.action === "create-wallet" && privy?.ensureWallet && (
+                  <Btn className="w-full" onClick={() => void privy.ensureWallet?.()}>Create Full Send wallet</Btn>
+                )}
+              </div>
             )}
-            {!route.engine && (
+            {route.engine === "cow" && <p>Standard buys use CoW TWAP. You sign once in your wallet, then each buy happens on the schedule you set.</p>}
+            {route.engine === "privy" && !lead.lead && (
+              <p>
+                Fast DCA places the buys you approve.{" "}
+                {route.cowBlockers.length > 0 && (
+                  <button type="button" className="si-focus inline-flex min-h-10 min-w-10 items-center justify-center px-1 text-[var(--si-cyan)]" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>Why?</button>
+                )}
+              </p>
+            )}
+            {route.engine === "privy" && !lead.lead && whyOpen && route.cowBlockers.length > 0 && (
+              <p className="mt-1 text-[11px] text-[var(--si-muted)]">{route.cowBlockers.join(" ")}</p>
+            )}
+            {!route.engine && !lead.lead && (
               <ul className="list-disc space-y-0.5 pl-4 text-[var(--si-amber)]">
                 {route.reasons.map((r) => <li key={r}>{r}</li>)}
               </ul>
             )}
           </div>
 
-          {route.engine && (
+          {usesFullSendWallet && fastCase && embedded && account && (privy?.sendFromEmbedded || w.isDemo) && (
+            <DcaFundRow
+              chain={chain}
+              account={account}
+              embeddedAddress={embedded}
+              amountPerBuy={amount}
+              maxRuns={maxRuns}
+              buySymbol={buy?.symbol ?? null}
+              buyAddress={buy?.address ?? null}
+              isDemo={w.isDemo}
+              needsUsdc={needsUsdc}
+              demoFunded={demoFunded}
+              onDemoFunded={() => setDemoFunded(true)}
+              sendFromExternal={async (tx) => {
+                await switchChainAsync({ chainId: tx.chainId }).catch(() => undefined);
+                return sendTransactionAsync({ chainId: tx.chainId, to: tx.to, data: tx.data, value: tx.value ?? 0n });
+              }}
+              sendFromEmbedded={privy?.sendFromEmbedded ?? (async () => { throw new Error("Demo never signs"); })}
+              onMoved={() => { void embeddedUsdc.refetch(); w.refetch(); }}
+            />
+          )}
+
+          {route.engine && !needsUsdc && (
             <SafetyNote
               engine={route.engine}
               sell={sell?.symbol ?? "the coin you spend"}
@@ -284,7 +361,7 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
             />
           )}
 
-          {route.engine === "privy" && (
+          {route.engine === "privy" && !needsUsdc && (
             <label className="flex items-start gap-2 text-[11px] leading-relaxed">
               <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5" />
               <span>I allow Full Send to place this Fast DCA plan only: up to {maxRuns} buys of {amount} {sell?.symbol ?? ""}, {FREQ_LABEL[freq]}, and never more than {fmtAmount(Number(amount) * maxRuns)} {sell?.symbol ?? ""} in total. Spending is capped and never unlimited. I can pause, cancel, or revoke in one tap. Full Send never sees my private key.</span>
@@ -292,7 +369,9 @@ export function DcaPanel({ w, privy }: { w: WalletAssets; privy: PrivyDca | null
           )}
 
           {!confirming ? (
-            <Btn className="w-full" onClick={() => setConfirming(true)} reason={!account ? "Connect a wallet" : w.isDemo ? "Demo never signs" : !route.engine ? route.reasons[0] : null}>Review DCA</Btn>
+            needsUsdc ? null : (
+              <Btn className="w-full" onClick={() => setConfirming(true)} reason={!account ? "Connect a wallet" : w.isDemo ? "Demo never signs" : !route.engine ? (lead.lead ?? route.reasons[0]) : null}>Review DCA</Btn>
+            )
           ) : (
             <div className="space-y-2">
               <Notice>First buy {new Date(firstDcaRunAt(freq, Date.now())).toLocaleString()}. {route.engine === "privy" ? "Your wallet will ask you to approve this exact plan: coins, amount per buy, total cap, max buys, and end date. " : ""}Nothing moves until you confirm. Full Send never sees your private key.</Notice>
@@ -377,10 +456,10 @@ function PlanRow({ p, onAct, busy }: { p: DcaPlanDto; onAct: (a: "pause" | "resu
       {p.lastError && <p className="mt-1 text-[var(--si-amber)]">{p.lastError}</p>}
       {(p.status === "active" || p.status === "paused") && (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {p.engine === "privy" && p.status === "active" && <Btn size="sm" variant="outline" disabled={busy} onClick={() => onAct("pause")}>Pause</Btn>}
-          {p.engine === "privy" && p.status === "paused" && <Btn size="sm" variant="outline" disabled={busy} onClick={() => onAct("resume")}>Resume</Btn>}
-          <Btn size="sm" variant="danger" disabled={busy} onClick={() => onAct("cancel")}>Cancel</Btn>
-          {p.engine === "privy" && <Btn size="sm" variant="ghost" disabled={busy} onClick={() => onAct("revoke")}>Revoke</Btn>}
+          {p.engine === "privy" && p.status === "active" && <Btn size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => onAct("pause")}>Pause</Btn>}
+          {p.engine === "privy" && p.status === "paused" && <Btn size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => onAct("resume")}>Resume</Btn>}
+          <Btn size="sm" variant="danger" className="min-h-10" disabled={busy} onClick={() => onAct("cancel")}>Cancel</Btn>
+          {p.engine === "privy" && <Btn size="sm" variant="ghost" className="min-h-10" disabled={busy} onClick={() => onAct("revoke")}>Revoke</Btn>}
         </div>
       )}
     </div>
